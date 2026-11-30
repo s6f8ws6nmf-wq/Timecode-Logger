@@ -1,0 +1,43 @@
+name: Apple prepis reči (tcl-speech)
+
+on:
+  push:
+    branches: [main]
+    paths: ['tools/speech/**', '.github/workflows/speech.yml']
+  workflow_dispatch: {}
+
+permissions:
+  contents: write
+
+jobs:
+  build:
+    runs-on: macos-15-intel
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          lfs: false
+      - name: Build universal binary (macOS 11+)
+        run: |
+          cd tools/speech
+          for a in x86_64 arm64; do
+            swiftc -O -target $a-apple-macos11.0 main.swift -o tcl-speech-$a \
+              -Xlinker -sectcreate -Xlinker __TEXT -Xlinker __info_plist -Xlinker Info.plist
+          done
+          lipo -create tcl-speech-x86_64 tcl-speech-arm64 -output tcl-speech
+          codesign --force --sign - --identifier sk.timecodelogger.speech tcl-speech
+          lipo -info tcl-speech
+          otool -l tcl-speech | grep -A4 LC_BUILD_VERSION | head -6
+          otool -L tcl-speech
+      - name: Supported languages (Slovak must be there)
+        run: |
+          L=$(tools/speech/tcl-speech --locales); echo "$L"
+          echo "$L" | tr ' ' '\n' | grep -E '^sk[-_]SK$' || { echo "::warning::sk-SK not in supported locales"; }
+      - name: Commit binary
+        env:
+          GIT_LFS_SKIP_SMUDGE: "1"
+        run: |
+          mkdir -p vendor/speech && cp tools/speech/tcl-speech vendor/speech/tcl-speech
+          git config user.name "github-actions"; git config user.email "github-actions@users.noreply.github.com"
+          git add vendor/speech/tcl-speech
+          git commit -m "Apple prepis: tcl-speech (build ${GITHUB_SHA::7})" || exit 0
+          for i in 1 2 3 4 5; do git pull --rebase origin main && git push origin HEAD:main && break; sleep $((i*5)); done
