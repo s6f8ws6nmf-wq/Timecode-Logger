@@ -33,7 +33,7 @@
   <button id="btnLog" class="log-btn" title="Medzerník alebo ⌘Enter">ZAPÍSAŤ TC<small>medzerník / ⌘↩</small></button>
   <div class="quick-wrap">
     <div id="quick" class="quick"></div>
-    <button id="btnEditQuick" class="small quick-edit" data-i="pencil" title="Premenovať, pridať alebo odstrániť tlačidlá (klávesy 1–9 zapíšu TC so štítkom)">Upraviť tlačidlá</button>
+    <button id="btnEditQuick" class="quick-edit" data-i="pencil" title="Premenovať, pridať alebo odstrániť tlačidlá (klávesy 1–9 zapíšu TC so štítkom)"></button>
   </div>
   <!-- timecode actions; shown through the "Možnosti TC" menu -->
   <div class="tc-actions hidden" aria-hidden="true">
@@ -70,6 +70,10 @@
   </div>
   <div class="col-level" title="Koľko zvuku ide do počítača (úroveň vstupu pre živý prepis)"><span class="col-level-t">Zvuk na vstupe</span><div class="lvlbar"><div id="colMeter"></div><i class="lvl-ok"></i></div><span id="colDb">vypnuté</span></div>
   <div id="trList" class="ai-list"><div class="ai-empty">Tu beží živý prepis s timecodmi.<br><br><b>Kliknite na vetu</b> – zapíše sa do logu s jej timecodom. ⌥+klik ju vloží do poznámky vybraného zápisu.</div></div>
+  <div id="colSug" class="col-sug hidden">
+    <div class="col-sug-h"><span data-i="sparkles">Návrhy AI</span><span id="colSugN" class="col-sug-n"></span></div>
+    <div id="colSugList" class="col-sug-list"></div>
+  </div>
   <div class="col-note">
     <div class="col-note-h"><span>Poznámka k zápisu</span><span id="colTc" class="col-tc">—</span><span id="colLab" class="col-lab"></span></div>
     <textarea id="colNote" rows="3" placeholder="Najprv zapíšte timecode…" disabled></textarea>

@@ -241,7 +241,9 @@ NOVÉ ROZLOŽENIE (od 1.18.0)
 - Pod timecodom je "Možnosti TC ▾": Nastaviť TC, Čas dňa, Od nuly, Z kamery, Z videa, Tentacle (LTC),
   posuny ±snímka/s/min/h a kompaktné zobrazenie.
 - Nový výrobný deň a Otvoriť knižnicu sú v rolovacích menu hore a v menu Súbor (⌘N, ⌘O).
-- Stĺpec Živý prepis: × pri vete ju zmaže; návrhy AI (napr. z Groq) sa ukazujú medzi vetami
-  s tlačidlom "Zapísať" a × na zahodenie.
+- Stĺpec Živý prepis: × pri vete ju zmaže. Pod prepisom je sekcia NÁVRHY AI (Groq) – každý návrh
+  má "Zapísať" a × na zahodenie; bez Groq kľúča sekcia napíše, čo treba nastaviť.
+- Rýchle tlačidlá majú rovnakú veľkosť a vyplnia riadok (napr. 6 v rade alebo 3 + 3);
+  ikona ceruzky vpravo hore ich upraví.
 - iPhone (TC Logger 1.8): ⋯ › TC z kamery – iPhone prečíta timecode z displeja (Tentacle Timebar, klapka)
   a nastaví ho pre celý projekt (Mac aj všetky pripojené zariadenia).

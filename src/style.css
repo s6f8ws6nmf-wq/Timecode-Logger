@@ -416,3 +416,32 @@ h2 > svg.ico, h3 > svg.ico{width:1em;height:1em;margin-right:.4em;opacity:.85}
   .toolbar button.icon-only-narrow svg.ico{font-size:15px;margin:0}
   .toolbar button.icon-only-narrow .beta{font-size:8px;margin-left:4px}
 }
+
+/* quick buttons: equal size, regular grid that fills the space next to ZAPÍSAŤ TC (1.18.1) */
+.quick-wrap{position:relative;flex:1;min-width:0;display:block;align-self:stretch}
+.quick-wrap .quick{display:grid;grid-template-columns:repeat(6,1fr);grid-auto-rows:1fr;gap:6px;height:100%;padding-right:30px;box-sizing:border-box}
+.quick-wrap .quick .qbtn{min-width:0;width:100%;height:100%;min-height:40px;font-size:15px;padding:0 8px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.quick-wrap .quick.editing{display:flex;flex-wrap:wrap;align-content:flex-start}
+.quick-wrap .quick-edit{position:absolute;top:0;right:0;width:24px;height:24px;padding:0;display:flex;align-items:center;justify-content:center;background:transparent;border:1px solid var(--line);color:var(--muted);border-radius:6px}
+.quick-wrap .quick-edit svg.ico{margin:0;width:13px;height:13px}
+.quick-wrap .quick-edit:hover{color:var(--text)}
+.quick-wrap .quick-edit .ico-t{display:none}
+.tc-panel > .log-btn{align-self:stretch}
+
+/* AI suggestions: own section in the side panel */
+.col-sug{border-top:1px solid var(--line);max-height:34%;display:flex;flex-direction:column;min-height:0;background:rgba(10,132,255,.05)}
+.col-sug.hidden{display:none}
+.col-sug-h{display:flex;align-items:center;gap:8px;padding:6px 12px;font-size:11px;letter-spacing:.06em;text-transform:uppercase;color:#64b5ff}
+.col-sug-h svg.ico{width:13px;height:13px}
+.col-sug-n{background:#0a84ff;color:#fff;border-radius:9px;padding:0 6px;font-size:10px;letter-spacing:0}
+.col-sug-list{overflow:auto;padding:0 8px 6px}
+.col-sug-list .tr{position:relative;display:flex;gap:8px;padding:6px 110px 6px 8px;border-radius:6px;font-size:13px;margin-bottom:4px;background:rgba(10,132,255,.10);border-left:3px solid #0a84ff}
+.col-sug-list .tr .t{color:var(--tc,#3dff8a);font-family:"SF Mono",Menlo,monospace;font-size:12px;flex:none}
+.col-sug-list .tr .tx svg.ico{display:none}
+.col-sug-list .sug-kind{font-size:10px;text-transform:uppercase;letter-spacing:.06em;color:#64b5ff;margin-right:4px}
+.col-sug-list .sug-ok{position:absolute;right:32px;top:5px;padding:3px 8px;font-size:11px}
+.col-sug-list .tr-del{position:absolute;right:6px;top:5px;display:inline-flex;padding:2px 5px;background:transparent;border:none;color:var(--muted)}
+.col-sug-list .tr-del svg.ico{margin:0}
+.col-sug-list .tr-del:hover{color:#ff453a}
+.col-sug-empty{font-size:12px;color:var(--muted);padding:4px 4px 6px;line-height:1.4}
+.col-sug{max-height:38%}

@@ -179,8 +179,9 @@ function renderQuick() {
     reset.addEventListener('click', () => { labels = DEFAULT_LABELS.slice(); saveLabels(); renderQuick(); });
     box.append(add, reset);
   }
-  setIcoText($('btnEditQuick'), editQuick ? 'check' : 'pencil', editQuick ? 'Hotovo' : 'Upraviť tlačidlá');
+  setIcoText($('btnEditQuick'), editQuick ? 'check' : 'pencil', editQuick ? 'Hotovo' : '');
   $('btnEditQuick').classList.toggle('primary', editQuick);
+  if (typeof layoutQuick === 'function') requestAnimationFrame(layoutQuick);
 }
 
 // ---------- Library: one file (.tclib) › sequences (productions) › shoot days › log ----------
@@ -1372,6 +1373,7 @@ function framesAtEpoch(epoch) {
 function setAiState(text, cls) {
   $('aiState').textContent = text; $('aiState').title = text;
   $('aiDot').className = 'dot ' + (cls || '');
+  if ($('colSugList')) setTimeout(renderColSug, 0);
   if (cls === 'err' && text !== aiS.stateText) LOG('warn', 'prepis', text);
   aiS.stateText = text; aiS.stateCls = cls || '';
   twPush();
@@ -1401,6 +1403,7 @@ async function aiRefreshStatus() {
   const st = window.api.aiStatus ? await window.api.aiStatus() : null;
   if (!st) return null;
   aiKeyState = { openai: st.hasOpenAI, groq: st.hasGroq, anthropic: st.hasAnthropic, keyErr: !!st.keyErr, usage: '' };
+  if ($('colSugList')) setTimeout(renderColSug, 0);
   if (window.api.localStatus) aiLocal = await window.api.localStatus();
   $('aiKeyOpenAIState').textContent = st.hasOpenAI ? 'uložený ✓' : '';
   $('aiKeyAnthropicState').textContent = st.hasAnthropic ? 'uložený ✓' : '';
@@ -1641,12 +1644,34 @@ function sugRow(sg) {
   b.innerHTML = ico('sparkles') + `<span class="sug-kind">${String(sg.kind).replace(/[<>&]/g, '')}</span> `;
   b.append(sg.note);
   const ok = document.createElement('button'); ok.className = 'small primary sug-ok'; ok.textContent = 'Zapísať'; ok.title = 'Zapísať návrh do logu';
-  ok.addEventListener('click', (ev) => { ev.stopPropagation(); acceptSuggestion(sg); renderTranscript(); });
+  ok.addEventListener('click', (ev) => { ev.stopPropagation(); acceptSuggestion(sg); renderColSug(); });
   const no = document.createElement('button'); no.className = 'tr-del'; no.title = 'Zahodiť návrh'; no.innerHTML = ico('x');
   no.addEventListener('click', (ev) => { ev.stopPropagation(); sg.state = 'dismissed'; setDirty(true); renderSuggestions(); });
   d.append(a, b, ok, no);
   return d;
 }
+function renderColSug() {
+  const list = suggestions.filter((x) => x.state === 'new').sort((a, b) => b.f - a.f);
+  $('colSug').classList.remove('hidden');
+  $('colSugN').textContent = list.length ? String(list.length) : '';
+  const box = $('colSugList'); box.innerHTML = '';
+  for (const sg of list.slice(0, 50)) box.appendChild(sugRow(sg));
+  if (!list.length) {                    // what the AI (Groq) is doing right now
+    const k = typeof aiKeyState !== 'undefined' ? aiKeyState : {};
+    const msg = !(k.groq || k.anthropic) ? 'Návrhy AI (zadarmo cez Groq): zadajte Groq kľúč v nastaveniach prepisu.'
+      : aiS.running ? 'AI počúva prepis – návrhy zápisov sa objavia tu.' : 'Spustite živý prepis – AI (Groq) bude navrhovať zápisy.';
+    const d = document.createElement('div'); d.className = 'col-sug-empty'; d.textContent = msg; box.appendChild(d);
+  }
+}
+// quick buttons: same size, rows balanced (6 → 3 + 3, 8 → 4 + 4), filling the width
+function layoutQuick() {
+  const box = $('quick'); if (!box || box.classList.contains('editing')) { if (box) box.style.gridTemplateColumns = ''; return; }
+  const n = box.children.length; if (!n) return;
+  const maxCols = Math.max(1, Math.floor((box.clientWidth + 6) / (92 + 6)));
+  const rows = Math.ceil(n / maxCols), cols = Math.ceil(n / rows);
+  box.style.gridTemplateColumns = `repeat(${cols}, 1fr)`;
+}
+new ResizeObserver(layoutQuick).observe($('quick'));
 function acceptSuggestion(s, edit) {
   const e = { id: nextId++, uid: newUid(), src: 'ai', tc: s.tc, label: '', note: s.note };
   insertEntry(e); s.state = 'accepted'; activeUid = e.uid;
@@ -1659,7 +1684,7 @@ function renderSuggestions() {
   const box = $('sugList');
   const list = suggestions.filter((s) => s.state !== 'dismissed').sort((a, b) => b.f - a.f);
   const fresh = list.filter((s) => s.state === 'new').length;
-  if (typeof renderTranscript === 'function' && $('trList')) setTimeout(renderTranscript, 0);
+  if ($('colSugList')) setTimeout(renderColSug, 0);
   twPush();
   $('sugCount').textContent = fresh ? String(fresh) : '';
   box.innerHTML = '';
@@ -1689,7 +1714,7 @@ function renderTranscript() {
   const box = $('trList');
   const atBottom = box.scrollTop + box.clientHeight >= box.scrollHeight - 30;
   box.innerHTML = '';
-  const sugs = suggestions.filter((x) => x.state === 'new');
+  const sugs = [];                       // suggestions have their own section (renderColSug)
   if (!transcript.length && !sugs.length) { box.innerHTML = '<div class="ai-empty">Prepis reči s timecodmi. Kliknutím na vetu ju zapíšete do tabuľky.</div>'; return; }
   const act = entries.find((x) => x.uid === activeUid);
   const af = act ? parseTc(act.tc) : null;
