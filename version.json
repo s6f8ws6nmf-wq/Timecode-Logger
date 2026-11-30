@@ -1,6 +1,6 @@
 {
-  "version": "1.13.0",
-  "notes": "• Živý prepis ZADARMO a BEZ ÚČTU: rozpoznávanie reči od Apple (ako diktovanie v Macu) – rýchly aj na slabšom Macu\n• Pri prvom spustení sa macOS opýta na povolenie „Rozpoznávanie reči“ – potvrďte",
+  "version": "1.13.1",
+  "notes": "• Import TXT do vybraného výrobného dňa (Súbor › Importovať TXT, ⌘I, alebo v menu výrobného dňa) – TXT z tejto aplikácie, Avid markery, CSV z telefónu aj iné texty s timecodmi\n• Živý prepis zadarmo a bez účtu cez Apple (z verzie 1.13.0)",
   "zip": {
     "x64": "https://media.githubusercontent.com/media/s6f8ws6nmf-wq/Timecode-Logger/main/download/Timecode-Logger-Intel.zip",
     "arm64": "https://media.githubusercontent.com/media/s6f8ws6nmf-wq/Timecode-Logger/main/download/Timecode-Logger-AppleSilicon.zip"

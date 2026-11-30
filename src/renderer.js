@@ -520,6 +520,7 @@ function renderLibUi() {
   const q = curSeq();
   for (const d of (q ? q.days : [])) ds.add(new Option(`${d.label}${d.date ? ' · ' + fmtDate(d.date) : ''}`, d.id, false, d.id === curDayId));
   ds.add(new Option('＋ Nový výrobný deň…', '__new'));
+  ds.add(new Option('⤓ Importovať TXT do tohto dňa…', '__import'));
 }
 $('seqSel').addEventListener('change', (e) => {
   const v = e.target.value;
@@ -530,6 +531,7 @@ $('seqSel').addEventListener('change', (e) => {
 $('daySel').addEventListener('change', (e) => {
   const v = e.target.value;
   if (v === '__new') { renderLibUi(); newDay(); return; }
+  if (v === '__import') { renderLibUi(); importTxt(); return; }
   switchDay(curSeqId, v);
 });
 
@@ -690,6 +692,82 @@ async function exportMany(scope, kind) {
   if (r.ok) status(`Exportovaných ${files.length} súborov (každý deň zvlášť) do: ${r.dir}`);
 }
 
+// ---------- import TXT into the selected shoot day ----------
+// Understands: this app's TXT export ("001  10:00:00:00  CAM A  poznámka"), Avid marker lists (tabs),
+// the phone's CSV ("Timecode;Štítok;Poznámka;Zapísal") and any text with a timecode followed by a note.
+const TC_RE = /(\d{1,2})[:;.,](\d{2})[:;.,](\d{2})[:;.,](\d{2})/;
+function splitCsv(line, sep) {
+  const out = []; let cur = '', q = false;
+  for (let i = 0; i < line.length; i++) {
+    const c = line[i];
+    if (q) { if (c === '"' && line[i + 1] === '"') { cur += '"'; i++; } else if (c === '"') q = false; else cur += c; }
+    else if (c === '"') q = true; else if (c === sep) { out.push(cur); cur = ''; } else cur += c;
+  }
+  out.push(cur); return out.map((x) => x.trim());
+}
+function parseImport(text) {
+  const out = [];
+  const known = (s) => labels.find((l) => l && s.toLowerCase().startsWith(l.toLowerCase()) && (s.length === l.length || /[\s\-–:,]/.test(s[l.length])));
+  for (const raw of String(text).split(/\r?\n/)) {
+    const line = raw.replace(/\s+$/, '');
+    const m = TC_RE.exec(line);
+    if (!m) continue;
+    const f = parseTc(`${m[1].padStart(2, '0')}:${m[2]}:${m[3]}:${m[4]}`);
+    if (f === null) continue;
+    const tc = framesToTc(f);
+    let label = '', note = '';
+    if (line.includes('\t') && line.split('\t').length >= 5) {            // Avid: user, tc, track, color, comment, duration
+      const comment = line.split('\t')[4] || '';
+      const l = known(comment);
+      if (l) { label = l; note = comment.slice(l.length).replace(/^\s*[-–:]\s*/, ''); } else note = comment;
+      if (note === tc) note = '';
+    } else if (/;|","/.test(line) && /^\s*"?\d/.test(line)) {             // CSV: tc;label;note;by
+      const sep = line.includes(';') ? ';' : ',';
+      const c = splitCsv(line, sep);
+      const i = c.findIndex((x) => TC_RE.test(x));
+      label = c[i + 1] || ''; note = c[i + 2] || '';
+    } else {
+      const rest = line.slice(m.index + m[0].length).trim().replace(/^[-–:|]\s*/, '');
+      const l = known(rest);
+      if (l) { label = l; note = rest.slice(l.length).replace(/^\s*[-–:|]?\s*/, ''); }
+      else {
+        const parts = rest.split(/\s{2,}|\t/).filter(Boolean);
+        if (parts.length >= 2 && parts[0].length <= 24) { label = parts[0]; note = parts.slice(1).join(' '); }
+        else note = rest.replace(/^[-–:|]\s*/, '');
+      }
+    }
+    out.push({ tc, label: label.trim(), note: note.trim() });
+  }
+  return out;
+}
+async function importTxt() {
+  if (!lib) { showWelcome(); return; }
+  document.activeElement && document.activeElement.blur();
+  const r = await window.api.importTxt();
+  if (!r.ok) return;
+  const found = [];
+  for (const file of r.files) found.push(...parseImport(file.text));
+  if (!found.length) {
+    await window.api.confirm({ message: 'V súbore sa nenašli žiadne timecody.', detail: 'Importujú sa riadky, na ktorých je timecode (napr. 10:00:05:12) a za ním poznámka.', buttons: ['OK'] });
+    return;
+  }
+  const key = (e) => `${e.tc}|${(e.label || '').toLowerCase()}|${(e.note || '').trim().toLowerCase()}`;
+  const have = new Set(entries.map(key));
+  const fresh = []; let dup = 0;
+  for (const e of found) { if (have.has(key(e))) { dup++; continue; } have.add(key(e)); fresh.push(e); }
+  if (!fresh.length) { status(`Všetkých ${found.length} zápisov už v ${shootDay()} je – nič nové.`); return; }
+  const ok = await window.api.confirm({
+    message: `Importovať ${fresh.length} ${fresh.length === 1 ? 'zápis' : fresh.length < 5 ? 'zápisy' : 'zápisov'} do ${sequenceName()} › ${shootDay()}?`,
+    detail: (r.files.length > 1 ? `Zo ${r.files.length} súborov. ` : `Zo súboru ${r.files[0].name}. `) + (dup ? `${dup} rovnakých zápisov sa preskočí. ` : '') + 'Zápisy sa zaradia podľa timecodu.',
+    buttons: ['Importovať', 'Zrušiť']
+  });
+  if (ok !== 0) return;
+  for (const e of fresh) insertEntry({ id: nextId++, uid: newUid(), tc: e.tc, label: e.label, note: e.note });
+  render(); setDirty(true); updateLabelList && updateLabelList();
+  status(`Importovaných ${fresh.length} zápisov do ${sequenceName()} › ${shootDay()}` + (dup ? ` (${dup} duplicitných preskočených)` : ''));
+  LOG('info', 'import', `${fresh.length} zápisov z ${r.files.length} súborov`);
+}
+
 // ---------- requests from the phones (iPhone app: whole library, web: one sequence) ----------
 function libraryTree() {
   if (!lib) return null;
@@ -834,7 +912,7 @@ window.api.onMenu((cmd) => {
   if (typeof cmd === 'string' && /^(day|seq|lib):/.test(cmd)) { if (lib) runExport(cmd); else showWelcome(); return; }
   if ((modalOpen() || formOpen()) && cmd !== 'setTc') return;
   ({
-    newLibrary: createLibrary, newSeq: () => newSequence(), new: () => newDay(), open: openLibrary, importOld: openLibrary, rename: editNames, save: () => save(),
+    newLibrary: createLibrary, importTxt: () => importTxt(), newSeq: () => newSequence(), new: () => newDay(), open: openLibrary, importOld: openLibrary, rename: editNames, save: () => save(),
     export: exportTxt, exportAvid, exportPremiere, exportResolve, log: () => logTc(), setTc: openSetTc,
     phone: openPhone,
     ai: () => window.api.openTranscriptWindow(),

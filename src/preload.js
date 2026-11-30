@@ -27,6 +27,7 @@ contextBridge.exposeInMainWorld('api', {
   openLibrary: () => ipcRenderer.invoke('lib-open'),
   writeLibrary: (a) => ipcRenderer.invoke('lib-write', a),
   exportMany: (a) => ipcRenderer.invoke('export-many', a),
+  importTxt: () => ipcRenderer.invoke('import-txt'),
   onPhoneClients: (cb) => ipcRenderer.on('phone-clients', (_e, n) => cb(n)),
   relayStatus: () => ipcRenderer.invoke('relay-status'),
   micAccess: () => ipcRenderer.invoke('mic-access'),

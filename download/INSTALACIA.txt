@@ -200,3 +200,10 @@ NÁVRHY ZÁPISOV ZADARMO (od 1.12.0)
 - Pri prvom spustení sa macOS opýta na "Rozpoznávanie reči" – kliknite OK.
   Ak ste omylom zamietli: Systémové nastavenia › Bezpečnosť a súkromie › Súkromie › Rozpoznávanie reči.
 - Ak hlási "nedostupné": Systémové nastavenia › Klávesnica › Diktovanie › Zapnuté.
+
+IMPORT TXT DO VÝROBNÉHO DŇA (od 1.13.1)
+- Vyberte deň hore v menu VÝROBNÝ DEŇ, potom Súbor › Importovať TXT do tohto dňa (⌘I)
+  alebo v rolovacom menu dňa "⤓ Importovať TXT do tohto dňa…". Môžete vybrať aj viac súborov naraz.
+- Načíta každý riadok s timecodom (10:00:05:12, aj s bodkami) a text za ním. Štítky (CAM A, PTZ…)
+  rozpozná podľa tlačidiel. Funguje s TXT a Avid exportom z tejto aplikácie, CSV z telefónu aj inými textami.
+- Rovnaké zápisy, ktoré už v dni sú, sa preskočia.

@@ -64,6 +64,7 @@ function buildMenu() {
         { label: 'Nová sekvencia…', accelerator: 'CmdOrCtrl+Shift+N', click: () => send('newSeq') },
         { label: 'Nový výrobný deň…', accelerator: 'CmdOrCtrl+N', click: () => send('new') },
         { label: 'Premenovať / dátum…', click: () => send('rename') },
+        { label: 'Importovať TXT do tohto dňa…', accelerator: 'CmdOrCtrl+I', click: () => send('importTxt') },
         { type: 'separator' },
         { label: 'Uložiť teraz (ukladá sa aj samo)', accelerator: 'CmdOrCtrl+S', click: () => send('save') },
         { type: 'separator' },
@@ -214,6 +215,26 @@ ipcMain.handle('lib-write', (_e, { filePath, data }) => {
   catch (err) { log.error('kniznica', 'zápis zlyhal: ' + err.message); return { ok: false, error: err.message }; }
 });
 // several export files at once (one per shoot day; sub-folders per sequence for the whole library)
+// TXT / CSV files to import into the selected shoot day (UTF‑8, or Windows‑1250 from older PCs)
+ipcMain.handle('import-txt', async () => {
+  const r = await dialog.showOpenDialog(win, {
+    title: 'Importovať TXT do vybraného výrobného dňa',
+    properties: ['openFile', 'multiSelections'],
+    filters: [{ name: 'Textové súbory', extensions: ['txt', 'csv', 'tsv', 'text', 'log'] }, { name: 'Všetky súbory', extensions: ['*'] }]
+  });
+  if (r.canceled || !r.filePaths.length) return { ok: false };
+  const files = [];
+  for (const p of r.filePaths.slice(0, 50)) {
+    try {
+      const buf = fs.readFileSync(p);
+      if (buf.length > 20e6) continue;
+      let text = new TextDecoder('utf-8').decode(buf);
+      if (text.includes('\uFFFD')) { try { text = new TextDecoder('windows-1250').decode(buf); } catch (_) {} }
+      files.push({ name: path.basename(p), text: text.replace(/^\uFEFF/, '') });
+    } catch (err) { log.warn('import', path.basename(p) + ': ' + err.message); }
+  }
+  return { ok: true, files };
+});
 ipcMain.handle('export-many', async (_e, { files, title }) => {
   const r = await dialog.showOpenDialog(win, { title: title || 'Vyberte priečinok', properties: ['openDirectory', 'createDirectory'], buttonLabel: 'Exportovať sem' });
   if (r.canceled || !r.filePaths.length) return { ok: false };
