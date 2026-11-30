@@ -1,6 +1,6 @@
 {
-  "version": "1.17.0",
-  "notes": "• Timecode z videa: tlačidlo „Z videa“ – otvorte súbor z počítača (MOV/MP4, TC sa načíta zo súboru) alebo online odkaz (MP4, YouTube); timecode aplikácie ide podľa prehrávača\n• Snímkové frekvencie 23,976–60 fps vrátane drop-frame (z 1.16.0)",
+  "version": "1.17.1",
+  "notes": "• Tlačidlo „Import“ na lište: TXT, CSV, Avid markery aj EDL (DaVinci Resolve, Avid) do vybraného výrobného dňa\n• Aj „Knižnica…“ (⌘O) teraz otvorí TXT/EDL a importuje ich do vybraného dňa\n• Timecode z videa (z 1.17.0)",
   "zip": {
     "x64": "https://media.githubusercontent.com/media/s6f8ws6nmf-wq/Timecode-Logger/main/download/Timecode-Logger-Intel.zip",
     "arm64": "https://media.githubusercontent.com/media/s6f8ws6nmf-wq/Timecode-Logger/main/download/Timecode-Logger-AppleSilicon.zip"

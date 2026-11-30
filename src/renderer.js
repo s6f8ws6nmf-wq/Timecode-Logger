@@ -691,6 +691,10 @@ async function openLibrary() {
   if (lib) await saveLibrary();
   const r = await window.api.openLibrary();
   if (!r.ok) return;
+  if (r.txt) {
+    if (!lib) { await window.api.confirm({ message: 'Najprv vytvorte alebo otvorte knižnicu.', detail: 'TXT sa importuje do vybraného výrobného dňa.', buttons: ['OK'] }); return; }
+    return importTxt(r);
+  }
   if (r.old) {                   // an old project file: import it into the open library
     if (!lib) { await window.api.confirm({ message: 'Toto je starý projekt (.tclog).', detail: 'Najprv vytvorte alebo otvorte knižnicu, potom ho importujte (Súbor › Importovať starý projekt).', buttons: ['OK'] }); return; }
     const { q, day } = importOldProject(r.data);
@@ -818,7 +822,27 @@ function splitCsv(line, sep) {
   }
   out.push(cur); return out.map((x) => x.trim());
 }
+// EDL with markers (DaVinci Resolve "|M:name", Avid "* LOC: tc color name"): the record-in timecode + marker name
+function parseEdl(text) {
+  const out = []; let cur = null;
+  const TC4 = /(\d\d[:;]\d\d[:;]\d\d[:;]\d\d)\s+(\d\d[:;]\d\d[:;]\d\d[:;]\d\d)\s+(\d\d[:;]\d\d[:;]\d\d[:;]\d\d)\s+(\d\d[:;]\d\d[:;]\d\d[:;]\d\d)/;
+  for (const line of String(text).split(/\r?\n/)) {
+    const m = TC4.exec(line);
+    if (m && /^\s*\d+\s/.test(line)) { const f = parseTcLoose(m[3]); cur = f === null ? null : { tc: framesToTc(f), label: '', note: '' }; if (cur) out.push(cur); continue; }
+    if (!cur) continue;
+    const mk = /\|M:([^|]*)/.exec(line);
+    if (mk) { cur.note = mk[1].trim(); continue; }
+    const loc = /^\*\s*LOC:\s*(\d\d[:;]\d\d[:;]\d\d[:;]\d\d)\s+\S+\s*(.*)$/.exec(line);
+    if (loc) { const f = parseTcLoose(loc[1]); if (f !== null) out.push({ tc: framesToTc(f), label: '', note: loc[2].trim() }); continue; }
+    const cl = /^\*\s*(?:FROM CLIP NAME|COMMENT):\s*(.*)$/i.exec(line);
+    if (cl && !cur.note) cur.note = cl[1].trim();
+  }
+  // a marker name "CAM A - text" from this app's own export → label + note
+  for (const e of out) { const l = labels.find((x) => x && e.note.toLowerCase().startsWith(x.toLowerCase() + ' - ')); if (l) { e.label = l; e.note = e.note.slice(l.length + 3); } }
+  return out;
+}
 function parseImport(text) {
+  if (/^\s*(TITLE:|FCM:)/m.test(text) && /^\s*\d{3,}\s+\S+\s+[VA]/m.test(text)) return parseEdl(text);
   const out = [];
   const known = (s) => labels.find((l) => l && s.toLowerCase().startsWith(l.toLowerCase()) && (s.length === l.length || /[\s\-–:,]/.test(s[l.length])));
   for (const raw of String(text).split(/\r?\n/)) {
@@ -853,10 +877,10 @@ function parseImport(text) {
   }
   return out;
 }
-async function importTxt() {
+async function importTxt(given) {
   if (!lib) { showWelcome(); return; }
   document.activeElement && document.activeElement.blur();
-  const r = await window.api.importTxt();
+  const r = given && given.files ? given : await window.api.importTxt();
   if (!r.ok) return;
   const found = [];
   for (const file of r.files) found.push(...parseImport(file.text));
@@ -986,6 +1010,7 @@ $('addZone').addEventListener('click', () => logTc());
 $('empty').addEventListener('click', () => logTc());
 $('btnNew').addEventListener('click', () => newDay());
 $('btnOpen').addEventListener('click', openLibrary);
+$('btnImport').addEventListener('click', () => importTxt());
 $('btnMarkers').addEventListener('click', async () => {
   if (!lib) { showWelcome(); return; }
   const r = $('btnMarkers').getBoundingClientRect();

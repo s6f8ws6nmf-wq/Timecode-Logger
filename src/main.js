@@ -235,11 +235,17 @@ ipcMain.handle('lib-create', async (_e, { name, data }) => {
 });
 ipcMain.handle('lib-open', async () => {
   const r = await dialog.showOpenDialog(win, {
-    title: 'Otvoriť knižnicu (alebo importovať starý projekt .tclog)',
+    title: 'Otvoriť knižnicu (alebo importovať starý projekt .tclog / TXT)',
     properties: ['openFile'],
-    filters: [{ name: 'Knižnica alebo starý projekt', extensions: ['tclib', 'tclog', 'json'] }]
+    filters: [{ name: 'Knižnica, starý projekt alebo TXT', extensions: ['tclib', 'tclog', 'json', 'txt', 'csv', 'tsv', 'edl'] }]
   });
   if (r.canceled || !r.filePaths.length) return { ok: false };
+  if (/\.(txt|csv|tsv|edl)$/i.test(r.filePaths[0])) {             // text files are imported into the selected shoot day
+    const buf = fs.readFileSync(r.filePaths[0]);
+    let text = new TextDecoder('utf-8').decode(buf);
+    if (text.includes('\uFFFD')) { try { text = new TextDecoder('windows-1250').decode(buf); } catch (_) {} }
+    return { ok: true, txt: true, files: [{ name: path.basename(r.filePaths[0]), text: text.replace(/^\uFEFF/, '') }] };
+  }
   try {
     const data = readJson(r.filePaths[0]);
     if (data.kind === 'library') { rememberLib(r.filePaths[0]); return { ok: true, data, filePath: r.filePaths[0] }; }
@@ -260,7 +266,7 @@ ipcMain.handle('import-txt', async () => {
   const r = await dialog.showOpenDialog(win, {
     title: 'Importovať TXT do vybraného výrobného dňa',
     properties: ['openFile', 'multiSelections'],
-    filters: [{ name: 'Textové súbory', extensions: ['txt', 'csv', 'tsv', 'text', 'log'] }, { name: 'Všetky súbory', extensions: ['*'] }]
+    filters: [{ name: 'Textové súbory', extensions: ['txt', 'csv', 'tsv', 'text', 'log', 'edl'] }, { name: 'Všetky súbory', extensions: ['*'] }]
   });
   if (r.canceled || !r.filePaths.length) return { ok: false };
   const files = [];
