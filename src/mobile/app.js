@@ -21,7 +21,8 @@ let queue = store.get('tcl_queue', []);        // ops waiting to be delivered to
 let online = false;
 let inflight = false;
 let lastNewUid = null;
-let sentLogs = store.get('tcl_sent', {});   // delivered phone entries not yet confirmed by the Mac's state
+let sentLogs = store.get('tcl_sent', {});
+let deleted = store.get('tcl_deleted', []);   // uids deleted on this phone   // delivered phone entries not yet confirmed by the Mac's state
 
 const api = (p) => `${p}${p.includes('?') ? '&' : '?'}t=${encodeURIComponent(token)}`;
 
@@ -112,16 +113,35 @@ function logNow(label, btn) {
   openSheet(op.uid, true);                          // focus happens inside this tap → keyboard opens
 }
 
-function setNote(u, note, label) {
+function parseTcIn(s) {
+  s = String(s || '').trim();
+  let p;
+  if (/^\d{1,8}$/.test(s)) { const d = s.padStart(8, '0'); p = [d.slice(0, 2), d.slice(2, 4), d.slice(4, 6), d.slice(6, 8)]; }
+  else { p = s.split(/[:;.,\s]/).filter(Boolean); if (p.length !== 4 || !p.every((x) => /^\d{1,2}$/.test(x))) return null; }
+  const [h, m, sec, f] = p.map(Number);
+  if (h > 23 || m > 59 || sec > 59 || f >= FPS) return null;
+  return ((h * 60 + m) * 60 + sec) * FPS + f;
+}
+function deleteEntry(u) {
+  const pendingLog = queue.some((o) => o.type === 'log' && o.uid === u);
+  queue = queue.filter((o) => o.uid !== u);
+  if (!pendingLog) queue.push({ type: 'delete', uid: u });     // the Mac has it → tell it to delete
+  delete sentLogs[u]; store.set('tcl_sent', sentLogs);
+  deleted.push(u); if (deleted.length > 500) deleted = deleted.slice(-500); store.set('tcl_deleted', deleted);
+  saveQueue(); renderList(); flush();
+}
+function setNote(u, note, label, tc) {
   const pending = queue.find((o) => o.type === 'log' && o.uid === u);
   if (pending) {                                    // not delivered yet – just amend it
     pending.note = note;
     if (label !== undefined) pending.label = label;
+    if (tc) pending.tc = tc;
     saveQueue(); renderList(); flush();
     return;
   }
   const upd = { type: 'update', uid: u, note };
   if (label !== undefined) upd.label = label;
+  if (tc) upd.tc = tc;
   queue = queue.filter((o) => !(o.type === 'update' && o.uid === u));   // keep only the latest edit
   enqueue(upd);
 }
@@ -133,14 +153,16 @@ function viewEntries() {
   for (const e of Object.values(sentLogs)) if (!map.has(e.uid)) map.set(e.uid, { ...e, pending: false });
   for (const o of queue) {
     if (o.type === 'log' && !map.has(o.uid)) map.set(o.uid, { uid: o.uid, tc: o.tc, label: o.label, note: o.note, src: 'phone', pending: true });
-    else if (o.type === 'log') { const e = map.get(o.uid); e.note = o.note || e.note; e.label = o.label; e.pending = true; }
+    else if (o.type === 'log') { const e = map.get(o.uid); e.note = o.note || e.note; e.label = o.label; e.tc = o.tc || e.tc; e.pending = true; }
     if (o.type === 'update' && map.has(o.uid)) {
       const e = map.get(o.uid);
       if (o.note !== undefined) e.note = o.note;
       if (o.label !== undefined) e.label = o.label;
+      if (o.tc) e.tc = o.tc;
       e.pending = true;
     }
   }
+  for (const u of deleted) map.delete(u);
   return [...map.values()].sort((a, b) => tcToFrames(b.tc) - tcToFrames(a.tc));
 }
 
@@ -159,6 +181,7 @@ function renderList() {
     const a = document.createElement('div'); a.className = 'rtc'; a.textContent = e.tc;
     const b = document.createElement('div'); b.className = 'rlab'; b.textContent = e.label || '';
     const c = document.createElement('div'); c.className = 'rnote' + (e.note ? '' : ' empty'); c.textContent = e.note || 'ťuknite pre poznámku';
+    const ed = document.createElement('span'); ed.className = 'redit'; ed.textContent = '✎'; b.prepend(ed);
     row.append(a, b, c);
     if (e.pending || e.src === 'phone') {
       const d = document.createElement('div'); d.className = 'rsrc';
@@ -177,7 +200,7 @@ function openSheet(u, isNew) {
   const e = viewEntries().find((x) => x.uid === u);
   if (!e) return;
   sheetUid = u; sheetLabel = e.label || '';
-  $('sheetTc').textContent = e.tc;
+  $('sheetTc').value = e.tc; $('sheetTc').classList.remove('bad');
   $('sheetState').textContent = isNew ? 'nový zápis' : (e.src === 'phone' ? '📱 z iPhonu' : '💻 z Macu');
   const lb = $('sheetLabels'); lb.innerHTML = '';
   const opts = ['', ...(state.labels || [])];
@@ -198,11 +221,25 @@ $('sheetSave').addEventListener('click', () => {
   if (sheetUid) {
     const e = viewEntries().find((x) => x.uid === sheetUid) || {};
     const note = $('sheetNote').value.trim();
-    if ((note !== (e.note || '') || sheetLabel !== (e.label || ''))) setNote(sheetUid, note, sheetLabel);
+    const f = parseTcIn($('sheetTc').value);
+    if (f === null) { $('sheetTc').classList.add('bad'); $('sheetTc').focus(); return; }
+    const tc = framesToTc(f);
+    if (note !== (e.note || '') || sheetLabel !== (e.label || '') || tc !== e.tc) setNote(sheetUid, note, sheetLabel, tc !== e.tc ? tc : undefined);
   }
   closeSheet();
 });
 $('sheetCancel').addEventListener('click', closeSheet);
+$('sheetDelete').addEventListener('click', () => {
+  if (!sheetUid) return;
+  const e = viewEntries().find((x) => x.uid === sheetUid) || {};
+  if (!confirm(`Vymazať zápis ${e.tc || ''}?` + (e.src === 'phone' ? '' : '\nZmaže sa aj na Macu.'))) return;
+  deleteEntry(sheetUid); closeSheet();
+});
+$('sheetTc').addEventListener('input', (ev) => ev.target.classList.toggle('bad', parseTcIn(ev.target.value) === null));
+document.querySelectorAll('.nudges button').forEach((b) => b.addEventListener('click', () => {
+  const f = parseTcIn($('sheetTc').value); if (f === null) return;
+  $('sheetTc').value = framesToTc(f + Number(b.dataset.n)); $('sheetTc').classList.remove('bad');
+}));
 $('sheet').addEventListener('click', (ev) => { if (ev.target.id === 'sheet') $('sheetSave').click(); });
 
 // ---------- UI ----------

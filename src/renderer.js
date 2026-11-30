@@ -563,11 +563,18 @@ function pushState() {
 }
 
 const earlyUpdates = new Map();   // updates that arrived before their entry (possible over the internet relay)
+const deletedUids = new Set();     // deleted on the phone – ignore late/duplicate deliveries
 function applyRemoteOps(ops) {
-  let changed = false, lastNew = null;
+  let changed = false, lastNew = null, delMsg = null;
   for (const op of ops) {
     if (!op || typeof op.uid !== 'string') continue;
     const existing = entries.find((x) => x.uid === op.uid);
+    if (op.type === 'delete') {
+      deletedUids.add(op.uid);
+      if (existing) { entries = entries.filter((x) => x.uid !== op.uid); changed = true; delMsg = `📱 Z iPhonu vymazané: ${existing.tc}` + (existing.note ? ` – ${existing.note}` : ''); }
+      continue;
+    }
+    if (deletedUids.has(op.uid)) continue;
     if (op.type === 'log') {
       if (existing) {                       // re-sent after a lost reply – just merge text
         if (typeof op.note === 'string' && op.note && op.note !== existing.note) { existing.note = op.note; changed = true; }
@@ -580,7 +587,12 @@ function applyRemoteOps(ops) {
       let idx = entries.length;
       while (idx > 0 && (parseTc(entries[idx - 1].tc) ?? 0) > f) idx--;
       const early = earlyUpdates.get(op.uid);
-      if (early) { if (typeof early.note === 'string') e.note = early.note; if (typeof early.label === 'string') e.label = early.label; earlyUpdates.delete(op.uid); }
+      if (early) {
+        if (typeof early.note === 'string') e.note = early.note;
+        if (typeof early.label === 'string') e.label = early.label;
+        if (typeof early.tc === 'string' && parseTc(early.tc) !== null) e.tc = framesToTc(parseTc(early.tc));
+        earlyUpdates.delete(op.uid);
+      }
       entries.splice(idx, 0, e);
       lastNew = e; changed = true;
     } else if (op.type === 'update' && !existing) {
@@ -588,6 +600,7 @@ function applyRemoteOps(ops) {
     } else if (op.type === 'update' && existing) {
       if (typeof op.note === 'string') existing.note = op.note;
       if (typeof op.label === 'string') existing.label = op.label;
+      if (typeof op.tc === 'string' && parseTc(op.tc) !== null) existing.tc = framesToTc(parseTc(op.tc));
       changed = true;
     }
   }
@@ -595,7 +608,7 @@ function applyRemoteOps(ops) {
   dirty = true; setDirty(true);
   render(lastNew ? lastNew.id : undefined);
   if (lastNew) status(`📱 Z iPhonu: ${lastNew.tc}` + (lastNew.label ? ` · ${lastNew.label}` : '') + (lastNew.note ? ` – ${lastNew.note}` : ''));
-  else status('📱 Úprava z iPhonu');
+  else status(delMsg || '📱 Úprava z iPhonu');
 }
 
 async function openPhone() {

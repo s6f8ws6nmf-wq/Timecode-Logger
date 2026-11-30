@@ -147,6 +147,7 @@ struct MainView: View {
     @State private var editing: EditTarget?
     @State private var flashID = UUID()
     @State private var confirmUnpair = false
+    @State private var toDelete: Entry?
 
     private let cols = [GridItem(.flexible(), spacing: 8), GridItem(.flexible(), spacing: 8), GridItem(.flexible(), spacing: 8)]
 
@@ -183,6 +184,9 @@ struct MainView: View {
         .confirmationDialog("Zrušiť spárovanie s Macom?", isPresented: $confirmUnpair, titleVisibility: .visible) {
             Button("Zrušiť spárovanie", role: .destructive) { store.pairing = nil }
         }
+        .confirmationDialog(toDelete.map { "Vymazať zápis \($0.tc)?" } ?? "", isPresented: Binding(get: { toDelete != nil }, set: { if !$0 { toDelete = nil } }), titleVisibility: .visible) {
+            Button("Vymazať", role: .destructive) { if let e = toDelete { store.delete(uid: e.uid) }; toDelete = nil }
+        } message: { Text("Zápis sa vymaže aj na Macu.") }
     }
 
     private var header: some View {
@@ -249,6 +253,10 @@ struct MainView: View {
                     ForEach(items.prefix(400)) { e in
                         Button { editing = EditTarget(id: e.uid, isNew: false) } label: { Row(e: e) }
                             .buttonStyle(.plain)
+                            .contextMenu {
+                                Button { editing = EditTarget(id: e.uid, isNew: false) } label: { Label("Upraviť", systemImage: "pencil") }
+                                Button(role: .destructive) { toDelete = e } label: { Label("Vymazať", systemImage: "trash") }
+                            }
                     }
                 }
             }
@@ -263,6 +271,7 @@ struct Row: View {
         VStack(alignment: .leading, spacing: 3) {
             HStack {
                 Text(e.tc).font(.system(size: 17, weight: .semibold, design: .monospaced)).foregroundColor(.tcGreen)
+                Image(systemName: "pencil").font(.caption).foregroundColor(.secondary)
                 Spacer()
                 Text(e.label).font(.subheadline.bold()).foregroundColor(.tag)
             }
@@ -305,14 +314,34 @@ struct EditSheet: View {
     let target: EditTarget
     @State private var note = ""
     @State private var label = ""
+    @State private var tcText = ""
     @State private var loaded = false
+    @State private var askDelete = false
+    struct Nudge { let step: Int; let title: String }
+    static let nudges = [Nudge(step: -25, title: "−1 s"), Nudge(step: -1, title: "−1 fr"), Nudge(step: 1, title: "+1 fr"), Nudge(step: 25, title: "+1 s")]
     @FocusState private var focused: Bool
 
     var body: some View {
         NavigationView {
             VStack(alignment: .leading, spacing: 14) {
-                if let e = store.entry(target.id) {
-                    Text(e.tc).font(.system(size: 30, weight: .bold, design: .monospaced)).foregroundColor(.tcGreen)
+                VStack(spacing: 6) {
+                    TextField("HH:MM:SS:FF", text: $tcText)
+                        .font(.system(size: 30, weight: .bold, design: .monospaced))
+                        .foregroundColor(TC.parse(tcText) == nil ? .rec : .tcGreen)
+                        .multilineTextAlignment(.center)
+                        .keyboardType(.numbersAndPunctuation)
+                        .autocorrectionDisabled()
+                        .padding(.vertical, 6)
+                        .background(Color.black)
+                        .clipShape(RoundedRectangle(cornerRadius: 12))
+                    HStack(spacing: 6) {
+                        ForEach(EditSheet.nudges, id: \.step) { item in
+                            Button(item.title) { if let f = TC.parse(tcText) { tcText = TC.string(f + item.step) } }
+                                .font(.subheadline.bold()).frame(maxWidth: .infinity, minHeight: 36)
+                                .background(Color.panel2).foregroundColor(.white)
+                                .clipShape(RoundedRectangle(cornerRadius: 9))
+                        }
+                    }
                 }
                 ScrollView(.horizontal, showsIndicators: false) {
                     HStack(spacing: 6) {
@@ -336,9 +365,16 @@ struct EditSheet: View {
                     .submitLabel(.done)
                     .onSubmit(saveAndClose)
                 Spacer()
+                Button(role: .destructive) { askDelete = true } label: {
+                    Label("Vymazať zápis", systemImage: "trash").frame(maxWidth: .infinity, minHeight: 44)
+                }
+                .buttonStyle(.bordered).tint(.red)
             }
             .padding()
             .background(Color.bg.ignoresSafeArea())
+            .confirmationDialog("Vymazať tento zápis?", isPresented: $askDelete, titleVisibility: .visible) {
+                Button("Vymazať", role: .destructive) { store.delete(uid: target.id); dismiss() }
+            } message: { Text("Zápis sa vymaže aj na Macu.") }
             .navigationTitle(target.isNew ? "Nový zápis" : "Upraviť zápis")
             .navigationBarTitleDisplayMode(.inline)
             .toolbar {
@@ -347,15 +383,17 @@ struct EditSheet: View {
             }
         }
         .onAppear {
-            if !loaded, let e = store.entry(target.id) { note = e.note; label = e.label; loaded = true }
+            if !loaded, let e = store.entry(target.id) { note = e.note; label = e.label; tcText = e.tc; loaded = true }
             DispatchQueue.main.asyncAfter(deadline: .now() + 0.35) { focused = true }
         }
     }
 
     private func saveAndClose() {
         let n = note.trimmingCharacters(in: .whitespacesAndNewlines)
-        if let e = store.entry(target.id), n != e.note || label != e.label {
-            store.edit(uid: target.id, note: n, label: label)
+        guard let f = TC.parse(tcText) else { return }            // invalid timecode – stay open (field is red)
+        let tc = TC.string(f)
+        if let e = store.entry(target.id), n != e.note || label != e.label || tc != e.tc {
+            store.edit(uid: target.id, note: n, label: label, tc: tc != e.tc ? tc : nil)
         }
         dismiss()
     }

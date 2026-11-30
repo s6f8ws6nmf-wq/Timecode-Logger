@@ -34,10 +34,13 @@
 
 <div id="sheet" class="sheet hidden">
   <div class="sheet-box">
-    <div class="sheet-head"><span id="sheetTc" class="sheet-tc"></span><span id="sheetState" class="sheet-state"></span></div>
+    <div class="sheet-head"><span class="sheet-state">Timecode</span><span id="sheetState" class="sheet-state"></span></div>
+    <input id="sheetTc" class="sheet-tcin" inputmode="numeric" maxlength="11" autocomplete="off" spellcheck="false">
+    <div class="nudges"><button data-n="-25">−1 s</button><button data-n="-1">−1 fr</button><button data-n="1">+1 fr</button><button data-n="25">+1 s</button></div>
     <div id="sheetLabels" class="sheet-labels"></div>
     <textarea id="sheetNote" rows="3" placeholder="Poznámka…"></textarea>
     <div class="sheet-btns">
+      <button id="sheetDelete" class="danger">Vymazať</button>
       <button id="sheetCancel">Zrušiť</button>
       <button id="sheetSave" class="primary">Uložiť</button>
     </div>

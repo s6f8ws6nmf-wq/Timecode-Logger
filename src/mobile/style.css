@@ -55,3 +55,12 @@ textarea:focus{outline:none;border-color:var(--blue)}
 
 .fatal{position:fixed;inset:0;background:var(--bg);padding:60px 24px;font-size:17px;line-height:1.5;z-index:20}
 .fatal.hidden{display:none}
+
+.sheet-tcin{width:100%;font:700 30px ui-monospace,Menlo,monospace;color:var(--tc);background:#000;border:1px solid var(--line);
+  border-radius:12px;padding:8px 10px;text-align:center;margin:4px 0 6px}
+.sheet-tcin:focus{outline:none;border-color:var(--blue)}
+.sheet-tcin.bad{border-color:var(--red);color:var(--red)}
+.nudges{display:flex;gap:6px;margin-bottom:10px}
+.nudges button{flex:1;height:38px;font-size:14px;font-weight:600}
+button.danger{background:rgba(255,59,48,.18);color:var(--red)}
+.redit{color:var(--muted);font-weight:400;margin-right:8px;font-size:13px}

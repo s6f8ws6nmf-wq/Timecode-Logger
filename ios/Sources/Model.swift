@@ -73,6 +73,22 @@ enum TC {
         let ff = f % fps, s = f / fps
         return String(format: "%02d:%02d:%02d:%02d", s / 3600, (s / 60) % 60, s % 60, ff)
     }
+    /// "10:00:05:12", "10.00.05.12" or digits only "10000512"
+    static func parse(_ s: String) -> Int? {
+        let t = s.trimmingCharacters(in: .whitespaces)
+        var p: [Int]
+        if !t.isEmpty, t.count <= 8, t.allSatisfy({ $0.isNumber }) {
+            let d = String(repeating: "0", count: 8 - t.count) + t
+            let a = Array(d)
+            p = stride(from: 0, to: 8, by: 2).compactMap { Int(String(a[$0...$0 + 1])) }
+        } else {
+            let parts = t.split(whereSeparator: { ":;., ".contains($0) })
+            guard parts.count == 4, parts.allSatisfy({ $0.count <= 2 && $0.allSatisfy { $0.isNumber } }) else { return nil }
+            p = parts.compactMap { Int($0) }
+        }
+        guard p.count == 4, p[0] < 24, p[1] < 60, p[2] < 60, p[3] < fps else { return nil }
+        return ((p[0] * 60 + p[1]) * 60 + p[2]) * fps + p[3]
+    }
     static func frames(_ tc: String) -> Int {
         let p = tc.split(separator: ":").compactMap { Int($0) }
         guard p.count == 4 else { return 0 }
@@ -113,6 +129,7 @@ final class Store: ObservableObject {
     @Published var macEntries: [Entry] = []          // full table, only while on the same Wi-Fi
     @Published var myEntries: [Entry] = []           // everything logged / edited on this phone
     @Published var queue: [Op] = []
+    @Published var deleted: [String] = []            // deleted on this phone
     @Published var lanOnline = false
     @Published var relayOnline = false
     @Published var syncText = "čas z hodín iPhonu"
@@ -143,6 +160,7 @@ final class Store: ObservableObject {
         if let s: SavedState = load("macState") { apply(small: s) }
         myEntries = load("myEntries") ?? []
         queue = load("queue") ?? []
+        deleted = load("deleted") ?? []
         clockDelta = load("clockDelta") ?? 0
         lastRelayId = load("lastRelayId")
         keepAwake = load("keepAwake") ?? true
@@ -186,20 +204,39 @@ final class Store: ObservableObject {
         return uid
     }
 
-    func edit(uid: String, note: String, label: String) {
+    func edit(uid: String, note: String, label: String, tc: String? = nil) {
         if let i = queue.firstIndex(where: { $0.type == "log" && $0.uid == uid }) {
             queue[i].note = note; queue[i].label = label          // not delivered yet → amend
+            if let t = tc { queue[i].tc = t }
         } else {
+            let prevTc = queue.last(where: { $0.type == "update" && $0.uid == uid })?.tc
             queue.removeAll { $0.type == "update" && $0.uid == uid }
-            queue.append(Op(type: "update", uid: uid, tc: nil, label: label, note: note))
+            queue.append(Op(type: "update", uid: uid, tc: tc ?? prevTc, label: label, note: note))
         }
         if let i = myEntries.firstIndex(where: { $0.uid == uid }) {
             myEntries[i].note = note; myEntries[i].label = label; myEntries[i].delivery = "pending"
+            if let t = tc { myEntries[i].tc = t }
         } else if let e = macEntries.first(where: { $0.uid == uid }) {
-            myEntries.append(Entry(uid: uid, tc: e.tc, label: label, note: note, src: e.src, delivery: "pending"))
+            myEntries.append(Entry(uid: uid, tc: tc ?? e.tc, label: label, note: note, src: e.src, delivery: "pending"))
         }
-        if let i = macEntries.firstIndex(where: { $0.uid == uid }) { macEntries[i].note = note; macEntries[i].label = label }
+        if let i = macEntries.firstIndex(where: { $0.uid == uid }) {
+            macEntries[i].note = note; macEntries[i].label = label
+            if let t = tc { macEntries[i].tc = t }
+        }
         persistLocal()
+        Task { await flush() }
+    }
+
+    func delete(uid: String) {
+        let neverSent = queue.contains { $0.type == "log" && $0.uid == uid }
+        queue.removeAll { $0.uid == uid }
+        if !neverSent { queue.append(Op(type: "delete", uid: uid, tc: nil, label: nil, note: nil)) }
+        myEntries.removeAll { $0.uid == uid }
+        macEntries.removeAll { $0.uid == uid }
+        deleted.append(uid); if deleted.count > 500 { deleted.removeFirst(deleted.count - 500) }
+        save("deleted", deleted)
+        persistLocal()
+        UINotificationFeedbackGenerator().notificationOccurred(.warning)
         Task { await flush() }
     }
 
@@ -213,12 +250,13 @@ final class Store: ObservableObject {
         for e in macEntries { map[e.uid] = e }
         for e in myEntries {
             if var m = map[e.uid] {
-                if e.delivery == "pending" { m.note = e.note; m.label = e.label }
+                if e.delivery == "pending" { m.note = e.note; m.label = e.label; m.tc = e.tc }
                 m.delivery = e.delivery
                 map[e.uid] = m
             } else { map[e.uid] = e }
         }
-        return map.values.sorted { TC.frames($0.tc) > TC.frames($1.tc) }
+        let gone = Set(deleted)
+        return map.values.filter { !gone.contains($0.uid) }.sorted { TC.frames($0.tc) > TC.frames($1.tc) }
     }
 
     func clearHistory() {
@@ -379,7 +417,7 @@ final class Store: ObservableObject {
 
     private func apply(full s: MacState) {
         apply(small: SavedState(offsetMs: s.offsetMs, labels: s.labels, project: s.project, sequence: s.sequence, day: s.day, tzOffsetMin: s.tzOffsetMin))
-        if let e = s.entries { macEntries = e }
+        if let e = s.entries { let gone = Set(deleted); macEntries = e.filter { !gone.contains($0.uid) } }
     }
     private func apply(small s: SavedState) {
         if let v = s.offsetMs { offsetMs = v }

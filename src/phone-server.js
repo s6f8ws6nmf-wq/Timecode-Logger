@@ -97,7 +97,7 @@ function createPhoneServer({ tokenFile, onOps, onClients }) {
         try { ops = JSON.parse(body).ops; } catch (_) { return json(res, 400, { error: 'bad json' }); }
         if (!Array.isArray(ops)) return json(res, 400, { error: 'ops missing' });
         const clean = ops.filter((o) => o && typeof o.uid === 'string' && o.uid.length < 64 &&
-          (o.type === 'log' || o.type === 'update')).map((o) => ({
+          (o.type === 'log' || o.type === 'update' || o.type === 'delete')).map((o) => ({
           type: o.type,
           uid: o.uid,
           tc: typeof o.tc === 'string' ? o.tc.slice(0, 11) : undefined,
