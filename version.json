@@ -1,6 +1,6 @@
 {
-  "version": "1.18.5",
-  "notes": "• Oprava zobrazenia v úzkom okne (polovica obrazovky): timecode a ZAPÍSAŤ TC vedľa seba, rýchle tlačidlá v pravidelnej mriežke pod nimi\n• O aplikácii: CREATIVISION s. r. o.",
+  "version": "1.18.6",
+  "notes": "• Úzke okno: malé rýchle tlačidlá pod timecodom, oveľa viac miesta pre log\n• Rýchle tlačidlá: celé názvy bez „…“, vyvážené riadky, pri veľa štítkoch kompaktnejšie",
   "zip": {
     "x64": "https://media.githubusercontent.com/media/s6f8ws6nmf-wq/Timecode-Logger/main/download/Timecode-Logger-Intel.zip",
     "arm64": "https://media.githubusercontent.com/media/s6f8ws6nmf-wq/Timecode-Logger/main/download/Timecode-Logger-AppleSilicon.zip"

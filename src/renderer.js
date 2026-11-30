@@ -1667,8 +1667,22 @@ function renderColSug() {
 function layoutQuick() {
   const box = $('quick'); if (!box || box.classList.contains('editing')) { if (box) box.style.gridTemplateColumns = ''; return; }
   const n = box.children.length; if (!n) return;
-  const maxCols = Math.max(2, Math.floor((box.clientWidth + 6) / (84 + 6)));   // never a single tall column
-  const rows = Math.ceil(n / maxCols), cols = Math.ceil(n / rows);
+  const narrow = window.innerWidth <= 900;      // small buttons under the timecode → more per row
+  // columns from the widest label (it must fit without "…"); many labels → "dense" smaller buttons
+  const ctx = layoutQuick.ctx || (layoutQuick.ctx = document.createElement('canvas').getContext('2d'));
+  const fit = (px, pad, min) => {
+    ctx.font = `700 ${px}px -apple-system, "Helvetica Neue", sans-serif`;
+    const longest = Math.max(...labels.map((l) => ctx.measureText(String(l || '')).width));
+    const minW = Math.max(min, Math.ceil(longest) + pad);
+    const maxCols = Math.max(2, Math.floor((box.clientWidth - 26 + 4) / (minW + 4)));   // never a single tall column
+    const rows = Math.ceil(n / maxCols);
+    return { rows, cols: Math.ceil(n / rows) };
+  };
+  let r = narrow ? fit(12, 22, 60) : fit(15, 28, 84);
+  const dense = !narrow && r.rows >= 3;
+  if (dense) r = fit(11, 18, 60);
+  box.classList.toggle('dense', dense);
+  const rows = r.rows, cols = r.cols;
   box.style.gridTemplateColumns = `repeat(${cols}, 1fr)`;
 }
 new ResizeObserver(layoutQuick).observe($('quick'));
