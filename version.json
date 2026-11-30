@@ -1,6 +1,6 @@
 {
-  "version": "1.8.2",
-  "notes": "• Bezplatný a rýchly prepis cez internet (Groq) – pre slabšie Macy, kde offline prepis nestíha\n• Najrýchlejší offline model (tiny)",
+  "version": "1.8.3",
+  "notes": "• Okná sa dajú znova pripnúť na polovicu obrazovky (Split View) – hlavné okno aj okno prepisu\n• Prispôsobenie úzkemu oknu (12\" MacBook)",
   "zip": {
     "x64": "https://media.githubusercontent.com/media/s6f8ws6nmf-wq/Timecode-Logger/main/download/Timecode-Logger-Intel.zip",
     "arm64": "https://media.githubusercontent.com/media/s6f8ws6nmf-wq/Timecode-Logger/main/download/Timecode-Logger-AppleSilicon.zip"

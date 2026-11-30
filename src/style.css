@@ -221,3 +221,44 @@ body.compact .qbtn{height:38px;font-size:14px;min-width:90px}
 .cam-read span{font:600 28px "SF Mono",Menlo,monospace;color:var(--tc)}
 .cam-read small{color:var(--muted);text-align:right}
 #btnCam{font-size:12px}
+
+/* narrow windows (e.g. tiled to one half of a 12" screen) */
+@media (max-width: 1100px) {
+  .ai-panel { width: 300px; }
+  .fld-proj input { width: 150px; } .fld-seq input { width: 130px; } .fld-day input { width: 80px; }
+}
+@media (max-width: 860px) {
+  .top { flex-wrap: wrap; gap: 6px; }
+  .project { flex-wrap: wrap; }
+  .toolbar { flex-wrap: wrap; }
+  .toolbar button { padding: 5px 8px; font-size: 13px; }
+  .tc-panel { flex-wrap: wrap; padding: 10px 12px; }
+  .tc-wrap { flex: 1 1 100%; }
+  .tc-side { width: 100%; flex-direction: row; flex-wrap: wrap; }
+  .tc-side .log-btn { flex: 1 1 100%; min-height: 54px; }
+  .tc-side .sync { flex: 1 1 auto; }
+  .ai-panel { width: 250px; }
+  .ai-panel .tr { font-size: 13px; }
+  .qbtn { min-width: 80px; height: 40px; font-size: 14px; padding: 0 10px; }
+  .c-lab { width: 90px; } .c-tc { width: 120px; }
+}
+@media (max-width: 680px) {
+  .work { flex-direction: column; }
+  .ai-panel { width: auto; height: 42%; border-left: none; border-top: 1px solid var(--line); }
+}
+@media (max-width: 680px) {
+  .nudge, .quick-head { display: none; }
+  .tc-panel { padding: 8px 10px; gap: 8px; }
+  .tc-wrap { padding: 6px 12px; }
+  .tc-side .log-btn { min-height: 46px; font-size: 18px; }
+  .tc-side .log-btn small { display: none; }
+  .quick-panel { padding: 6px 10px; }
+  .ai-panel { height: 48%; }
+}
+@media (max-width: 680px) {
+  .ai-panel { height: 62%; }
+  #colNote { height: 46px; font-size: 14px; }
+  .col-note { padding: 5px 8px 6px; }
+  .col-note-h { margin-bottom: 3px; }
+  .ai-panel .ai-list { min-height: 90px; }
+}

@@ -1294,7 +1294,7 @@ function fitTc() {
   const h = window.innerHeight;
   const compact = document.body.classList.contains('compact');
   // "00:00:00:00" in a monospace face is ~6.1em wide
-  let size = w / 6.15;
+  let size = w / 6.7;
   const maxByHeight = compact ? Math.max(30, h * 0.07) : Math.max(40, h * 0.12);
   size = Math.max(26, Math.min(size, maxByHeight, compact ? 64 : 150));
   $('tc').style.fontSize = Math.floor(size) + 'px';

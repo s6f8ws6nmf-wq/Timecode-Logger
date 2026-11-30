@@ -104,8 +104,8 @@ function createWindow() {
   win = new BrowserWindow({
     width: 1380,
     height: 860,
-    minWidth: 900,
-    minHeight: 600,
+    minWidth: 560,
+    minHeight: 480,
     title: 'Timecode Logger',
     backgroundColor: '#111317',
     webPreferences: {
@@ -225,7 +225,7 @@ function openTranscriptWindow() {
   const c = twCfg();
   const b = c.bounds || {};
   tw = new BrowserWindow({
-    x: b.x, y: b.y, width: b.width || 820, height: b.height || 820, minWidth: 520, minHeight: 420,
+    x: b.x, y: b.y, width: b.width || 820, height: b.height || 820, minWidth: 420, minHeight: 380,
     title: 'Živý prepis – Timecode Logger', backgroundColor: '#0d0f13',
     alwaysOnTop: c.onTop !== false,
     webPreferences: { preload: path.join(__dirname, 'preload.js'), contextIsolation: true, nodeIntegration: false }
@@ -234,6 +234,9 @@ function openTranscriptWindow() {
   tw.loadFile(path.join(__dirname, 'transcript.html'));
   const keep = () => { if (tw && !tw.isMinimized()) saveTwCfg({ bounds: tw.getBounds() }); };
   tw.on('resize', keep); tw.on('move', keep);
+  // macOS will not tile / full-screen a floating window → drop "always on top" while tiled or full screen
+  tw.on('enter-full-screen', () => { if (tw) tw.setAlwaysOnTop(false); });
+  tw.on('leave-full-screen', () => { if (tw && twCfg().onTop !== false) tw.setAlwaysOnTop(true, 'floating'); });
   tw.on('close', () => { if (!quitting) saveTwCfg({ open: false }); });
   tw.on('closed', () => { tw = null; });
   saveTwCfg({ open: true });
