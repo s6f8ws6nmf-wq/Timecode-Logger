@@ -195,3 +195,20 @@ td.from-ai::after{content:' ✨';font-size:11px}
 #colNote:focus{outline:none;border-color:#0a84ff}
 #colNote:disabled{opacity:.45}
 #btnAi.on{border-color:#30d158;color:#30d158}
+
+/* dynamic timecode: font size follows the available width (set from JS), compact mode */
+.tc-wrap{position:relative;min-width:0;overflow:hidden}
+.tc{white-space:nowrap;transition:font-size .12s}
+.tc-label{display:flex;align-items:center;gap:4px}
+.compact-btn{margin-left:auto;padding:0 7px;font-size:12px;line-height:18px;background:#15181d;border-color:#2e333d;color:var(--muted)}
+body.compact .tc-panel{padding:8px 16px;gap:10px}
+body.compact .nudge{display:none}
+body.compact .tc-wrap{padding:6px 14px}
+body.compact .tc-side{flex-direction:row;width:auto;align-items:stretch}
+body.compact .log-btn{font-size:16px;padding:6px 16px;flex:none}
+body.compact .log-btn small{display:none}
+body.compact .tc-side .sync{display:none}
+body.compact .quick-panel{padding:6px 16px 8px}
+body.compact .quick-head{display:none}
+body.compact .qbtn{height:38px;font-size:14px;min-width:90px}
+@media (max-height:760px){.nudge button{padding:2px 6px}}

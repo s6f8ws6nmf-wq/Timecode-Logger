@@ -1263,6 +1263,28 @@ document.addEventListener('focusin', (ev) => {   // clicking a row in the table 
 
 
 
+// ---------- dynamic timecode size ----------
+function fitTc() {
+  const wrap = document.querySelector('.tc-wrap'); if (!wrap) return;
+  const w = wrap.clientWidth - 36;
+  const h = window.innerHeight;
+  const compact = document.body.classList.contains('compact');
+  // "00:00:00:00" in a monospace face is ~6.1em wide
+  let size = w / 6.15;
+  const maxByHeight = compact ? Math.max(30, h * 0.07) : Math.max(40, h * 0.12);
+  size = Math.max(26, Math.min(size, maxByHeight, compact ? 64 : 150));
+  $('tc').style.fontSize = Math.floor(size) + 'px';
+}
+try { if (localStorage.getItem('tcCompact') === '1') document.body.classList.add('compact'); } catch (_) {}
+$('btnCompact').addEventListener('click', () => {
+  document.body.classList.toggle('compact');
+  try { localStorage.setItem('tcCompact', document.body.classList.contains('compact') ? '1' : '0'); } catch (_) {}
+  fitTc();
+});
+new ResizeObserver(fitTc).observe(document.querySelector('.tc-wrap'));
+window.addEventListener('resize', fitTc);
+fitTc();
+
 window.__isDirty = () => dirty;
 window.__saveForClose = () => save(false, false);
 
