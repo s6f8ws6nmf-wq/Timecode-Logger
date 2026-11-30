@@ -110,11 +110,13 @@ notebook alebo virtuálny počítač) v Dante sieti a v Dante Controlleri sa uk�
      curl -fsSL https://raw.githubusercontent.com/s6f8ws6nmf-wq/Timecode-Logger/main/linux/install-dante-receiver.sh | sudo bash
    (prvá inštalácia kompiluje 10–40 minút; na konci vypíše IP adresu počítača)
    Viac sieťových kariet: IFACE=eth0 pred "sudo bash", viac kanálov: CHANNELS=4.
-2) V Dante Controlleri nasmerujte mix z pultu na zariadenie „TimecodeLogger“ (Receive 01/02).
+2) NA PULTE ANI V DANTE CONTROLLERI SA NIČ NEMENÍ (od verzie 1.8.1). V Dante si pripojenie drží
+   prijímač – Inferno sa sám prihlási na kanál s mixom, pult ho len začne posielať.
 3) V Timecode Logger: ⚙ v stĺpci Živý prepis > Zdroj zvuku: Dante (Inferno prijímač na Linuxe) >
-   IP adresa prijímača (napr. 192.168.10.122) > Pripojiť > progress bar ukáže 4 kroky:
-   sieť Macu, spojenie s prijímačom, Inferno (Dante), zvuk. Pri chybe napíše, čo opraviť.
-4) Hotovo > ▶ Spustiť.
+   IP adresa prijímača (napr. 192.168.10.122) > Pripojiť (progress bar: sieť, prijímač, Inferno, zvuk).
+4) Vyberte PULT a KANÁL S MIXOM (zoznam sa načíta zo siete; ak sa nenačíta, napíšte názvy presne
+   ako sú v Dante, napr. pult "CL5-Main", kanál "MIX L") > "Prihlásiť sa na kanál" > čakajte na ✓.
+5) Hotovo > ▶ Spustiť.
 Stav na Linuxe:  sudo systemctl status tclogger-dante     Log:  journalctl -u tclogger-dante -f
 Upozornenie: Inferno je experimentálny projekt (protokol Dante nie je verejný), s niektorými
 zariadeniami nemusí fungovať. Spoľahlivé alternatívy: Dante AVIO USB, Dante Virtual Soundcard, AES67.

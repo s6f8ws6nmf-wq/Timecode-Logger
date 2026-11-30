@@ -274,6 +274,15 @@ ipcMain.handle('dante-start', (_e, cfg) => { getDante().start(cfg); return true;
 ipcMain.handle('dante-stop', () => { if (dante) dante.stop(); return true; });
 ipcMain.handle('dante-probe', async (_e, cfg) => { const r = await getDante().probe(cfg); log.info('dante', `test ${cfg.host}:${cfg.port} → spojené=${r.connected} chyba=${r.error || '-'} hlavička=${r.header ? r.header.name + '/' + r.header.channels + 'ch' : '-'} inferno=${r.status ? r.status.inferno : '-'} audio=${r.audioBytes}B peak=${r.peak.toFixed(4)}`); return r; });
 ipcMain.handle('dante-stats', () => (dante ? dante.stats() : null));
+ipcMain.handle('dante-ctl', async (_e, { host, port, path: p, body }) => {
+  const url = `http://${host}:${(Number(port) || 5100) + 2}${p}`;
+  try {
+    const r = await net.fetch(url, body ? { method: 'POST', body: JSON.stringify(body), headers: { 'Content-Type': 'application/json' } } : {});
+    const j = await r.json();
+    log.info('dante', `${body ? 'POST' : 'GET'} ${p} → ${r.status} ${JSON.stringify(j).slice(0, 300)}`);
+    return { ok: r.ok, ...j };
+  } catch (err) { log.warn('dante', `${p} zlyhalo: ${err.message}`); return { ok: false, error: err.message }; }
+});
 ipcMain.handle('aes67-list', () => getAes().list());
 ipcMain.handle('aes67-add', (_e, s) => { getAes().addManual(s); return getAes().list(); });
 ipcMain.handle('aes67-find', async (_e, ip, ms) => { const r = await getAes().findByIp(String(ip || '').trim(), ms); if (r.length) log.info('aes67', `zariadenie ${ip}: ${r.length} stream(y) ${r.map((s) => s.group + ':' + s.port).join(', ')}`); return r; });

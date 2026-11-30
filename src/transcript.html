@@ -135,8 +135,13 @@ kbd{font:11px Menlo,monospace;border:1px solid var(--line);border-radius:4px;pad
         <div id="istep" class="cstep"></div>
         <ol id="isteps" class="csteps"></ol>
       </div>
-      <label class="row"><span>Kanál</span><select id="infChan"><option value="1">Kanál 1</option><option value="2">Kanál 2</option></select></label>
-      <p>Linux počítač s Dante prijímačom (Inferno) musí byť v Dante sieti. Nainštalujete ho jedným príkazom – návod je v INSTALACIA.txt (časť DANTE CEZ INFERNO). V Dante Controlleri potom nasmerujte mix na zariadenie <b>TimecodeLogger</b>.</p>
+      <div id="infSub" style="display:none">
+        <div class="row"><span>Pult / Dante zariadenie</span><select id="infDev"></select><button id="infDevRefresh" title="Hľadať znova">↻</button></div>
+        <div class="row"><span>Kanál s mixom</span><select id="infTx"></select><input id="infTxName" placeholder="názov kanála, napr. MIX L" style="display:none"></div>
+        <div class="row"><span></span><button id="infSubGo" class="primary">Prihlásiť sa na kanál</button><small id="infSubNow" style="width:auto;color:var(--muted)"></small></div>
+      </div>
+      <label class="row"><span>Kanál prijímača</span><select id="infChan"><option value="1">Kanál 1</option><option value="2">Kanál 2</option></select></label>
+      <p>Linux počítač s Dante prijímačom (Inferno) musí byť v Dante sieti (návod v INSTALACIA.txt). <b>Na pulte ani v Dante Controlleri sa nič nemení</b> – prijímač sa sám prihlási na kanál, ktorý vyberiete vyššie.</p>
     </div>
     <div id="srcInput">
       <label class="row"><span>Zvukový vstup</span><select id="dev"></select></label>

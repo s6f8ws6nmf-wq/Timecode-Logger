@@ -27,6 +27,7 @@ contextBridge.exposeInMainWorld('api', {
   danteStop: () => ipcRenderer.invoke('dante-stop'),
   danteProbe: (c) => ipcRenderer.invoke('dante-probe', c),
   danteStats: () => ipcRenderer.invoke('dante-stats'),
+  danteCtl: (a) => ipcRenderer.invoke('dante-ctl', a),
   aes67List: () => ipcRenderer.invoke('aes67-list'),
   aes67Add: (s) => ipcRenderer.invoke('aes67-add', s),
   aes67Find: (ip, ms) => ipcRenderer.invoke('aes67-find', ip, ms),

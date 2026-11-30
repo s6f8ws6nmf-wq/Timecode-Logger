@@ -342,16 +342,79 @@ async function connectInferno() {
   for (let i = 1; i <= p.header.channels; i++) { const o = document.createElement('option'); o.value = String(i); o.textContent = `Kanál ${i} (Dante Receive ${String(i).padStart(2, '0')})`; sel.appendChild(o); }
   sel.value = cur && Number(cur) <= p.header.channels ? cur : '1';
   if (!(p.status && p.status.inferno)) return end(false, 'Nepripojené – Inferno nebeží');
+  loadDanteDevices(ip, port);
   if (p.audioBytes > 0 && p.peak > 0.0005) {
     iStep('ok', 'Zvuk:', `prichádza z Dante, úroveň ${Math.round(20 * Math.log10(p.peak))} dBFS.`);
     send({ type: 'aiPrefs', danteChannel: sel.value });
     return end(true, '✓ Pripojené k Dante – kliknite Hotovo → ▶ Spustiť');
   }
-  iStep(p.audioBytes > 0 ? 'warn' : 'err', 'Zvuk:', p.audioBytes > 0 ? 'dáta prichádzajú, ale je ticho – je na kanáli mix?' :
-    `neprichádza. V Dante Controlleri nasmerujte mix z pultu na zariadenie „${p.header.name}“ (Receive 01/02).`);
-  end(p.audioBytes > 0, p.audioBytes > 0 ? 'Pripojené, ale je ticho' : 'Prijímač beží – chýba nasmerovanie v Dante Controlleri');
+  iStep(p.audioBytes > 0 ? 'warn' : 'warn', 'Zvuk:', p.audioBytes > 0 ? 'dáta prichádzajú, ale je ticho – je na kanáli mix?' :
+    'zatiaľ neprichádza – nižšie vyberte pult a kanál s mixom a kliknite „Prihlásiť sa na kanál“.');
+  end(p.audioBytes > 0, p.audioBytes > 0 ? 'Pripojené, ale je ticho' : 'Prijímač beží – vyberte kanál s mixom nižšie');
 }
 $('infGo').addEventListener('click', connectInferno);
+
+// ---- subscribe the receiver to a console channel (nothing changes on the console / Dante Controller) ----
+let danteDevs = [];
+async function loadDanteDevices(ip, port) {
+  $('infSub').style.display = '';
+  const sel = $('infDev'); sel.innerHTML = '<option value="">hľadám Dante zariadenia v sieti…</option>';
+  const [r, stt] = await Promise.all([window.api.danteCtl({ host: ip, port, path: '/devices' }), window.api.danteCtl({ host: ip, port, path: '/status' })]);
+  const cur = stt && stt.ok && stt.subscriptions && stt.subscriptions.find((s) => s.local_channel_id === Number($('infChan').value));
+  $('infSubNow').textContent = cur ? `teraz: ${cur.tx_channel_name} @ ${cur.tx_hostname}` : '';
+  danteDevs = (r && r.ok && r.devices) || [];
+  sel.innerHTML = '';
+  if (!danteDevs.length) {
+    sel.innerHTML = '<option value="">nenašiel som žiadne zariadenie – napíšte názov</option>';
+    sel.style.display = 'none';
+    $('infTx').style.display = 'none'; $('infTxName').style.display = '';
+    if (!$('infDevName')) { const i = document.createElement('input'); i.id = 'infDevName'; i.placeholder = 'názov pultu v Dante, napr. CL5-Main'; sel.after(i); }
+    if (cur) { $('infDevName').value = cur.tx_hostname; $('infTxName').value = cur.tx_channel_name; }
+    return;
+  }
+  sel.style.display = ''; if ($('infDevName')) $('infDevName').remove();
+  danteDevs.forEach((d) => { const o = document.createElement('option'); o.value = d.name; o.textContent = d.name + (d.ip ? ` (${d.ip})` : ''); sel.appendChild(o); });
+  if (cur && danteDevs.some((d) => d.name === cur.tx_hostname)) sel.value = cur.tx_hostname;
+  fillDanteChannels(cur);
+}
+function fillDanteChannels(cur) {
+  const d = danteDevs.find((x) => x.name === $('infDev').value);
+  const sel = $('infTx'); sel.innerHTML = '';
+  if (!d || !d.tx.length) { sel.style.display = 'none'; $('infTxName').style.display = ''; if (cur) $('infTxName').value = cur.tx_channel_name; return; }
+  sel.style.display = ''; $('infTxName').style.display = 'none';
+  d.tx.forEach((c) => { const o = document.createElement('option'); o.value = c.name; o.textContent = `${c.number}: ${c.name}`; sel.appendChild(o); });
+  if (cur && d.tx.some((c) => c.name === cur.tx_channel_name)) sel.value = cur.tx_channel_name;
+}
+$('infDev').addEventListener('change', () => fillDanteChannels(null));
+$('infDevRefresh').addEventListener('click', () => loadDanteDevices($('infIp').value.trim() || '192.168.10.122', $('infPort').value.trim() || '5100'));
+$('infSubGo').addEventListener('click', async () => {
+  const ip = $('infIp').value.trim() || '192.168.10.122', port = $('infPort').value.trim() || '5100';
+  const device = ($('infDevName') ? $('infDevName').value : $('infDev').value).trim();
+  const channel = ($('infTx').style.display === 'none' ? $('infTxName').value : $('infTx').value).trim();
+  const rx = Number($('infChan').value) || 1;
+  if (!device || !channel) { iBar(100, 'Vyberte pult aj kanál', 'err'); return; }
+  $('infSubGo').disabled = true; $('iconn').classList.remove('hidden'); $('isteps').innerHTML = ''; iBar(5, 'Prihlasujem prijímač na kanál…', '');
+  const li = iStep('run', 'Prihlásenie:', `${channel} @ ${device} → prijímač kanál ${rx}`);
+  const r = await window.api.danteCtl({ host: ip, port, path: '/subscribe', body: { device, channel, rx } });
+  if (!r || !r.ok) { iSet(li, 'err', 'prijímač odmietol: ' + ((r && (r.error || r.msg)) || 'bez odpovede')); iBar(100, 'Nepodarilo sa', 'err'); $('infSubGo').disabled = false; return; }
+  iSet(li, 'ok', `${channel} @ ${device} → kanál ${rx} (na pulte sa nič nemení)`);
+  send({ type: 'aiPrefs', danteChannel: String(rx) });
+  const li2 = iStep('run', 'Zvuk:', 'čakám, kým pult začne posielať (do 45 s)…');
+  const t0 = Date.now();
+  while (Date.now() - t0 < 45000) {
+    const sec = Math.round((Date.now() - t0) / 1000);
+    iBar(10 + sec * 2, `Čakám na zvuk z ${device}… ${sec} / 45 s`);
+    const p = await window.api.danteProbe({ host: ip, port });
+    if (p.audioBytes > 0 && p.peak > 0.0005) {
+      iSet(li2, 'ok', `prichádza, úroveň ${Math.round(20 * Math.log10(p.peak))} dBFS.`);
+      $('infSubNow').textContent = `teraz: ${channel} @ ${device}`;
+      iBar(100, '✓ Pripojené k Dante – kliknite Hotovo → ▶ Spustiť', 'ok'); $('infSubGo').disabled = false; return;
+    }
+    if (p.audioBytes > 0) iSet(li2, 'run', 'dáta prichádzajú, zatiaľ ticho…');
+  }
+  iSet(li2, 'err', `z „${channel}“ na „${device}“ zvuk neprišiel. Skontrolujte presný názov pultu a kanála (ako v Dante Controlleri), či je Linux v tej istej Dante sieti a či pult nepoužíva Dante Domain Manager. Pošlite mi diagnostiku (📋) a log z Linuxu.`);
+  iBar(100, 'Zvuk neprišiel', 'err'); $('infSubGo').disabled = false;
+});
 $('infIp').addEventListener('keydown', (e) => { if (e.key === 'Enter') { e.preventDefault(); connectInferno(); } });
 $('infChan').addEventListener('change', (e) => send({ type: 'aiPrefs', danteChannel: e.target.value }));
 $('devIp').addEventListener('keydown', (e) => { if (e.key === 'Enter') { e.preventDefault(); connectIp(); } });

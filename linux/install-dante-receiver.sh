@@ -25,7 +25,7 @@ echo "== Rozhranie: $IFACE ($IP), kanály: $CHANNELS, meno v Dante: $NAME, port 
 
 echo "== 1/6 Balíky"
 apt-get update -qq
-DEBIAN_FRONTEND=noninteractive apt-get install -y -qq git curl ca-certificates build-essential pkg-config python3 libasound2-dev clang >/dev/null
+DEBIAN_FRONTEND=noninteractive apt-get install -y -qq git curl ca-certificates build-essential pkg-config python3 python3-venv libasound2-dev clang avahi-utils avahi-daemon >/dev/null
 
 echo "== 2/6 Rust (môže chvíľu trvať)"
 export CARGO_HOME=/opt/tclogger/cargo RUSTUP_HOME=/opt/tclogger/rustup
@@ -57,6 +57,12 @@ MAC=$(cat /sys/class/net/$IFACE/address 2>/dev/null | tr -d ':')
 if [ -z "$MAC" ] || [ "$MAC" = "000000000000" ]; then
   CLOCK_ID="7463$(printf '%012x' "$RANDOM$RANDOM")"
   sed -i "1i identity = \"$CLOCK_ID\"" /etc/tclogger/statime.toml
+fi
+
+echo "== 5b Zoznam pultov a kanálov (netaudio, voliteľné)"
+if [ ! -x /opt/tclogger/venv/bin/netaudio ]; then
+  python3 -m venv /opt/tclogger/venv && /opt/tclogger/venv/bin/pip install -q netaudio \
+    || echo "   netaudio sa nepodarilo nainštalovať – názov pultu a kanála zadáte v aplikácii ručne"
 fi
 
 echo "== 6/6 Služby"
@@ -100,11 +106,10 @@ systemctl --no-pager --lines=3 status tclogger-dante.service || true
 cat <<DONE
 
 =====================================================================
- HOTOVO.
- 1) V Dante Controlleri sa objaví zariadenie „$NAME“ (môže trvať ~30 s).
-    Nasmerujte mix z pultu na jeho kanály (Receive 01 / 02).
- 2) V Timecode Logger na Macu: ⚙ v stĺpci Živý prepis → Zdroj zvuku:
-    „Dante (Inferno prijímač)“ → IP adresa: $IP → Pripojiť.
+ HOTOVO.  Na pulte ani v Dante Controlleri netreba nič meniť.
+ V Timecode Logger na Macu: ⚙ v stĺpci Živý prepis → Zdroj zvuku:
+ „Dante (Inferno prijímač)“ → IP adresa: $IP → Pripojiť →
+ vyberte pult a kanál s mixom → „Prihlásiť sa na kanál“.
  Stav:  systemctl status tclogger-dante     Log:  journalctl -u tclogger-dante -f
 =====================================================================
 DONE

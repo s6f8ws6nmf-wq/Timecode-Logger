@@ -1,6 +1,6 @@
 {
-  "version": "1.8.0",
-  "notes": "• 📷 Synchronizácia timecodu z kamery: ukážte Macu aplikáciu Tentacle Timebar (alebo displej Tentacle) – timecode sa nastaví sám s presnosťou na snímku\n• Funguje offline, zadarmo",
+  "version": "1.8.1",
+  "notes": "• Dante bez zmien na pulte: prijímač sa sám prihlási na kanál s mixom, ktorý vyberiete v aplikácii (žiadny Dante Controller)\n• Zoznam pultov a ich kanálov priamo v aplikácii",
   "zip": {
     "x64": "https://media.githubusercontent.com/media/s6f8ws6nmf-wq/Timecode-Logger/main/download/Timecode-Logger-Intel.zip",
     "arm64": "https://media.githubusercontent.com/media/s6f8ws6nmf-wq/Timecode-Logger/main/download/Timecode-Logger-AppleSilicon.zip"
