@@ -1,4 +1,4 @@
 {
-  "version": "1.4.0",
-  "notes": "• Synchronizácia z Tentacle cez zvukový vstup (LTC)\n• Aplikácia TC Logger pre iPhone – zápisy cez Wi-Fi aj cez internet\n• Kontrola aktualizácií"
+  "version": "1.4.1",
+  "notes": "• Z iPhonu sa dá upraviť aj timecode záznamu a záznam vymazať\n• Aktualizujte aj iPhone aplikáciu TC Logger na verziu 1.1"
 }
