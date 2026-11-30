@@ -9,6 +9,7 @@ button.primary{background:var(--blue)}
 
 .bar{display:flex;justify-content:space-between;align-items:center;gap:8px;padding:4px 2px 8px}
 .names{font-weight:700;font-size:15px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.who{flex:none;font-size:12px;padding:4px 9px;border-radius:20px;background:var(--panel2);max-width:110px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 .conn{flex:none;font-size:12px;font-weight:600;padding:4px 10px;border-radius:20px}
 .conn.on{background:rgba(48,209,88,.15);color:var(--green)}
 .conn.off{background:rgba(255,159,10,.15);color:var(--orange)}

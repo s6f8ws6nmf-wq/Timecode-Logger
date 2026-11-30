@@ -189,7 +189,7 @@ function renderTable(newId) {
     if (e.id === newId) tr.classList.add('new');
 
     const tdN = document.createElement('td'); tdN.className = 'c-n'; tdN.textContent = i + 1;
-    if (e.src === 'phone') { tdN.classList.add('from-phone'); tdN.title = 'Zapísané z iPhonu'; }
+    if (e.src === 'phone') { tdN.classList.add('from-phone'); tdN.title = e.by ? `Zapísal(a): ${e.by}` : 'Zapísané z iPhonu'; if (e.by) tdN.dataset.by = e.by; }
     if (e.src === 'ai') { tdN.classList.add('from-ai'); tdN.title = 'Návrh AI'; }
 
     const tdTc = document.createElement('td'); tdTc.className = 'c-tc';
@@ -269,7 +269,7 @@ function projectData() {
     transcript: transcript.map(({ tc, text }) => ({ tc, text })),
     suggestions: suggestions.map(({ tc, kind, note, state }) => ({ tc, kind, note, state })),
     name: projectName(), sequence: sequenceName(), shootDay: shootDay(), created, modified: new Date().toISOString(),
-    entries: entries.map(({ uid, tc, label, note, src }) => ({ uid, tc, label: label || '', note, ...(src ? { src } : {}) }))
+    entries: entries.map(({ uid, tc, label, note, src, by }) => ({ uid, tc, label: label || '', note, ...(src ? { src } : {}), ...(by ? { by } : {}) }))
   };
 }
 function buildTxt() {
@@ -450,7 +450,7 @@ async function openProject() {
   const r = await window.api.openProject();
   if (!r.ok) return;
   const d = r.data || {};
-  entries = (d.entries || []).map((e) => ({ id: nextId++, uid: e.uid || newUid(), src: e.src, tc: framesToTc(parseTc(e.tc) ?? 0), label: e.label || '', note: e.note || '' }));
+  entries = (d.entries || []).map((e) => ({ id: nextId++, uid: e.uid || newUid(), src: e.src, by: e.by || '', tc: framesToTc(parseTc(e.tc) ?? 0), label: e.label || '', note: e.note || '' }));
   $('projectName').value = d.name || 'Projekt';
   $('sequenceName').value = d.sequence || ''; $('shootDay').value = d.shootDay || '';
   transcript = (d.transcript || []).filter((t) => parseTc(t.tc) !== null).map((t) => ({ id: aiNextId++, f: parseTc(t.tc), tc: t.tc, text: t.text || '' }));
@@ -586,7 +586,7 @@ function pushState() {
     window.api.pushState({
       offsetMs, labels: labels.slice(),
       project: $('projectName').value.trim(), sequence: sequenceName(), day: shootDay(),
-      entries: entries.map(({ uid, tc, label, note, src }) => ({ uid, tc, label: label || '', note: note || '', src: src || 'mac' }))
+      entries: entries.map(({ uid, tc, label, note, src, by }) => ({ uid, tc, label: label || '', note: note || '', src: src || 'mac', by: by || '' }))
     });
   }, 80);
 }
@@ -611,7 +611,7 @@ function applyRemoteOps(ops) {
       }
       const f = parseTc(op.tc);
       if (f === null) continue;
-      const e = { id: nextId++, uid: op.uid, src: 'phone', tc: framesToTc(f), label: op.label || '', note: op.note || '' };
+      const e = { id: nextId++, uid: op.uid, src: 'phone', by: op.by || '', tc: framesToTc(f), label: op.label || '', note: op.note || '' };
       // keep table in timecode order around the insertion point (offline notes may arrive late)
       let idx = entries.length;
       while (idx > 0 && (parseTc(entries[idx - 1].tc) ?? 0) > f) idx--;
@@ -636,7 +636,7 @@ function applyRemoteOps(ops) {
   if (!changed) return;
   dirty = true; setDirty(true);
   render(lastNew ? lastNew.id : undefined);
-  if (lastNew) status(`📱 Z iPhonu: ${lastNew.tc}` + (lastNew.label ? ` · ${lastNew.label}` : '') + (lastNew.note ? ` – ${lastNew.note}` : ''));
+  if (lastNew) status(`📱 ${lastNew.by || 'Z iPhonu'}: ${lastNew.tc}` + (lastNew.label ? ` · ${lastNew.label}` : '') + (lastNew.note ? ` – ${lastNew.note}` : ''));
   else status(delMsg || '📱 Úprava z iPhonu');
 }
 
@@ -1406,6 +1406,40 @@ $('camApply').addEventListener('click', () => {
   status(`📷 Timecode zosynchronizovaný z kamery (presnosť ±${Math.round(est.width / 2)} ms): ${framesToTc(currentFrames())}`);
   camClose();
 });
+
+// ---------- share the live log on the internet ----------
+let shareInfoNow = { state: 'off' };
+async function renderShare(s) {
+  shareInfoNow = s || shareInfoNow;
+  const st = shareInfoNow, box = $('shareState');
+  const txt = { off: 'Zdieľanie je vypnuté.', starting: '⏳ Vytváram zabezpečený odkaz cez Cloudflare…', connecting: '⏳ Pripájam sa…', online: '● Zdieľanie beží – odkaz funguje.', error: '⚠ ' + (st.error || 'chyba'), stopping: 'Vypínam…' }[st.state] || st.state;
+  box.textContent = txt; box.className = 'share-state ' + (st.state === 'online' ? 'online' : st.state === 'error' ? 'err' : '');
+  $('btnShare').classList.toggle('on', st.state === 'online');
+  const on = st.state === 'online' || st.state === 'connecting';
+  $('shareToggle').textContent = on || st.state === 'starting' ? 'Zastaviť zdieľanie' : 'Vytvoriť odkaz';
+  if (st.link && on) {
+    $('shareLinkBox').classList.remove('hidden');
+    if ($('shareLink').textContent !== st.link) { $('shareLink').textContent = st.link; $('shareQr').src = await window.api.shareQr(st.link); }
+  } else $('shareLinkBox').classList.add('hidden');
+}
+if (window.api && window.api.onShareStatus) window.api.onShareStatus((s) => { renderShare(s); if (s.state === 'online') LOG('info', 'share', 'zdieľanie beží'); });
+$('btnShare').addEventListener('click', async () => { $('shareModal').classList.remove('hidden'); renderShare(await window.api.shareStatus()); });
+$('shareClose').addEventListener('click', () => $('shareModal').classList.add('hidden'));
+$('shareModal').addEventListener('mousedown', (e) => { if (e.target.id === 'shareModal') $('shareModal').classList.add('hidden'); });
+$('shareToggle').addEventListener('click', async () => {
+  const st = shareInfoNow.state;
+  renderShare(st === 'online' || st === 'connecting' || st === 'starting' ? await window.api.shareStop() : await window.api.shareStart());
+});
+$('shareNew').addEventListener('click', async () => {
+  const r = await window.api.confirm({ message: 'Vytvoriť nový odkaz?', detail: 'Všetci, ktorí majú starý odkaz, sa odpoja.', buttons: ['Nový odkaz', 'Zrušiť'] });
+  if (r !== 0) return;
+  await window.api.shareNew();
+  const was = shareInfoNow.state;
+  if (was === 'online' || was === 'connecting') { await window.api.shareStop(); renderShare(await window.api.shareStart()); }
+  else renderShare(await window.api.shareStatus());
+  status('Nový odkaz – staré odkazy už nefungujú.');
+});
+$('shareCopy').addEventListener('click', async () => { await window.api.copyText($('shareLink').textContent); $('shareCopy').textContent = '✓ Skopírované'; setTimeout(() => { $('shareCopy').textContent = '📋 Kopírovať odkaz'; }, 1500); });
 
 window.__isDirty = () => dirty;
 window.__saveForClose = () => save(false, false);

@@ -150,3 +150,14 @@ ROZLOŽENIE OKIEN VEDĽA SEBA (od verzie 1.8.4)
 - Tlačidlo ◧ (v stĺpci prepisu alebo v okne Živý prepis), skratka ⌥⌘→, alebo menu Okno >
   „Rozložiť: hlavné okno vľavo, Živý prepis vpravo“. Opačne: ⌥⌘←.
 - Funguje bez celej obrazovky a bez nastavení macOS.
+
+ZDIEĽANIE ŽIVÉHO LOGU CEZ INTERNET (od verzie 1.9.0)
+- Tlačidlo "🌐 Zdieľať" > "Vytvoriť odkaz" > o pár sekúnd sa zobrazí odkaz a QR kód.
+- "📋 Kopírovať odkaz" a pošlite ho (SMS, WhatsApp, e-mail). Kto ho otvorí v telefóne alebo počítači,
+  vidí živý log, môže zapisovať timecode a poznámky a upravovať zápisy – odkiaľkoľvek.
+  Pri prvom zápise zadá svoje meno; v tabuľke na Macu je pri zápise vidno, kto ho zapísal.
+- Odkaz funguje, kým je Timecode Logger zapnutý, zdieľanie beží a Mac má internet.
+  Pri každom zapnutí zdieľania vznikne nová adresa. "Nový odkaz" zneplatní všetky staré.
+- Kto má odkaz, môže čítať aj zapisovať – posielajte ho len svojim ľuďom.
+- Používa bezplatný tunel Cloudflare (bez účtu). Ak zdieľanie nenaštartuje, sieť môže blokovať
+  odchádzajúce spojenia na port 7844 – skúste iné pripojenie na internet (napr. hotspot z telefónu).

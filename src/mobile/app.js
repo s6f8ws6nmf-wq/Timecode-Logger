@@ -90,7 +90,7 @@ async function flush() {
       if (!online) { online = true; }
       // drop exactly what was delivered; ops edited meanwhile stay and are re-sent (idempotent on the Mac)
       const sentStr = ops.map((o) => JSON.stringify(o));
-      for (const o of ops) if (o.type === 'log') sentLogs[o.uid] = { uid: o.uid, tc: o.tc, label: o.label, note: o.note, src: 'phone' };
+      for (const o of ops) if (o.type === 'log') sentLogs[o.uid] = { uid: o.uid, tc: o.tc, label: o.label, note: o.note, src: 'phone', by: o.by };
       store.set('tcl_sent', sentLogs);
       queue = queue.filter((o) => !sentStr.includes(JSON.stringify(o)));
       saveQueue();
@@ -103,9 +103,18 @@ setInterval(flush, 3000);
 
 function enqueue(op) { queue.push(op); saveQueue(); renderList(); flush(); }
 
+let myName = store.get('tcl_name', '');
+function askName(force) {
+  if (myName && !force) return myName;
+  const n = prompt('Vaše meno (uvidia ho ostatní pri vašich zápisoch):', myName || '');
+  if (n !== null) { myName = n.trim().slice(0, 30); store.set('tcl_name', myName); renderWho(); }
+  return myName;
+}
+function renderWho() { $('who').textContent = '👤 ' + (myName || 'meno'); }
 function logNow(label, btn) {
   const tc = framesToTc(currentFrames());          // capture before anything else
-  const op = { type: 'log', uid: uid(), tc, label: label || '', note: '' };
+  if (!myName) askName();
+  const op = { type: 'log', uid: uid(), tc, label: label || '', note: '', by: myName };
   lastNewUid = op.uid;
   enqueue(op);
   if (navigator.vibrate) navigator.vibrate(30);
@@ -139,7 +148,7 @@ function setNote(u, note, label, tc) {
     saveQueue(); renderList(); flush();
     return;
   }
-  const upd = { type: 'update', uid: u, note };
+  const upd = { type: 'update', uid: u, note, by: myName };
   if (label !== undefined) upd.label = label;
   if (tc) upd.tc = tc;
   queue = queue.filter((o) => !(o.type === 'update' && o.uid === u));   // keep only the latest edit
@@ -152,7 +161,7 @@ function viewEntries() {
   for (const e of state.entries || []) map.set(e.uid, { ...e, pending: false });
   for (const e of Object.values(sentLogs)) if (!map.has(e.uid)) map.set(e.uid, { ...e, pending: false });
   for (const o of queue) {
-    if (o.type === 'log' && !map.has(o.uid)) map.set(o.uid, { uid: o.uid, tc: o.tc, label: o.label, note: o.note, src: 'phone', pending: true });
+    if (o.type === 'log' && !map.has(o.uid)) map.set(o.uid, { uid: o.uid, tc: o.tc, label: o.label, note: o.note, src: 'phone', by: o.by, pending: true });
     else if (o.type === 'log') { const e = map.get(o.uid); e.note = o.note || e.note; e.label = o.label; e.tc = o.tc || e.tc; e.pending = true; }
     if (o.type === 'update' && map.has(o.uid)) {
       const e = map.get(o.uid);
@@ -185,7 +194,7 @@ function renderList() {
     row.append(a, b, c);
     if (e.pending || e.src === 'phone') {
       const d = document.createElement('div'); d.className = 'rsrc';
-      d.textContent = e.pending ? '⏳ čaká na odoslanie do Macu' : '📱 z iPhonu';
+      d.textContent = e.pending ? '⏳ čaká na odoslanie do Macu' : ('📱 ' + (e.by || 'z telefónu'));
       row.append(d);
     }
     row.addEventListener('click', () => openSheet(e.uid, false));
@@ -295,6 +304,7 @@ document.addEventListener('visibilitychange', () => {
   if (document.visibilityState === 'visible') { if (!es || es.readyState === 2) connect(); flush(); }
 });
 
-renderNames(); renderQuick(); renderList(); updateConn();
+renderNames(); renderQuick(); renderList(); updateConn(); renderWho();
+$('who').addEventListener('click', () => askName(true));
 requestAnimationFrame(tick);
 connect();

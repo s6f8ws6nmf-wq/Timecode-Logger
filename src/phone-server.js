@@ -25,6 +25,7 @@ function createPhoneServer({ tokenFile, onOps, onClients }) {
   if (!cfg.topic || !/^tclog-[a-f0-9]{24}$/.test(cfg.topic)) { cfg.topic = 'tclog-' + crypto.randomBytes(12).toString('hex'); changed = true; }
   if (!cfg.key || Buffer.from(cfg.key, 'base64').length !== 32) { cfg.key = crypto.randomBytes(32).toString('base64'); changed = true; }
   const saveCfg = () => { try { fs.mkdirSync(path.dirname(tokenFile), { recursive: true }); fs.writeFileSync(tokenFile, JSON.stringify(cfg)); } catch (_) {} };
+  if (!cfg.shareToken) { cfg.shareToken = crypto.randomBytes(12).toString('hex'); changed = true; }
   if (changed) saveCfg();
   const token = cfg.token;
   const keyUrl = Buffer.from(cfg.key, 'base64').toString('base64url');
@@ -44,7 +45,8 @@ function createPhoneServer({ tokenFile, onOps, onClients }) {
   setInterval(() => { for (const res of clients) { try { res.write(': ping\n\n'); } catch (_) {} } }, 15000).unref();
 
   function authorized(req, url) {
-    return url.searchParams.get('t') === token || req.headers['x-token'] === token;
+    const t = url.searchParams.get('t') || req.headers['x-token'];
+    return t === token || (cfg.shareToken && t === cfg.shareToken);
   }
   function json(res, code, obj) {
     res.writeHead(code, { 'Content-Type': 'application/json; charset=utf-8', 'Cache-Control': 'no-store' });
@@ -102,7 +104,8 @@ function createPhoneServer({ tokenFile, onOps, onClients }) {
           uid: o.uid,
           tc: typeof o.tc === 'string' ? o.tc.slice(0, 11) : undefined,
           label: typeof o.label === 'string' ? o.label.slice(0, 40) : undefined,
-          note: typeof o.note === 'string' ? o.note.slice(0, 2000) : undefined
+          note: typeof o.note === 'string' ? o.note.slice(0, 2000) : undefined,
+          by: typeof o.by === 'string' ? o.by.slice(0, 40) : undefined
         }));
         onOps(clean);
         json(res, 200, { ok: true, accepted: clean.map((o) => o.uid) });
@@ -141,6 +144,8 @@ function createPhoneServer({ tokenFile, onOps, onClients }) {
     start: () => listen(8765),
     get port() { return port; },
     get token() { return token; },
+    get shareToken() { return cfg.shareToken; },
+    newShareToken() { cfg.shareToken = crypto.randomBytes(12).toString('hex'); saveCfg(); return cfg.shareToken; },
     get relayConfig() { return { topic: cfg.topic, key: cfg.key, lastId: cfg.lastId }; },
     saveLastId(id) { cfg.lastId = id; clearTimeout(this._t); this._t = setTimeout(saveCfg, 2000); },
     addresses: () => (port ? addresses().map((a) => `${a.address}:${port}`) : []),

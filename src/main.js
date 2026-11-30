@@ -5,6 +5,8 @@ const QRCode = require('qrcode');
 const os = require('os');
 const { createLogger } = require('./logger');
 const { createOcr } = require('./ocr');
+const { createShare } = require('./share');
+let share = null;
 let ocr = null;
 const log = createLogger(app.getPath('logs'));
 process.on('uncaughtException', (e) => { log.error('main', 'uncaughtException: ' + (e && e.stack || e)); });
@@ -297,6 +299,21 @@ ipcMain.on('push-state', (_e, s) => {
   }
 });
 ipcMain.handle('relay-status', () => relayStatus);
+function getShare() {
+  if (!share) share = createShare({ resourcesPath: process.resourcesPath, devVendorDir: path.join(__dirname, '..', 'vendor', 'cloudflared'), log,
+    onStatus: (s) => { if (win) win.webContents.send('share-status', shareInfo()); } });
+  return share;
+}
+function shareInfo() {
+  const s = share ? share.status() : { state: 'off' };
+  return { ...s, link: s.url && phone ? `${s.url}/m?t=${phone.shareToken}` : null };
+}
+ipcMain.handle('share-start', () => { if (phone && phone.port) getShare().start(phone.port); return shareInfo(); });
+ipcMain.handle('share-stop', () => { if (share) share.stop(); return shareInfo(); });
+ipcMain.handle('share-new', () => { if (phone) phone.newShareToken(); log.info('share', 'nový odkaz – starý je neplatný'); return shareInfo(); });
+ipcMain.handle('share-status', () => shareInfo());
+ipcMain.handle('share-qr', async (_e, text) => QRCode.toDataURL(text, { margin: 1, width: 300, errorCorrectionLevel: 'M' }));
+ipcMain.handle('copy-text', (_e, text) => { require('electron').clipboard.writeText(String(text || '')); return true; });
 ipcMain.handle('ai-status', () => (ai ? ai.status() : null));
 function getAes() {
   if (!aes) aes = createAes67({
@@ -428,8 +445,8 @@ app.whenReady().then(async () => {
   app.on('activate', () => { if (BrowserWindow.getAllWindows().length === 0) createWindow(); });
 });
 
-app.on('window-all-closed', () => { if (phone) phone.stop(); if (relay) relay.stop(); if (lw) lw.stop(); app.quit(); });
-app.on('will-quit', () => { if (lw) lw.stop(); });
+app.on('window-all-closed', () => { if (share) share.stop(); if (phone) phone.stop(); if (relay) relay.stop(); if (lw) lw.stop(); app.quit(); });
+app.on('will-quit', () => { if (lw) lw.stop(); if (share) share.stop(); });
 
 // ---- update check (GitHub) ----
 const UPDATE_URL = 'https://raw.githubusercontent.com/s6f8ws6nmf-wq/Timecode-Logger/main/version.json';
