@@ -25,12 +25,12 @@ function joinAll(sock, group) {
 }
 
 function parseSdp(text) {
-  const s = { name: '', group: '', port: 0, encoding: '', rate: 48000, channels: 2, origin: '', labels: [] };
+  const s = { name: '', group: '', port: 0, encoding: '', rate: 48000, channels: 2, origin: '', originIp: '', labels: [] };
   let pt = null;
   for (const raw of text.split(/\r?\n/)) {
     const line = raw.trim();
     if (line.startsWith('s=')) s.name = line.slice(2);
-    else if (line.startsWith('o=')) s.origin = line.slice(2);
+    else if (line.startsWith('o=')) { s.origin = line.slice(2); const m = / IN IP4 (\S+)/.exec(line); if (m) s.originIp = m[1]; }
     else if (line.startsWith('c=IN IP4 ')) s.group = line.slice(9).split('/')[0];
     else if (line.startsWith('m=audio ')) { const p = line.split(' '); s.port = Number(p[1]); pt = p[3]; }
     else if (line.startsWith('a=rtpmap:')) {
@@ -51,7 +51,7 @@ function createAes67({ onBlock, onStatus }) {
     if (sap) return;
     sap = dgram.createSocket({ type: 'udp4', reuseAddr: true });
     sap.on('error', () => {});
-    sap.on('message', (msg) => {
+    sap.on('message', (msg, rinfo) => {
       // SAP header: V/A/R/T/E/C byte, auth len, msg id hash (2), origin (4 or 16), [auth], [payload type\0], payload
       if (msg.length < 8) return;
       const b0 = msg[0], deletion = (b0 >> 2) & 1, ipv6 = (b0 >> 4) & 1;
@@ -62,7 +62,9 @@ function createAes67({ onBlock, onStatus }) {
       if (!s) return;
       const key = `${s.group}:${s.port}`;
       if (deletion) { streams.delete(key); return; }
-      streams.set(key, { ...s, key, seen: Date.now() });
+      // SAP header also carries the announcing device's address
+      const hdrIp = ipv6 ? '' : `${msg[4]}.${msg[5]}.${msg[6]}.${msg[7]}`;
+      streams.set(key, { ...s, key, seen: Date.now(), srcIp: rinfo.address, hdrIp });
     });
     sap.bind(SAP_PORT, () => { joinAll(sap, SAP_GROUP); });
     setInterval(() => { const now = Date.now(); for (const [k, v] of streams) if (now - v.seen > 120000 && !v.manual) streams.delete(k); }, 10000).unref();
@@ -131,7 +133,20 @@ function createAes67({ onBlock, onStatus }) {
     streams.set(key, { name: s.name || `Ručne ${key}`, group: s.group, port: Number(s.port), encoding: s.encoding || 'L24', rate: Number(s.rate) || 48000, channels: Number(s.channels) || 2, key, seen: Date.now(), manual: true, labels: [] });
   }
 
-  return { list, start, stop, addManual, stats: () => ({ ...stats, running: !!rx, cfg: cur }) };
+  // all streams announced by a Dante/AES67 device with this IP (waits for SAP announcements, ≤ 35 s)
+  async function findByIp(ip, waitMs = 35000) {
+    startDiscovery();
+    const match = () => [...streams.values()].filter((s) => s.srcIp === ip || s.originIp === ip || s.hdrIp === ip || s.group === ip);
+    const t0 = Date.now();
+    while (Date.now() - t0 < waitMs) {
+      const m = match();
+      if (m.length) return m;
+      await new Promise((r) => setTimeout(r, 500));
+    }
+    return [];
+  }
+
+  return { list, start, stop, addManual, findByIp, stats: () => ({ ...stats, running: !!rx, cfg: cur }) };
 }
 
 module.exports = { createAes67, parseSdp };

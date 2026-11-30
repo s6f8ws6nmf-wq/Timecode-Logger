@@ -79,8 +79,9 @@ DANTE / AES67 CEZ SIEŤ (od verzie 1.5.1) – zdarma, bez Dante Virtual Soundcar
 - V Dante Controlleri: na zariadení s mixom zapnite AES67 (Device View > AES67 Config >
   Enabled, reštart zariadenia), potom vytvorte multicast stream (Create Multicast Flow,
   zaškrtnúť AES67) s kanálmi mixu.
-- V Timecode Logger: Živý prepis > ⚙ > Zdroj zvuku: Dante / AES67 cez sieť >
-  vyberte stream a kanál > Hotovo > Spustiť prepis.
+- V Timecode Logger: ⚙ v stĺpci Živý prepis > Zdroj zvuku: Dante / AES67 cez sieť >
+  zadajte IP ADRESU DANTE ZARIADENIA (napr. 192.168.1.50) > Pripojiť > vyberte kanál s mixom >
+  Hotovo > Spustiť. (IP adresu zariadenia vidíte v Dante Controlleri.)
 - Ak sa stream nezobrazí, zadajte ho ručne (multicast IP a port nájdete v Dante Controlleri).
 
 ANTHROPIC API KĽÚČ (návrhy AI)

@@ -1,6 +1,6 @@
 {
-  "version": "1.6.0",
-  "notes": "• Bezplatný živý prepis priamo v Macu (offline, bez kľúčov a poplatkov)\n• Živý prepis ako stĺpec vpravo v hlavnom okne – klik na vetu = poznámka\n• Timecode sa prispôsobuje veľkosti okna, kompaktné zobrazenie (▭)\n• Okno s priebehom aktualizácie",
+  "version": "1.6.1",
+  "notes": "• Dante: stačí zadať IP adresu Dante zariadenia – aplikácia sama nájde jeho AES67 stream a kanály\n• Pri probléme presný návod, čo zapnúť v Dante Controlleri",
   "zip": {
     "x64": "https://media.githubusercontent.com/media/s6f8ws6nmf-wq/Timecode-Logger/main/download/Timecode-Logger-Intel.zip",
     "arm64": "https://media.githubusercontent.com/media/s6f8ws6nmf-wq/Timecode-Logger/main/download/Timecode-Logger-AppleSilicon.zip"

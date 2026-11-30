@@ -20,6 +20,7 @@ contextBridge.exposeInMainWorld('api', {
   onLocalProgress: (cb) => ipcRenderer.on('local-progress', (_e, p) => cb(p)),
   aes67List: () => ipcRenderer.invoke('aes67-list'),
   aes67Add: (s) => ipcRenderer.invoke('aes67-add', s),
+  aes67Find: (ip) => ipcRenderer.invoke('aes67-find', ip),
   aes67Start: (c) => ipcRenderer.invoke('aes67-start', c),
   aes67Stop: () => ipcRenderer.invoke('aes67-stop'),
   aes67Stats: () => ipcRenderer.invoke('aes67-stats'),

@@ -73,6 +73,8 @@ kbd{font:11px Menlo,monospace;border:1px solid var(--line);border-radius:4px;pad
 .box p{font-size:12px;color:var(--muted);line-height:1.45}
 .btns{display:flex;justify-content:flex-end;gap:8px;margin-top:10px}
 .primary{background:var(--blue);border-color:var(--blue)}
+.ipstate{font-size:12px;margin:-4px 0 8px 150px;color:var(--muted);line-height:1.45}
+.ipstate.ok{color:var(--green)}.ipstate.err{color:#ff9f0a}
 </style>
 </head>
 <body>
@@ -119,7 +121,9 @@ kbd{font:11px Menlo,monospace;border:1px solid var(--line);border-radius:4px;pad
       <label class="row"><span>Kanál</span><select id="chan"><option value="mix">Oba kanály</option><option value="L">Len ľavý</option><option value="R">Len pravý</option></select></label>
     </div>
     <div id="srcAes" style="display:none">
-      <label class="row"><span>Stream v sieti</span><select id="aesStream"></select><button id="aesRefresh" title="Hľadať znova">↻</button></label>
+      <div class="row"><span>IP adresa Dante zariadenia</span><input id="devIp" placeholder="napr. 192.168.1.50" inputmode="decimal"><button id="devIpGo" class="primary">Pripojiť</button></div>
+      <div id="devIpState" class="ipstate"></div>
+      <label class="row"><span>Stream</span><select id="aesStream"></select><button id="aesRefresh" title="Hľadať znova">↻</button></label>
       <label class="row"><span>Kanál streamu</span><select id="aesChan"></select></label>
       <details><summary style="font-size:12px;color:var(--muted);cursor:pointer">Stream sa nezobrazuje? Zadať ručne</summary>
         <div class="row"><span>Multicast IP : port</span><input id="aesIp" placeholder="239.69.1.10"><input id="aesPort" placeholder="5004" style="max-width:80px"></div>

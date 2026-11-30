@@ -246,6 +246,7 @@ function getAes() {
 }
 ipcMain.handle('aes67-list', () => getAes().list());
 ipcMain.handle('aes67-add', (_e, s) => { getAes().addManual(s); return getAes().list(); });
+ipcMain.handle('aes67-find', (_e, ip) => getAes().findByIp(String(ip || '').trim()));
 ipcMain.handle('aes67-start', (_e, cfg) => { getAes().start(cfg); return true; });
 ipcMain.handle('aes67-stop', () => { if (aes) aes.stop(); return true; });
 ipcMain.handle('aes67-stats', () => (aes ? aes.stats() : null));

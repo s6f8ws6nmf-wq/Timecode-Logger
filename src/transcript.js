@@ -198,6 +198,40 @@ $('src').addEventListener('change', (e) => { send({ type: 'aiPrefs', source: e.t
 $('engine').addEventListener('change', (e) => { send({ type: 'aiPrefs', engine: e.target.value }); showEngine(); });
 $('model').addEventListener('change', (e) => send({ type: 'aiPrefs', model: e.target.value }));
 $('aesRefresh').addEventListener('click', loadAes);
+// connect by the Dante device's IP address (or a multicast stream address)
+async function connectIp() {
+  const ip = $('devIp').value.trim();
+  const box = $('devIpState');
+  if (!/^\d{1,3}(\.\d{1,3}){3}$/.test(ip)) { box.className = 'ipstate err'; box.textContent = 'Zadajte IP adresu v tvare 192.168.1.50'; return; }
+  try { localStorage.setItem('danteIp', ip); } catch (_) {}
+  const first = Number(ip.split('.')[0]);
+  if (first >= 224 && first <= 239) {   // a multicast stream address typed directly
+    await window.api.aes67Add({ group: ip, port: 5004, channels: 2, encoding: 'L24', rate: 48000, name: `Stream ${ip}` });
+    await loadAes(); $('aesStream').value = `${ip}:5004`; $('aesStream').dispatchEvent(new Event('change'));
+    box.className = 'ipstate ok'; box.textContent = `Multicast ${ip}:5004 nastavený (L24, 48 kHz). Ak nepočuť zvuk, skontrolujte port a počet kanálov nižšie.`;
+    return;
+  }
+  box.className = 'ipstate'; box.textContent = `Hľadám AES67 streamy zo zariadenia ${ip}… (zariadenie ich ohlasuje každých pár sekúnd, môže to trvať do 30 s)`;
+  $('devIpGo').disabled = true;
+  const found = await window.api.aes67Find(ip);
+  $('devIpGo').disabled = false;
+  if (!found.length) {
+    box.className = 'ipstate err';
+    box.innerHTML = `Zo zariadenia <b>${ip}</b> neprichádza žiadny AES67 stream. Skontrolujte:<br>
+      1. Mac je v tej istej sieti ako Dante (kábel do switchu Dante siete / rovnaká VLAN).<br>
+      2. V Dante Controlleri: zariadenie → Device View → <b>AES67 Config: Enabled</b> (reštart zariadenia).<br>
+      3. V Dante Controlleri: <b>Create Multicast Flow</b> so zaškrtnutým <b>AES67</b> a kanálmi s mixom.`;
+    return;
+  }
+  await loadAes();
+  const best = found.slice().sort((a, b) => b.channels - a.channels)[0];
+  $('aesStream').value = best.key; $('aesStream').dispatchEvent(new Event('change'));
+  box.className = 'ipstate ok';
+  box.textContent = `Pripojené: ${found.length === 1 ? 'stream' : found.length + ' streamy, vybraný'} „${best.name || best.group}“ (${best.channels} kan.). Vyberte kanál s mixom a spustite prepis.`;
+}
+$('devIpGo').addEventListener('click', connectIp);
+$('devIp').addEventListener('keydown', (e) => { if (e.key === 'Enter') { e.preventDefault(); connectIp(); } });
+try { $('devIp').value = localStorage.getItem('danteIp') || ''; } catch (_) {}
 $('aesStream').addEventListener('change', () => {
   const s = aesList.find((x) => x.key === $('aesStream').value); if (!s) return;
   renderAesChannels();
