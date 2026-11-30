@@ -1,0 +1,64 @@
+name: iOS – TC Logger (.ipa)
+
+on:
+  push:
+    branches: [main]
+    paths: ['ios/**', '.github/workflows/ios.yml']
+  workflow_dispatch: {}
+
+permissions:
+  contents: write
+
+concurrency:
+  group: ios-build
+  cancel-in-progress: true
+
+jobs:
+  build:
+    runs-on: macos-15
+    env:
+      GIT_LFS_SKIP_SMUDGE: "1"   # do not download the big DMG files
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          lfs: false
+
+      - name: Xcode version
+        run: xcodebuild -version
+
+      - name: Generate Xcode project
+        run: |
+          brew install xcodegen
+          cd ios && xcodegen generate
+
+      - name: Build (unsigned)
+        run: |
+          cd ios
+          set -o pipefail
+          xcodebuild -project TCLogger.xcodeproj -scheme TCLogger -configuration Release \
+            -sdk iphoneos -destination 'generic/platform=iOS' -derivedDataPath build \
+            CODE_SIGNING_ALLOWED=NO CODE_SIGNING_REQUIRED=NO CODE_SIGN_IDENTITY="" build | tail -n 80
+
+      - name: Package .ipa
+        run: |
+          cd ios
+          rm -rf Payload && mkdir Payload
+          cp -R build/Build/Products/Release-iphoneos/TCLogger.app Payload/
+          zip -qry TCLogger.ipa Payload
+          ls -la TCLogger.ipa
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: TCLogger-ipa
+          path: ios/TCLogger.ipa
+
+      - name: Publish to download/
+        run: |
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git lfs install --local
+          cp ios/TCLogger.ipa download/TCLogger.ipa
+          git add download/TCLogger.ipa
+          git commit -m "iOS: TC Logger .ipa (build ${GITHUB_SHA::7})" || exit 0
+          git pull --rebase origin main
+          git push origin HEAD:main

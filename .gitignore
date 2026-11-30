@@ -2,3 +2,7 @@ node_modules
 dist/
 release/
 .DS_Store
+ios/build/
+ios/*.xcodeproj/
+ios/Payload/
+ios/*.ipa
