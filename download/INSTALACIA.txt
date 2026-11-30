@@ -39,3 +39,19 @@ OVLÁDANIE
   6. žltá…), text = štítok - poznámka.
 - Uložiť (Cmd+S) uloží projekt (.tclog) a ponúkne export poznámok (.txt) alebo markerov pre Avid, Premiere Pro a DaVinci Resolve.
   Export TXT kedykoľvek: Cmd+E. Otvoriť projekt: Cmd+O.
+
+TENTACLE (LTC) – synchronizácia timecodu
+- Výstup Tentacle (3,5 mm) káblom do zvukového vstupu Macu (alebo USB zvuková karta).
+- V aplikácii Tentacle Setup: výstup na úroveň Mic, 25 fps.
+- V Timecode Logger: tlačidlo "Tentacle (LTC)" (Cmd+L) > vyberte vstup > Spustiť čítanie.
+  Keď sa objaví "🔒 TENTACLE LTC", timecode je zhodný s kamerami. Po odpojení beží ďalej sám.
+- Pri prvom použití macOS požiada o prístup k mikrofónu – povoľte.
+
+IPHONE – aplikácia TC Logger (download/TCLogger.ipa)
+- Na Macu kliknite "📱 iPhone", v iPhone "Spárovať s Macom" a naskenujte QR kód.
+- Na rovnakej Wi-Fi idú zápisy priamo, inak šifrovane cez internet (ntfy.sh); bez signálu
+  ich iPhone podrží a pošle neskôr. Timecode v iPhone beží podľa Macu (aj podľa Tentacle).
+
+AKTUALIZÁCIE
+- Aplikácia sama skontroluje novú verziu pri spustení (menu Timecode Logger >
+  Skontrolovať aktualizácie…) a ponúkne stiahnutie.

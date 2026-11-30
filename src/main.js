@@ -1,8 +1,12 @@
-const { app, BrowserWindow, ipcMain, dialog, Menu } = require('electron');
+const { app, BrowserWindow, ipcMain, dialog, Menu, shell, net, systemPreferences } = require('electron');
 const path = require('path');
 const fs = require('fs');
 const QRCode = require('qrcode');
 const { createPhoneServer } = require('./phone-server');
+const { createRelay } = require('./relay');
+
+let relay = null;
+let relayStatus = 'offline';
 
 let phone = null;
 
@@ -14,7 +18,18 @@ function send(cmd) { if (win) win.webContents.send('menu', cmd); }
 function buildMenu() {
   const isMac = process.platform === 'darwin';
   const template = [
-    ...(isMac ? [{ role: 'appMenu', label: app.name }] : []),
+    ...(isMac ? [{
+      label: app.name,
+      submenu: [
+        { role: 'about', label: 'O aplikácii Timecode Logger' },
+        { label: 'Skontrolovať aktualizácie…', click: () => checkForUpdates(true) },
+        { type: 'separator' },
+        { role: 'hide', label: 'Skryť Timecode Logger' },
+        { role: 'hideOthers', label: 'Skryť ostatné' },
+        { type: 'separator' },
+        { role: 'quit', label: 'Ukončiť Timecode Logger' }
+      ]
+    }] : []),
     {
       label: 'Súbor',
       submenu: [
@@ -44,6 +59,7 @@ function buildMenu() {
         { label: 'Nastaviť timecode…', accelerator: 'CmdOrCtrl+T', click: () => send('setTc') },
         { type: 'separator' },
         { label: 'Synchronizovať na čas dňa', click: () => send('tod') },
+        { label: 'Tentacle / LTC vstup…', accelerator: 'CmdOrCtrl+L', click: () => send('ltc') },
         { type: 'separator' },
         { label: 'Pripojiť iPhone…', accelerator: 'CmdOrCtrl+Shift+I', click: () => send('phone') }
       ]
@@ -169,12 +185,23 @@ ipcMain.handle('confirm', async (_e, { message, detail, buttons }) => {
 });
 
 // ---- iPhone companion ----
-ipcMain.on('push-state', (_e, s) => { if (phone) phone.setState(s); });
+ipcMain.on('push-state', (_e, s) => {
+  if (phone) phone.setState(s);
+  if (relay && phone) {
+    const { offsetMs, labels, project, sequence, day } = s;
+    relay.publishState({ offsetMs, labels, project, sequence, day, tzOffsetMin: new Date().getTimezoneOffset(), addrs: phone.addresses() });
+  }
+});
+ipcMain.handle('relay-status', () => relayStatus);
+ipcMain.handle('mic-access', async () => {
+  if (process.platform !== 'darwin') return true;
+  try { return await systemPreferences.askForMediaAccess('microphone'); } catch (_) { return false; }
+});
 ipcMain.handle('phone-info', async () => {
   if (!phone || !phone.port) return { ok: false };
   const urls = phone.urls();
   const qrs = await Promise.all(urls.map((u) => QRCode.toDataURL(u.url, { margin: 1, width: 320, errorCorrectionLevel: 'M' })));
-  return { ok: true, port: phone.port, urls: urls.map((u, i) => ({ ...u, qr: qrs[i] })), clients: phone.clientCount };
+  return { ok: true, port: phone.port, urls: urls.map((u, i) => ({ ...u, qr: qrs[i] })), clients: phone.clientCount, relay: relayStatus };
 });
 
 app.whenReady().then(async () => {
@@ -188,7 +215,53 @@ app.whenReady().then(async () => {
   });
   const port = await phone.start();
   if (!port) console.error('Phone server could not start');
+  const rc = phone.relayConfig;
+  relay = createRelay({
+    topic: rc.topic, keyB64: rc.key, lastId: rc.lastId,
+    onOps: (ops) => { if (win) win.webContents.send('remote-ops', ops); },
+    onStatus: (st) => { relayStatus = st; if (win) win.webContents.send('relay-status', st); },
+    onLastId: (id) => phone.saveLastId(id)
+  });
+  setTimeout(() => checkForUpdates(false), 8000);
+  setInterval(() => checkForUpdates(false), 6 * 3600 * 1000);
   app.on('activate', () => { if (BrowserWindow.getAllWindows().length === 0) createWindow(); });
 });
 
-app.on('window-all-closed', () => { if (phone) phone.stop(); app.quit(); });
+app.on('window-all-closed', () => { if (phone) phone.stop(); if (relay) relay.stop(); app.quit(); });
+
+// ---- update check (GitHub) ----
+const UPDATE_URL = 'https://raw.githubusercontent.com/s6f8ws6nmf-wq/Timecode-Logger/main/version.json';
+const DMG_URL = (arch) => `https://media.githubusercontent.com/media/s6f8ws6nmf-wq/Timecode-Logger/main/download/Timecode-Logger-${arch === 'arm64' ? 'AppleSilicon' : 'Intel'}.dmg`;
+function newer(a, b) {   // is version a newer than b
+  const pa = String(a).split('.').map(Number), pb = String(b).split('.').map(Number);
+  for (let i = 0; i < 3; i++) { if ((pa[i] || 0) !== (pb[i] || 0)) return (pa[i] || 0) > (pb[i] || 0); }
+  return false;
+}
+let updateShown = false;
+async function checkForUpdates(manual) {
+  let info;
+  try {
+    const r = await net.fetch(UPDATE_URL + '?t=' + Date.now(), { cache: 'no-store' });
+    if (!r.ok) throw new Error('HTTP ' + r.status);
+    info = await r.json();
+  } catch (err) {
+    if (manual) dialog.showMessageBox(win, { type: 'warning', message: 'Aktualizácie sa nepodarilo skontrolovať.', detail: 'Skontrolujte pripojenie na internet a skúste to znova.' });
+    return;
+  }
+  const current = app.getVersion();
+  if (!newer(info.version, current)) {
+    if (manual) dialog.showMessageBox(win, { type: 'info', message: 'Máte najnovšiu verziu.', detail: `Timecode Logger ${current}` });
+    return;
+  }
+  if (updateShown && !manual) return;
+  updateShown = true;
+  const r = await dialog.showMessageBox(win, {
+    type: 'info',
+    buttons: ['Stiahnuť novú verziu', 'Neskôr'],
+    defaultId: 0, cancelId: 1,
+    message: `Je dostupná nová verzia ${info.version}`,
+    detail: `Máte verziu ${current}.` + (info.notes ? `\n\nNovinky:\n${info.notes}` : '') +
+      '\n\nPo stiahnutí otvorte DMG, aplikáciu ukončite a novú pretiahnite do Aplikácií (nahradiť).'
+  });
+  if (r.response === 0) shell.openExternal(DMG_URL(process.arch));
+}

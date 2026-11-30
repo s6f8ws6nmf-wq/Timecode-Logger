@@ -18,12 +18,16 @@ const STATIC = {
 };
 
 function createPhoneServer({ tokenFile, onOps, onClients }) {
-  let token;
-  try { token = JSON.parse(fs.readFileSync(tokenFile, 'utf8')).token; } catch (_) {}
-  if (!token || !/^[a-f0-9]{16,}$/.test(token)) {
-    token = crypto.randomBytes(12).toString('hex');
-    try { fs.mkdirSync(path.dirname(tokenFile), { recursive: true }); fs.writeFileSync(tokenFile, JSON.stringify({ token })); } catch (_) {}
-  }
+  let cfg = {};
+  try { cfg = JSON.parse(fs.readFileSync(tokenFile, 'utf8')) || {}; } catch (_) {}
+  let changed = false;
+  if (!cfg.token || !/^[a-f0-9]{16,}$/.test(cfg.token)) { cfg.token = crypto.randomBytes(12).toString('hex'); changed = true; }
+  if (!cfg.topic || !/^tclog-[a-f0-9]{24}$/.test(cfg.topic)) { cfg.topic = 'tclog-' + crypto.randomBytes(12).toString('hex'); changed = true; }
+  if (!cfg.key || Buffer.from(cfg.key, 'base64').length !== 32) { cfg.key = crypto.randomBytes(32).toString('base64'); changed = true; }
+  const saveCfg = () => { try { fs.mkdirSync(path.dirname(tokenFile), { recursive: true }); fs.writeFileSync(tokenFile, JSON.stringify(cfg)); } catch (_) {} };
+  if (changed) saveCfg();
+  const token = cfg.token;
+  const keyUrl = Buffer.from(cfg.key, 'base64').toString('base64url');
 
   let state = { offsetMs: 0, labels: [], entries: [], project: '', sequence: '', day: '' };
   const clients = new Set();
@@ -137,9 +141,12 @@ function createPhoneServer({ tokenFile, onOps, onClients }) {
     start: () => listen(8765),
     get port() { return port; },
     get token() { return token; },
+    get relayConfig() { return { topic: cfg.topic, key: cfg.key, lastId: cfg.lastId }; },
+    saveLastId(id) { cfg.lastId = id; clearTimeout(this._t); this._t = setTimeout(saveCfg, 2000); },
+    addresses: () => (port ? addresses().map((a) => `${a.address}:${port}`) : []),
     get clientCount() { return clients.size; },
     setState(s) { state = { ...state, ...s }; broadcast(); },
-    urls() { return port ? addresses().map((a) => ({ ...a, url: `http://${a.address}:${port}/m?t=${token}` })) : []; },
+    urls() { return port ? addresses().map((a) => ({ ...a, url: `http://${a.address}:${port}/m?t=${token}#r=${cfg.topic}&k=${keyUrl}` })) : []; },
     stop() { try { server.close(); } catch (_) {} for (const r of clients) { try { r.end(); } catch (_) {} } }
   };
 }

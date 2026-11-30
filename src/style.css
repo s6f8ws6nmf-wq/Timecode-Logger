@@ -121,3 +121,24 @@ td.from-phone::after{content:' 📱';font-size:11px}
 .phone-nets{display:flex;flex-wrap:wrap;gap:6px;justify-content:center;margin-top:10px}
 .phone-nets button{font-size:11px;padding:4px 8px}
 .warn{color:var(--warn)!important}
+
+.phone-status{text-align:center;font-size:12px;margin-top:10px;color:var(--muted)}
+.phone-status.online{color:#30d158}
+#netState{margin-right:14px;opacity:.9}
+#netState.offline,#netState.connecting{opacity:.45}
+
+.ltc-btn{display:flex;align-items:center;justify-content:center;gap:6px}
+.ltc-btn.locked{border-color:#30d158;color:#30d158}
+.dot{width:8px;height:8px;border-radius:50%;background:#555c69;display:inline-block}
+.dot.wait{background:#ffcc00}.dot.locked{background:#30d158;box-shadow:0 0 6px #30d158}.dot.lost{background:#ff9f0a}.dot.err{background:#ff3b30}
+.ltc-box{width:520px}
+.ltc-row{display:flex;align-items:center;gap:10px;margin:10px 0}
+.ltc-row>span{width:120px;color:var(--muted);font-size:12px}
+.ltc-row select{flex:1;background:var(--bg);color:var(--text);border:1px solid var(--line);border-radius:6px;padding:5px}
+.meter{flex:1;height:10px;background:#000;border:1px solid var(--line);border-radius:5px;overflow:hidden}
+.meter div{height:100%;width:0;background:linear-gradient(90deg,#30d158,#ffd60a);transition:width .08s}
+.meter div.clip{background:#ff3b30}.meter div.low{background:#555c69}
+.ltc-read{display:flex;align-items:baseline;justify-content:space-between;background:#000;border-radius:8px;padding:10px 14px;margin:12px 0}
+.ltc-read span{font:600 30px "SF Mono",Menlo,monospace;color:var(--tc)}
+.ltc-read small{color:var(--muted);text-align:right;max-width:260px}
+.ltc-check{display:flex;gap:8px;align-items:center;font-size:13px;color:var(--text)}

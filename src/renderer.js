@@ -53,6 +53,16 @@ function setTcNow(frames) {
   saveOffset();
 }
 function updateSyncLabel() {
+  const tag = document.getElementById('modeTag');
+  if (tag) tag.textContent = (typeof ltc !== 'undefined' && ltc.locked) ? 'LTC' : 'FREERUN';
+  if (typeof ltc !== 'undefined') {
+    if (ltc.locked) { $('syncMode').textContent = '🔒 TENTACLE LTC'; return; }
+    if (ltc.lastLockAt) {
+      const d = new Date(ltc.lastLockAt);
+      $('syncMode').textContent = `synchronizované z Tentacle o ${pad(d.getHours())}:${pad(d.getMinutes())}`;
+      return;
+    }
+  }
   if (Math.abs(offsetMs) < 1) { $('syncMode').textContent = 'čas dňa'; return; }
   const sign = offsetMs < 0 ? '−' : '+';
   const absF = Math.round(Math.abs(offsetMs) / FRAME_MS);
@@ -460,6 +470,7 @@ function modalOpen() { return !$('modal').classList.contains('hidden'); }
 
 document.addEventListener('keydown', (ev) => {
   if (!$('phoneModal').classList.contains('hidden')) { if (ev.key === 'Escape') closePhone(); return; }
+  if (!$('ltcModal').classList.contains('hidden')) { if (ev.key === 'Escape') closeLtc(); return; }
   if (modalOpen()) {
     if (ev.key === 'Escape') closeSetTc();
     if (ev.key === 'Enter') { ev.preventDefault(); applySetTc(); }
@@ -531,6 +542,7 @@ window.api.onMenu((cmd) => {
     new: newProject, open: openProject, save: () => save(false), saveAs: () => save(true),
     export: exportTxt, exportAvid, exportPremiere, exportResolve, log: () => logTc(), setTc: openSetTc,
     phone: openPhone,
+    ltc: openLtc,
     tod: () => { offsetMs = 0; saveOffset(); status('Synchronizované na systémový čas dňa.'); }
   }[cmd] || (() => {}))();
 });
@@ -550,9 +562,11 @@ function pushState() {
   }, 80);
 }
 
+const earlyUpdates = new Map();   // updates that arrived before their entry (possible over the internet relay)
 function applyRemoteOps(ops) {
   let changed = false, lastNew = null;
   for (const op of ops) {
+    if (!op || typeof op.uid !== 'string') continue;
     const existing = entries.find((x) => x.uid === op.uid);
     if (op.type === 'log') {
       if (existing) {                       // re-sent after a lost reply – just merge text
@@ -565,8 +579,12 @@ function applyRemoteOps(ops) {
       // keep table in timecode order around the insertion point (offline notes may arrive late)
       let idx = entries.length;
       while (idx > 0 && (parseTc(entries[idx - 1].tc) ?? 0) > f) idx--;
+      const early = earlyUpdates.get(op.uid);
+      if (early) { if (typeof early.note === 'string') e.note = early.note; if (typeof early.label === 'string') e.label = early.label; earlyUpdates.delete(op.uid); }
       entries.splice(idx, 0, e);
       lastNew = e; changed = true;
+    } else if (op.type === 'update' && !existing) {
+      earlyUpdates.set(op.uid, op);
     } else if (op.type === 'update' && existing) {
       if (typeof op.note === 'string') existing.note = op.note;
       if (typeof op.label === 'string') existing.label = op.label;
@@ -609,9 +627,24 @@ async function openPhone() {
       sel.appendChild(b);
     });
   }
+  const net = document.createElement('div'); net.className = 'phone-status';
+  net.id = 'phoneRelayLine';
   box.append(img, link);
   if (info.urls.length > 1) box.append(sel);
+  box.append(net);
   show(info.urls[0]);
+  setRelayStatus(info.relay);
+}
+let relayState = 'offline';
+function setRelayStatus(s) {
+  relayState = s || 'offline';
+  const txt = relayState === 'online' ? '🌐 Internet: pripojené – iPhone môže posielať poznámky odkiaľkoľvek'
+    : relayState === 'connecting' ? '🌐 Internet: pripájam…'
+    : '🌐 Internet: nedostupné – poznámky prídu cez Wi‑Fi alebo po obnovení internetu';
+  const line = document.getElementById('phoneRelayLine');
+  if (line) { line.textContent = txt; line.className = 'phone-status ' + relayState; }
+  const ind = $('netState');
+  if (ind) { ind.textContent = relayState === 'online' ? '🌐' : '🌐✕'; ind.title = txt; ind.className = relayState; }
 }
 function closePhone() { $('phoneModal').classList.add('hidden'); }
 function setPhoneCount(n) {
@@ -623,10 +656,140 @@ function setPhoneCount(n) {
 if (window.api && window.api.onRemoteOps) {
   window.api.onRemoteOps(applyRemoteOps);
   window.api.onPhoneClients(setPhoneCount);
+  if (window.api.onRelayStatus) {
+    window.api.onRelayStatus(setRelayStatus);
+    window.api.relayStatus().then(setRelayStatus).catch(() => {});
+  }
 }
 $('btnPhone').addEventListener('click', openPhone);
 $('phoneClose').addEventListener('click', closePhone);
 $('phoneModal').addEventListener('mousedown', (e) => { if (e.target.id === 'phoneModal') closePhone(); });
+
+// ---------- Tentacle / LTC input ----------
+const ltc = { ctx: null, node: null, stream: null, running: false, locked: false, lastFrameAt: 0, lastLockAt: 0,
+  prevF: null, prevT: 0, good: 0, offsets: [], warned: false };
+const ltcPrefs = (() => { try { return JSON.parse(localStorage.getItem('ltcPrefs') || '{}'); } catch (_) { return {}; } })();
+function saveLtcPrefs() { try { localStorage.setItem('ltcPrefs', JSON.stringify(ltcPrefs)); } catch (_) {} }
+
+function setLtcState(text, cls) {
+  $('ltcState').textContent = text;
+  $('ltcDot').className = 'dot ' + (cls || '');
+  $('btnLtc').classList.toggle('locked', cls === 'locked');
+  updateSyncLabel();
+}
+
+async function listInputs() {
+  const sel = $('ltcDevice');
+  let devs = [];
+  try { devs = (await navigator.mediaDevices.enumerateDevices()).filter((d) => d.kind === 'audioinput'); } catch (_) {}
+  sel.innerHTML = '';
+  devs.forEach((d, i) => {
+    const o = document.createElement('option');
+    o.value = d.deviceId; o.textContent = d.label || `Vstup ${i + 1}`;
+    if (d.deviceId === ltcPrefs.deviceId) o.selected = true;
+    sel.appendChild(o);
+  });
+  if (!devs.length) { const o = document.createElement('option'); o.textContent = 'Žiadny zvukový vstup'; sel.appendChild(o); }
+}
+
+async function startLtc() {
+  stopLtc();
+  if (window.api && window.api.micAccess && !(await window.api.micAccess())) {
+    setLtcState('macOS nepovolil prístup k zvukovému vstupu – Systémové nastavenia → Súkromie → Mikrofón → Timecode Logger', 'err');
+    return false;
+  }
+  try {
+    const deviceId = ltcPrefs.deviceId;
+    ltc.stream = await navigator.mediaDevices.getUserMedia({ audio: {
+      deviceId: deviceId ? { exact: deviceId } : undefined,
+      echoCancellation: false, noiseSuppression: false, autoGainControl: false, channelCount: { ideal: 2 } } });
+  } catch (err) {
+    try {   // remembered device gone → default input
+      ltc.stream = await navigator.mediaDevices.getUserMedia({ audio: { echoCancellation: false, noiseSuppression: false, autoGainControl: false } });
+    } catch (e2) { setLtcState('Zvukový vstup sa nepodarilo otvoriť: ' + e2.message, 'err'); return false; }
+  }
+  await listInputs();
+  ltc.ctx = new AudioContext({ latencyHint: 'interactive' });
+  await ltc.ctx.audioWorklet.addModule('ltc-worklet.js');
+  const src = ltc.ctx.createMediaStreamSource(ltc.stream);
+  ltc.node = new AudioWorkletNode(ltc.ctx, 'ltc-decoder', { numberOfInputs: 1, numberOfOutputs: 0 });
+  ltc.node.port.onmessage = (ev) => onLtcMessage(ev.data);
+  src.connect(ltc.node);
+  ltc.running = true; ltc.good = 0; ltc.prevF = null; ltc.offsets = [];
+  $('ltcToggle').textContent = 'Zastaviť čítanie';
+  setLtcState('čakám na signál z Tentacle…', 'wait');
+  return true;
+}
+function stopLtc() {
+  if (ltc.stream) ltc.stream.getTracks().forEach((t) => t.stop());
+  if (ltc.ctx) ltc.ctx.close().catch(() => {});
+  ltc.stream = ltc.ctx = ltc.node = null;
+  ltc.running = false; ltc.locked = false;
+  $('ltcToggle').textContent = 'Spustiť čítanie';
+  $('ltcMeter').style.width = '0%';
+  setLtcState('vypnuté', '');
+}
+
+function onLtcMessage(m) {
+  if (m.type === 'level') {
+    const db = 20 * Math.log10(Math.max(m.peak, 1e-6));
+    $('ltcMeter').style.width = Math.max(0, Math.min(100, (db + 60) / 60 * 100)) + '%';
+    $('ltcMeter').className = m.peak > 0.95 ? 'clip' : (m.peak < 0.01 ? 'low' : '');
+    return;
+  }
+  if (m.type !== 'frame' || !ltc.ctx) return;
+  if (m.f >= 25 || m.drop) {
+    if (!ltc.warned) setLtcState('Tentacle nevysiela 25 fps – v Tentacle Setup nastavte 25 fps', 'err');
+    ltc.warned = true; return;
+  }
+  ltc.warned = false;
+  const f = ((m.h * 60 + m.m) * 60 + m.s) * FPS + m.f;
+  // audio-clock time of the frame end → wall clock
+  const ts = ltc.ctx.getOutputTimestamp();
+  const perfAt = ts.performanceTime + (m.time - ts.contextTime) * 1000;
+  const epochAt = performance.timeOrigin + perfAt;
+  const d = new Date(epochAt);
+  const msMid = ((d.getHours() * 60 + d.getMinutes()) * 60 + d.getSeconds()) * 1000 + d.getMilliseconds();
+  // at epochAt the NEXT frame starts
+  let off = (f + 1) * FRAME_MS - msMid;
+  const day = 86400000;
+  off = ((off % day) + day) % day; if (off > day / 2) off -= day;
+
+  const continuous = ltc.prevF !== null && (f === ltc.prevF + 1 || (ltc.prevF === DAY_FRAMES - 1 && f === 0)) && epochAt - ltc.prevT < 80;
+  ltc.good = continuous ? ltc.good + 1 : 1;
+  ltc.prevF = f; ltc.prevT = epochAt; ltc.lastFrameAt = Date.now();
+  $('ltcTc').textContent = framesToTc(f);
+  ltc.offsets.push(off); if (ltc.offsets.length > 25) ltc.offsets.shift();
+  if (ltc.good >= 5) {
+    const sorted = ltc.offsets.slice().sort((a, b) => a - b);
+    const med = sorted[sorted.length >> 1];
+    if (Math.abs(med - offsetMs) > 12) { offsetMs = med; saveOffset(); }   // re-jam only on real drift (< ⅓ frame otherwise)
+    if (!ltc.locked) { ltc.locked = true; status('🔒 Timecode synchronizovaný z Tentacle: ' + framesToTc(f + 1)); }
+    ltc.lastLockAt = Date.now();
+    setLtcState('🔒 synchronizované – prijímam LTC 25 fps', 'locked');
+  } else if (!ltc.locked) {
+    setLtcState('prijímam LTC, overujem…', 'wait');
+  }
+}
+setInterval(() => {
+  if (ltc.running && ltc.locked && Date.now() - ltc.lastFrameAt > 1000) {
+    ltc.locked = false;
+    setLtcState('signál stratený – timecode beží ďalej sám (freerun)', 'lost');
+    status('Tentacle odpojený – freerun od poslednej synchronizácie');
+  }
+}, 300);
+
+function openLtc() { $('ltcModal').classList.remove('hidden'); listInputs(); }
+function closeLtc() { $('ltcModal').classList.add('hidden'); }
+$('btnLtc').addEventListener('click', openLtc);
+$('ltcClose').addEventListener('click', closeLtc);
+$('ltcModal').addEventListener('mousedown', (e) => { if (e.target.id === 'ltcModal') closeLtc(); });
+$('ltcToggle').addEventListener('click', () => { if (ltc.running) { stopLtc(); } else { startLtc(); } });
+$('ltcDevice').addEventListener('change', (e) => { ltcPrefs.deviceId = e.target.value; saveLtcPrefs(); if (ltc.running) startLtc(); });
+$('ltcAuto').checked = !!ltcPrefs.auto;
+$('ltcAuto').addEventListener('change', (e) => { ltcPrefs.auto = e.target.checked; saveLtcPrefs(); });
+if (navigator.mediaDevices) navigator.mediaDevices.addEventListener('devicechange', () => { if (!$('ltcModal').classList.contains('hidden')) listInputs(); });
+if (ltcPrefs.auto) setTimeout(() => startLtc(), 600);
 
 window.__isDirty = () => dirty;
 window.__saveForClose = () => save(false, false);

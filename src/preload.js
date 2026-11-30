@@ -10,5 +10,8 @@ contextBridge.exposeInMainWorld('api', {
   pushState: (s) => ipcRenderer.send('push-state', s),
   phoneInfo: () => ipcRenderer.invoke('phone-info'),
   onRemoteOps: (cb) => ipcRenderer.on('remote-ops', (_e, ops) => cb(ops)),
-  onPhoneClients: (cb) => ipcRenderer.on('phone-clients', (_e, n) => cb(n))
+  onPhoneClients: (cb) => ipcRenderer.on('phone-clients', (_e, n) => cb(n)),
+  relayStatus: () => ipcRenderer.invoke('relay-status'),
+  micAccess: () => ipcRenderer.invoke('mic-access'),
+  onRelayStatus: (cb) => ipcRenderer.on('relay-status', (_e, s) => cb(s))
 });
