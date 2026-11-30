@@ -1307,6 +1307,103 @@ new ResizeObserver(fitTc).observe(document.querySelector('.tc-wrap'));
 window.addEventListener('resize', fitTc);
 fitTc();
 
+// ---------- TC sync from a camera (OCR of Tentacle Timebar / TC display) ----------
+const cam = { stream: null, busy: false, reads: [], lo: -Infinity, hi: Infinity, fr: [], running: false, canvas: document.createElement('canvas') };
+const msOfDay = (epoch) => { const d = new Date(epoch); return ((d.getHours() * 60 + d.getMinutes()) * 60 + d.getSeconds()) * 1000 + d.getMilliseconds(); };
+function parseOcrTc(t) {
+  const m = /(\d{1,2})\s*[:;.]\s*(\d{2})\s*[:;.]\s*(\d{2})(?:\s*[:;.]\s*(\d{2}))?/.exec(t);
+  if (!m) return null;
+  const h = +m[1], mi = +m[2], s = +m[3], f = m[4] !== undefined ? +m[4] : null;
+  if (h > 23 || mi > 59 || s > 59 || (f !== null && f >= FPS)) return null;
+  return { h, mi, s, f };
+}
+function camReset() { cam.reads = []; cam.lo = -Infinity; cam.hi = Infinity; cam.fr = []; }
+// each read says: at capture time t the display showed second S → offset ∈ [S − t, S + 1 s − t)
+function camAdd(r, epoch) {
+  const day = 86400000;
+  const S = ((r.h * 60 + r.mi) * 60 + r.s) * 1000;
+  let lo = S - msOfDay(epoch), hi = lo + 1000;
+  // keep in the same day-wrap as the current window
+  if (isFinite(cam.lo)) { while (lo - cam.lo > day / 2) { lo -= day; hi -= day; } while (cam.lo - lo > day / 2) { lo += day; hi += day; } }
+  const nlo = Math.max(cam.lo, lo), nhi = Math.min(cam.hi, hi);
+  if (nlo >= nhi) {             // contradiction → misread or display jumped: start over from this read
+    camReset(); cam.lo = lo; cam.hi = hi; cam.reads.push(r); return;
+  }
+  cam.lo = nlo; cam.hi = nhi; cam.reads.push(r);
+  if (r.f !== null) cam.fr.push(S + r.f * FRAME_MS + FRAME_MS / 2 - msOfDay(epoch));
+}
+function camEstimate() {
+  if (!isFinite(cam.lo)) return null;
+  let off = (cam.lo + cam.hi) / 2;
+  const inWin = cam.fr.filter((x) => x >= cam.lo - 60 && x <= cam.hi + 60).sort((a, b) => a - b);
+  if (inWin.length >= 3) off = Math.min(cam.hi, Math.max(cam.lo, inWin[inWin.length >> 1]));   // frames digits refine it
+  const width = cam.hi - cam.lo;
+  return { off, width, n: cam.reads.length, framesUsed: inWin.length >= 3 };
+}
+async function camOpen() {
+  $('camModal').classList.remove('hidden'); $('camApply').disabled = true; camReset();
+  $('camTc').textContent = '--:--:--:--'; $('camBar').style.width = '0%';
+  if (window.api.camAccess && !(await window.api.camAccess())) { $('camInfo').textContent = 'macOS nepovolil kameru – Systémové nastavenia → Súkromie → Kamera → Timecode Logger'; return; }
+  try { cam.stream = await navigator.mediaDevices.getUserMedia({ video: { width: { ideal: 1280 }, height: { ideal: 720 } }, audio: false }); }
+  catch (e) { $('camInfo').textContent = 'Kamera sa nedá otvoriť: ' + e.message; LOG('error', 'kamera', e.message); return; }
+  const v = $('camVideo'); v.srcObject = cam.stream; await v.play().catch(() => {});
+  cam.running = true; LOG('info', 'kamera', 'synchronizácia z kamery spustená');
+  $('camInfo').textContent = 'načítavam rozpoznávanie čísel…';
+  const loop = () => {
+    if (!cam.running) return;
+    if (v.requestVideoFrameCallback) v.requestVideoFrameCallback((now, meta) => { camFrame(v, meta && meta.captureTime ? performance.timeOrigin + meta.captureTime : performance.timeOrigin + now - 60); loop(); });
+    else setTimeout(() => { camFrame(v, Date.now() - 80); loop(); }, 100);
+  };
+  loop();
+}
+async function camFrame(v, epoch) {
+  if (cam.busy || !v.videoWidth) return;
+  cam.busy = true;
+  try {
+    // crop the guide box (the preview is mirrored only visually)
+    const sw = v.videoWidth * 0.7, sh = v.videoHeight * 0.36, sx = v.videoWidth * 0.15, sy = v.videoHeight * 0.32;
+    const scale = Math.min(2, 160 / sh), c = cam.canvas;
+    c.width = Math.round(sw * scale); c.height = Math.round(sh * scale);
+    const g = c.getContext('2d', { willReadFrequently: true });
+    g.drawImage(v, sx, sy, sw, sh, 0, 0, c.width, c.height);
+    const img = g.getImageData(0, 0, c.width, c.height), d = img.data;
+    let sum = 0; for (let i = 0; i < d.length; i += 4) { const y = 0.299 * d[i] + 0.587 * d[i + 1] + 0.114 * d[i + 2]; d[i] = y; sum += y; }
+    const mean = sum / (d.length / 4), invert = mean < 110;          // light digits on dark screen → invert
+    for (let i = 0; i < d.length; i += 4) { let y = invert ? 255 - d[i] : d[i]; y = y < (invert ? 255 - mean : mean) * 0.85 ? 0 : 255; d[i] = d[i + 1] = d[i + 2] = y; }
+    g.putImageData(img, 0, 0);
+    const r = await window.api.ocrRead(c.toDataURL('image/png'));
+    if (!cam.running) return;
+    const tc = r.ok ? parseOcrTc(r.text) : null;
+    if (!tc) { $('camInfo').textContent = r.ok ? 'hľadám timecode v rámčeku…' : ('OCR chyba: ' + r.error); return; }
+    $('camTc').textContent = `${pad(tc.h)}:${pad(tc.mi)}:${pad(tc.s)}:${tc.f === null ? '--' : pad(tc.f)}`;
+    camAdd(tc, epoch);
+    const est = camEstimate();
+    if (!est) return;
+    const pct = Math.max(0, Math.min(100, (1000 - est.width) / (1000 - 40) * 100));
+    $('camBar').style.width = pct + '%';
+    const ready = est.n >= 6 && est.width <= 80;
+    $('camInfo').textContent = ready ? `✓ presnosť ±${Math.round(est.width / 2)} ms (${est.n} čítaní) – kliknite Použiť`
+      : `prečítané ${est.n}×, presnosť ±${Math.round(est.width / 2)} ms – držte pokojne…`;
+    $('camApply').disabled = !(est.n >= 4 && est.width <= 200);
+  } finally { cam.busy = false; }
+}
+function camClose() {
+  cam.running = false;
+  if (cam.stream) cam.stream.getTracks().forEach((t) => t.stop());
+  cam.stream = null; $('camModal').classList.add('hidden');
+  window.api.ocrStop && window.api.ocrStop();
+}
+$('btnCam').addEventListener('click', camOpen);
+$('camCancel').addEventListener('click', camClose);
+$('camApply').addEventListener('click', () => {
+  const est = camEstimate(); if (!est) return;
+  const day = 86400000; let off = ((est.off % day) + day) % day; if (off > day / 2) off -= day;
+  offsetMs = off; saveOffset();
+  LOG('info', 'kamera', `TC z kamery použitý: offset ${Math.round(off)} ms, presnosť ±${Math.round(est.width / 2)} ms, ${est.n} čítaní`);
+  status(`📷 Timecode zosynchronizovaný z kamery (presnosť ±${Math.round(est.width / 2)} ms): ${framesToTc(currentFrames())}`);
+  camClose();
+});
+
 window.__isDirty = () => dirty;
 window.__saveForClose = () => save(false, false);
 

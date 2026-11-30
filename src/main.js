@@ -4,6 +4,8 @@ const fs = require('fs');
 const QRCode = require('qrcode');
 const os = require('os');
 const { createLogger } = require('./logger');
+const { createOcr } = require('./ocr');
+let ocr = null;
 const log = createLogger(app.getPath('logs'));
 process.on('uncaughtException', (e) => { log.error('main', 'uncaughtException: ' + (e && e.stack || e)); });
 process.on('unhandledRejection', (e) => { log.error('main', 'unhandledRejection: ' + (e && e.stack || e)); });
@@ -300,6 +302,15 @@ ipcMain.handle('local-prepare', async (_e, model) => {
 });
 ipcMain.handle('local-stop', () => { if (lw) lw.stop(); return true; });
 ipcMain.handle('ai-suggest', (_e, args) => (ai ? ai.suggest(args) : { ok: false, error: 'AI nie je pripravené' }));
+ipcMain.handle('ocr-read', async (_e, png) => {
+  if (!ocr) ocr = createOcr({ cachePath: path.join(app.getPath('userData'), 'ocr'), log });
+  try { return { ok: true, ...(await ocr.read(png)) }; } catch (err) { log.error('ocr', err.message); return { ok: false, error: err.message }; }
+});
+ipcMain.handle('ocr-stop', async () => { if (ocr) await ocr.stop(); ocr = null; return true; });
+ipcMain.handle('cam-access', async () => {
+  if (process.platform !== 'darwin') return true;
+  try { return await systemPreferences.askForMediaAccess('camera'); } catch (_) { return false; }
+});
 ipcMain.handle('mic-access', async () => {
   if (process.platform !== 'darwin') return true;
   try { return await systemPreferences.askForMediaAccess('microphone'); } catch (_) { return false; }

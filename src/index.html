@@ -51,6 +51,7 @@
       <button id="btnZero" title="Spustiť od 00:00:00:00">Od nuly</button>
     </div>
     <div class="sync">
+      <button id="btnCam" title="Synchronizovať timecode z displeja Tentacle Timebar cez kameru Macu">📷 Z kamery</button>
       <button id="btnLtc" class="ltc-btn" title="Synchronizovať z Tentacle cez zvukový vstup (⌘L)"><span id="ltcDot" class="dot"></span> Tentacle (LTC)</button>
     </div>
   </div>
@@ -105,6 +106,17 @@
       <button id="setTcCancel">Zrušiť</button>
       <button id="setTcOk" class="primary">Nastaviť</button>
     </div>
+  </div>
+</div>
+
+<div id="camModal" class="modal hidden">
+  <div class="modal-box cam-box">
+    <h3>📷 Synchronizácia z kamery (Tentacle Timebar)</h3>
+    <p>V iPhone otvorte <b>Tentacle Timebar</b> (alebo ukážte displej Tentacle) a timecode podržte pred kamerou Macu tak, aby bol v <b>zelenom rámčeku</b>. Pár sekúnd držte pokojne.</p>
+    <div class="cam-wrap"><video id="camVideo" autoplay muted playsinline></video><div class="cam-guide"></div></div>
+    <div class="cam-read"><span id="camTc">--:--:--:--</span><small id="camInfo">spúšťam kameru…</small></div>
+    <div class="meter" style="height:10px"><div id="camBar"></div></div>
+    <div class="modal-btns"><button id="camCancel">Zrušiť</button><button id="camApply" class="primary" disabled>Použiť timecode</button></div>
   </div>
 </div>
 

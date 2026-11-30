@@ -127,3 +127,11 @@ LOGY A DIAGNOSTIKA (od verzie 1.7.1) – keď niečo nefunguje
 - Linux s Dante prijímačom (Inferno): uložte log príkazom
     journalctl -u tclogger-dante -u tclogger-ptp -n 300 --no-pager > ~/dante-log.txt
   a pošlite súbor dante-log.txt z domovského priečinka.
+
+SYNCHRONIZÁCIA TIMECODU Z KAMERY – TENTACLE TIMEBAR (od verzie 1.8.0)
+- Tlačidlo "📷 Z kamery" pod veľkým timecodom.
+- V iPhone otvorte aplikáciu Tentacle Timebar (alebo ukážte displej Tentacle / TC zariadenia)
+  a timecode podržte pred kamerou Macu v zelenom rámčeku. Pár sekúnd pokojne.
+- Keď sa zobrazí "✓ presnosť ±… ms", kliknite "Použiť timecode". Timecode potom beží sám.
+- Pri prvom použití macOS požiada o prístup ku kamere – povoľte.
+- Funguje offline (rozpoznávanie čísel priamo v Macu). Pri slabom svetle zvýšte jas telefónu.

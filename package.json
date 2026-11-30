@@ -1,7 +1,7 @@
 {
   "name": "timecode-logger",
   "productName": "Timecode Logger",
-  "version": "1.7.1",
+  "version": "1.8.0",
   "description": "Freerun PAL 25fps timecode logger pre skriptovanie TV vysielania",
   "main": "src/main.js",
   "author": "Timecode Logger",
@@ -17,6 +17,8 @@
   },
   "dependencies": {
     "qrcode": "^1.5.4",
-    "@anthropic-ai/sdk": "^1.14.0"
+    "@anthropic-ai/sdk": "^1.14.0",
+    "tesseract.js": "^5.1.1",
+    "@tesseract.js-data/eng": "^1.0.0"
   }
 }

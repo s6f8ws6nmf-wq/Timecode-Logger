@@ -4,6 +4,8 @@
 <dict>
   <key>NSMicrophoneUsageDescription</key>
   <string>Timecode Logger číta timecode (LTC) z Tentacle cez zvukový vstup.</string>
+  <key>NSCameraUsageDescription</key>
+  <string>Timecode Logger prečíta timecode z displeja (Tentacle Timebar) cez kameru a zosynchronizuje sa.</string>
   <key>NSLocalNetworkUsageDescription</key>
   <string>Timecode Logger komunikuje s aplikáciou TC Logger v iPhone vo vašej sieti.</string>
 </dict>

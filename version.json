@@ -1,6 +1,6 @@
 {
-  "version": "1.7.1",
-  "notes": "• Logy a diagnostika: Pomoc → Uložiť diagnostiku na plochu (alebo 📋 v nastaveniach prepisu) – súbor pošlite pri probléme\n• Aplikácia zapisuje priebeh pripájania k Dante, prepisu a chyby (bez API kľúčov a textu prepisu)",
+  "version": "1.8.0",
+  "notes": "• 📷 Synchronizácia timecodu z kamery: ukážte Macu aplikáciu Tentacle Timebar (alebo displej Tentacle) – timecode sa nastaví sám s presnosťou na snímku\n• Funguje offline, zadarmo",
   "zip": {
     "x64": "https://media.githubusercontent.com/media/s6f8ws6nmf-wq/Timecode-Logger/main/download/Timecode-Logger-Intel.zip",
     "arm64": "https://media.githubusercontent.com/media/s6f8ws6nmf-wq/Timecode-Logger/main/download/Timecode-Logger-AppleSilicon.zip"
