@@ -194,6 +194,7 @@ final class Store: ObservableObject {
     var currentCtx: String { "\(activeId ?? "")|" + (macProjectId.isEmpty ? project : "#" + macProjectId) }
 
     private var clockDelta: Double = 0
+    var macClockDelta: Double { clockDelta }        // Mac clock − iPhone clock (ms)
     private var activeHost: String?
     private var lastRelayIds: [String: String] = [:]
     private var lanTask: Task<Void, Never>?

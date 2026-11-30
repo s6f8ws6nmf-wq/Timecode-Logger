@@ -152,6 +152,7 @@ struct MainView: View {
     @State private var showConnections = false
     @State private var showProjects = false
     @State private var showSettings = false
+    @State private var showCamTC = false
     @State private var toDelete: Entry?
     @State private var shareURL: ShareItem?
     @State private var askName = false
@@ -192,6 +193,7 @@ struct MainView: View {
         .sheet(isPresented: $showConnections) { ConnectionsView().environmentObject(store) }
         .sheet(isPresented: $showProjects) { ProjectsView().environmentObject(store) }
         .sheet(isPresented: $showSettings) { SettingsView().environmentObject(store) }
+        .fullScreenCover(isPresented: $showCamTC) { CameraTCView().environmentObject(store) }
         .sheet(item: $shareURL) { item in ShareSheet(items: [item.url]) }
         .alert(LK("Vaše meno"), isPresented: $askName) {
             TextField(LK("napr. Peter"), text: $nameDraft)
@@ -227,6 +229,7 @@ struct MainView: View {
                 } label: { Label(LK("Exportovať…"), systemImage: "square.and.arrow.up") }
                 Button { showProjects = true } label: { Label(LK("Knižnica (sekvencie a dni)…"), systemImage: "books.vertical") }
                 Button { showConnections = true } label: { Label(LK("Pripojenia…"), systemImage: "link") }
+                Button { showCamTC = true } label: { Label(LK("TC z kamery (pre celý projekt)…"), systemImage: "camera.viewfinder") }
                 Button { showSettings = true } label: { Label(LK("Nastavenia (meno, jazyk)…"), systemImage: "gearshape") }
                 Button(LK("Vymazať odoslané zo zoznamu")) { store.clearHistory() }
             } label: { Image(systemName: "ellipsis.circle").font(.title3) }

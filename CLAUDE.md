@@ -1,0 +1,49 @@
+# Timecode Logger – poznámky pre vývoj
+
+Používateľ píše po slovensky; odpovedaj po slovensky. Aplikácia je pre TV skriptku (logovanie timecodu).
+Cieľový Mac používateľa: 12" MacBook (Intel Core M, macOS 11.7 Big Sur) – všetko musí ísť na Big Sur.
+
+## Časti
+- **Mac app** (Electron 32, `src/`): `main.js` (menu, dialógy, IPC, aktualizácie), `renderer.js` (UI, TC jadro,
+  knižnica, exporty, živý prepis), `index.html`/`style.css`, `transcript.*` (okno prepisu), `preload.js`.
+- **Web pre telefón** (`src/mobile/`), servuje ho `phone-server.js` (LAN HTTP + SSE, token / shareToken).
+- **iPhone app** (`ios/`, SwiftUI, iOS 16+, XcodeGen) – stavia GitHub Actions `.github/workflows/ios.yml`,
+  .ipa sa commitne do `download/TCLogger.ipa`. Sideload cez SideStore/Sideloadly (7 dní).
+- **Relay** (`relay.js`): ntfy.sh, AES-256-GCM, request/response po častiach < 4 KB (projekty cez internet).
+- **Apple prepis** (`tools/speech/main.swift` → `vendor/speech/tcl-speech`, workflow `speech.yml`),
+  whisper.cpp (`vendor/whisper`, workflow `whisper.yml`), cloudflared (`vendor/cloudflared`).
+
+## Dátový model
+- Knižnica = jeden súbor `.tclib` (JSON, ukladá sa sám, atomický zápis + `.bak`):
+  `sequences[] → days[] → entries[]/transcript[]/suggestions[]`, `fps` (id frekvencie), `current`.
+- TC jadro: `RATES` (23.976 … 60, DF), `setRate`, `framesToTc` (DF so stredníkom), `tcPartsToFrames`,
+  `parseTc` (prísne) / `parseTcLoose` (dáta). Freerun = `msSinceMidnight + offsetMs` pri reálnej rýchlosti.
+- Telefón: `pushState` (projectId = `libId:dayId`, fps, date) → SSE; API `/api/library`, `/api/day/:s/:d`,
+  `/api/open`, `/api/sequence/new`, `/api/day/new`, `/api/settc` (scope=library len s párovacím tokenom).
+
+## Preklady a ikony
+- `i18n-dict.js` (SK→EN slovník + RULES s regexmi) zdieľa Mac, okno prepisu aj web; `i18n.js` prekladá
+  DOM cez MutationObserver (SKIP = používateľský obsah). Menu a dialógy prekladá `main.js` (trMenu, trOpts).
+- iOS: `Lang.swift` (`L()`, `LK()`, slovník `EN`). Nové texty pridávaj do slovníkov.
+- Ikony: `icons.js` (monochromatické SVG, `data-i="..."`, `setIcoText`), v iOS SF Symbols. Žiadne emoji na tlačidlách.
+
+## Vydanie
+- Mac: `scripts/release-mac.sh 1.x.y "• novinky"` (pack per arch, rcodesign ad-hoc, DMG cez xorriso,
+  ZIP pre auto-update, version.json, push; súbory v `download/` sú v Git LFS).
+  Linky: `https://media.githubusercontent.com/media/s6f8ws6nmf-wq/Timecode-Logger/main/download/<súbor>?v=<ver>`.
+- iOS: zvýš `MARKETING_VERSION`/`CURRENT_PROJECT_VERSION` v `ios/project.yml`, push → workflow.
+  Runner `macos-15-intel` (ARM macOS runnery často nemajú kapacitu, `macos-14` už nie je).
+  Swift sa lokálne nedá skompilovať – po builde skontroluj log (`** BUILD SUCCEEDED **`).
+
+## Testovanie (bez Macu)
+- Electron pod xvfb s `--remote-debugging-port=9333`, Playwright `connectOverCDP`; mocky ntfy/AI/whisper/
+  cloudflared/tcl-speech cez env (`TCL_RELAY`, `TCL_GROQ_BASE`, `TCL_SPEECH_BIN`, …).
+- Natívne dialógy (confirm) v teste zablokujú – testuj cesty bez nich.
+- `electron-packager` beží len v `scripts/pack.js`; po zmenách HTML skontroluj, že prvky sú pred `<script>`.
+
+## Úskalia
+- Big Sur: binárky s `minos 11.0`, whisper bez BLAS, cloudflared 2026.3.0 z Go 1.24.
+- Mac s 12" displejom: okno musí fungovať od ~560 px (Split View), horná časť kompaktná.
+- Používateľ nechce nič platiť (Anthropic/OpenAI len voliteľne); prepis zadarmo = Apple (tcl-speech), Groq voliteľne.
+- Na Dante zariadení sa nesmie nič meniť.
+- Živý prepis nič nezapisuje sám – zápis až kliknutím na vetu (⌥+klik = do poznámky).

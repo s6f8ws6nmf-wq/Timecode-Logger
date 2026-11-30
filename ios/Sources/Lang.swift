@@ -105,5 +105,12 @@ let EN: [String: String] = [
     "Jazyk": "Language",
     "Obrazovka nezhasína": "Keep the screen on",
     "Vaše meno uvidia ostatní pri vašich zápisoch.": "Others see your name with your entries.",
-    "Timecode prichádza z Macu (snímková frekvencia knižnice).": "The timecode comes from the Mac (the library's frame rate)."
+    "Timecode prichádza z Macu (snímková frekvencia knižnice).": "The timecode comes from the Mac (the library's frame rate).",
+    "TC z kamery (pre celý projekt)…": "TC from camera (whole project)…",
+    "TC z kamery": "TC from camera",
+    "Namierte na displej s timecodom (Tentacle Timebar, klapka) tak, aby bol v zelenom rámčeku. Pár sekúnd držte pokojne.": "Point at a timecode display (Tentacle Timebar, slate) inside the green frame. Hold still for a few seconds.",
+    "Hľadám timecode…": "Looking for a timecode…",
+    "Použiť pre celý projekt": "Use for the whole project",
+    "Timecode sa nastaví na Macu a všetkých pripojených zariadeniach.": "The timecode is set on the Mac and all connected devices.",
+    "Nepodarilo sa nastaviť timecode.": "The timecode could not be set."
 ]
