@@ -22,12 +22,13 @@ function createAI({ file }) {
     if (safeStorage.isEncryptionAvailable()) return 'e:' + safeStorage.encryptString(s).toString('base64');
     return 'p:' + Buffer.from(s, 'utf8').toString('base64');
   };
+  let keyErr = false;
   const dec = (v) => {
     if (!v) return '';
     try {
       if (v.startsWith('e:')) return safeStorage.decryptString(Buffer.from(v.slice(2), 'base64'));
       if (v.startsWith('p:')) return Buffer.from(v.slice(2), 'base64').toString('utf8');
-    } catch (_) {}
+    } catch (_) { keyErr = true; }   // keychain refused (e.g. after an update) – user must enter the key again
     return '';
   };
   const openaiKey = () => process.env.TCL_OPENAI_KEY || dec(cfg.openai);
@@ -44,15 +45,22 @@ function createAI({ file }) {
   const usage = { audioSeconds: 0, claudeCalls: 0, inTokens: 0, outTokens: 0 };
 
   // ---- speech to text ----
-  async function transcribe({ wav, prompt, language }) {
+  let model = 'whisper-1';          // segment timestamps; falls back if the account/API no longer offers it
+  async function transcribe(args) {
+    const r = await transcribeWith(args, model);
+    if (!r.ok && r.modelGone && model === 'whisper-1') { model = 'gpt-4o-mini-transcribe'; return transcribeWith(args, model); }
+    return r;
+  }
+  async function transcribeWith({ wav, prompt, language }, mdl) {
     const key = openaiKey();
-    if (!key) return { ok: false, error: 'Chýba OpenAI API kľúč (Nastavenia AI).' };
+    if (!key) return { ok: false, error: keyErr ? 'OpenAI kľúč sa nedá načítať z kľúčenky – zadajte ho znova v ⚙.' : 'Chýba OpenAI API kľúč (⚙).' };
+    const segmented = mdl === 'whisper-1';
     const form = new FormData();
     form.append('file', new Blob([Buffer.from(wav)], { type: 'audio/wav' }), 'chunk.wav');
-    form.append('model', 'whisper-1');
+    form.append('model', mdl);
     form.append('language', language || 'sk');
-    form.append('response_format', 'verbose_json');
-    form.append('timestamp_granularities[]', 'segment');
+    form.append('response_format', segmented ? 'verbose_json' : 'json');
+    if (segmented) form.append('timestamp_granularities[]', 'segment');
     form.append('temperature', '0');
     if (prompt) form.append('prompt', String(prompt).slice(-800));
     try {
@@ -62,7 +70,12 @@ function createAI({ file }) {
       const body = await r.json().catch(() => ({}));
       if (!r.ok) {
         const msg = (body.error && body.error.message) || `HTTP ${r.status}`;
-        return { ok: false, error: r.status === 401 ? 'Neplatný OpenAI API kľúč.' : r.status === 429 ? 'OpenAI: prekročený limit alebo kredit – skúšam neskôr.' : 'Prepis zlyhal: ' + msg, retry: r.status === 429 || r.status >= 500 };
+        const modelGone = (r.status === 404 || r.status === 400) && /model/i.test(msg);
+        return { ok: false, modelGone, error: r.status === 401 ? 'Neplatný OpenAI API kľúč – skontrolujte ho v ⚙.' : r.status === 429 ? 'OpenAI: prekročený limit alebo chýba kredit na účte – skúšam neskôr.' : 'Prepis zlyhal: ' + msg, retry: r.status === 429 || r.status >= 500 };
+      }
+      if (!segmented) {   // no per-segment timing: the whole chunk becomes one line at its start
+        const t = String(body.text || '').trim();
+        return { ok: true, segments: t ? [{ start: 0, end: 0, text: t }] : [], text: t };
       }
       const segs = Array.isArray(body.segments) ? body.segments : [];
       usage.audioSeconds += Number(body.duration) || 0;
@@ -121,7 +134,7 @@ Pravidlá:
 
   async function suggest({ transcript, already, context, focus }) {
     const c = claude();
-    if (!c) return { ok: false, error: 'Chýba Anthropic API kľúč (Nastavenia AI).' };
+    if (!c) return { ok: false, error: keyErr ? 'Anthropic kľúč sa nedá načítať z kľúčenky – zadajte ho znova v ⚙.' : 'Chýba Anthropic API kľúč (⚙).' };
     const lines = transcript.map((t) => `[${t.tc}] ${t.text}`).join('\n');
     const known = already.length ? already.map((a) => `[${a.tc}] ${a.note}`).join('\n') : '(nič)';
     const user =
@@ -164,9 +177,9 @@ ${lines}`;
   return {
     transcribe,
     suggest,
-    status: () => ({ hasOpenAI: !!openaiKey(), hasAnthropic: !!anthropicKey(), usage, secure: safeStorage.isEncryptionAvailable() }),
+    status: () => ({ hasOpenAI: !!openaiKey(), hasAnthropic: !!anthropicKey(), keyErr, usage, model, secure: safeStorage.isEncryptionAvailable() }),
     setKeys({ openai, anthropic }) {
-      if (typeof openai === 'string') cfg.openai = enc(openai.trim());
+      if (typeof openai === 'string') { cfg.openai = enc(openai.trim()); keyErr = false; }
       if (typeof anthropic === 'string') { cfg.anthropic = enc(anthropic.trim()); client = null; }
       save();
     }

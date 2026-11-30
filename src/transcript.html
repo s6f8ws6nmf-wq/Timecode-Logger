@@ -111,8 +111,22 @@ kbd{font:11px Menlo,monospace;border:1px solid var(--line);border-radius:4px;pad
 <div id="settings" class="overlay hidden">
   <div class="box">
     <h3>⚙ Nastavenia živého prepisu</h3>
-    <label class="row"><span>Zvukový vstup (jack)</span><select id="dev"></select></label>
-    <label class="row"><span>Kanál</span><select id="chan"><option value="mix">Oba kanály</option><option value="L">Len ľavý</option><option value="R">Len pravý</option></select></label>
+    <label class="row"><span>Zdroj zvuku</span><select id="src">
+      <option value="input">Zvukový vstup Macu (jack, USB, Bluetooth)</option>
+      <option value="aes67">Dante / AES67 cez sieť (IP)</option></select></label>
+    <div id="srcInput">
+      <label class="row"><span>Zvukový vstup</span><select id="dev"></select></label>
+      <label class="row"><span>Kanál</span><select id="chan"><option value="mix">Oba kanály</option><option value="L">Len ľavý</option><option value="R">Len pravý</option></select></label>
+    </div>
+    <div id="srcAes" style="display:none">
+      <label class="row"><span>Stream v sieti</span><select id="aesStream"></select><button id="aesRefresh" title="Hľadať znova">↻</button></label>
+      <label class="row"><span>Kanál streamu</span><select id="aesChan"></select></label>
+      <details><summary style="font-size:12px;color:var(--muted);cursor:pointer">Stream sa nezobrazuje? Zadať ručne</summary>
+        <div class="row"><span>Multicast IP : port</span><input id="aesIp" placeholder="239.69.1.10"><input id="aesPort" placeholder="5004" style="max-width:80px"></div>
+        <div class="row"><span>Kanály / formát</span><input id="aesCh" placeholder="2" style="max-width:60px"><select id="aesEnc"><option>L24</option><option>L16</option></select><select id="aesRate"><option>48000</option><option>96000</option><option>44100</option></select><button id="aesAdd">Pridať</button></div>
+      </details>
+      <p>Mac musí byť v tej istej sieti ako Dante rack (najlepšie káblom do switchu v tej sieti, prípadne cez USB‑Ethernet). Na Dante zariadení zapnite v <b>Dante Controlleri</b> režim <b>AES67</b> a vytvorte multicast stream s kanálom, kde je mix.</p>
+    </div>
     <label class="row"><span>OpenAI API kľúč (prepis)</span><input id="kOpen" type="password" placeholder="sk-…" autocomplete="off"><small id="kOpenS"></small></label>
     <label class="row"><span>Anthropic API kľúč (návrhy)</span><input id="kAnt" type="password" placeholder="sk-ant-…" autocomplete="off"><small id="kAntS"></small></label>
     <label style="display:block;margin-top:8px"><span style="font-size:12px;color:var(--muted)">Na čo sa majú návrhy zamerať (nepovinné)</span>

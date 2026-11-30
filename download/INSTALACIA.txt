@@ -72,3 +72,19 @@ AI – ŽIVÝ PREPIS A NÁVRHY ZÁPISOV (od verzie 1.5.0)
 AUTOMATICKÁ AKTUALIZÁCIA (od verzie 1.5.0)
 - Pri novej verzii kliknite "Aktualizovať teraz" – aplikácia sa sama stiahne, nainštaluje a reštartuje.
   (Aplikácia musí byť v priečinku Aplikácie, nie spustená z DMG.)
+
+DANTE / AES67 CEZ SIEŤ (od verzie 1.5.1) – zdarma, bez Dante Virtual Soundcard
+- Mac musí byť v tej istej sieti ako Dante rack: najlepšie sieťovým káblom do switchu
+  v Dante sieti (MacBook bez portu: USB-Ethernet adaptér). Vzdialenosť nevadí.
+- V Dante Controlleri: na zariadení s mixom zapnite AES67 (Device View > AES67 Config >
+  Enabled, reštart zariadenia), potom vytvorte multicast stream (Create Multicast Flow,
+  zaškrtnúť AES67) s kanálmi mixu.
+- V Timecode Logger: Živý prepis > ⚙ > Zdroj zvuku: Dante / AES67 cez sieť >
+  vyberte stream a kanál > Hotovo > Spustiť prepis.
+- Ak sa stream nezobrazí, zadajte ho ručne (multicast IP a port nájdete v Dante Controlleri).
+
+ANTHROPIC API KĽÚČ (návrhy AI)
+1. https://console.anthropic.com – registrácia (e-mail alebo Google)
+2. Settings > Billing – dobiť kredit (napr. 5–10 $; predplatné Claude.ai sa na API nevzťahuje)
+3. Settings > API Keys > Create Key – skopírovať kľúč (sk-ant-…), zobrazí sa len raz
+4. Timecode Logger > Živý prepis > ⚙ > Anthropic API kľúč > Uložiť kľúče

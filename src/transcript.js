@@ -107,7 +107,40 @@ function renderSugs() {
     box.appendChild(d);
   }
 }
+let aesList = [];
+async function loadAes() {
+  aesList = await window.api.aes67List();
+  const sel = $('aesStream'); sel.innerHTML = '';
+  const cur = st.prefs && st.prefs.aes;
+  if (!aesList.length) sel.innerHTML = '<option value="">Hľadám Dante/AES67 streamy v sieti…</option>';
+  aesList.forEach((s) => {
+    const o = document.createElement('option'); o.value = s.key;
+    o.textContent = `${s.name || 'Stream'} – ${s.group}:${s.port} · ${s.channels} kan. · ${s.encoding}/${Math.round(s.rate / 1000)} kHz`;
+    if (cur && cur.group === s.group && cur.port === s.port) o.selected = true;
+    sel.appendChild(o);
+  });
+  renderAesChannels();
+}
+function renderAesChannels() {
+  const s = aesList.find((x) => x.key === $('aesStream').value) || (st.prefs && st.prefs.aes);
+  const sel = $('aesChan'); sel.innerHTML = '';
+  const n = (s && s.channels) || 2;
+  for (let i = 1; i <= n; i++) {
+    const o = document.createElement('option'); o.value = String(i);
+    o.textContent = `Kanál ${i}` + (s && s.labels && s.labels[i - 1] ? ` – ${s.labels[i - 1]}` : '');
+    if (String((st.prefs && st.prefs.aesChannel) || '1') === String(i)) o.selected = true;
+    sel.appendChild(o);
+  }
+}
+function showSrc() {
+  const v = $('src').value;
+  $('srcInput').style.display = v === 'aes67' ? 'none' : '';
+  $('srcAes').style.display = v === 'aes67' ? '' : 'none';
+  if (v === 'aes67') loadAes();
+}
 function renderSettings() {
+  if (document.activeElement !== $('src') && st.prefs) { $('src').value = st.prefs.source || 'input'; }
+  if (st.keys && st.keys.keyErr) $('kOpenS').textContent = 'zadajte znova';
   $('kOpenS').textContent = st.keys && st.keys.openai ? 'uložený ✓' : '';
   $('kAntS').textContent = st.keys && st.keys.anthropic ? 'uložený ✓' : '';
   $('usage').textContent = (st.keys && st.keys.usage) || '';
@@ -142,9 +175,27 @@ function doLog(label) { justLogged = true; send({ type: 'log', label: label || '
 $('logBtn').addEventListener('click', () => doLog(''));
 $('aiBtn').addEventListener('click', () => {
   if (!st.ai.running && !(st.keys && st.keys.openai)) { openSettings(); return; }
+  if (!st.ai.running && st.prefs && st.prefs.source === 'aes67' && !(st.prefs.aes && st.prefs.aes.group)) { openSettings(); return; }
   send({ type: st.ai.running ? 'aiStop' : 'aiStart' });
 });
-function openSettings() { $('settings').classList.remove('hidden'); send({ type: 'aiRefresh' }); listDevices(); }
+function openSettings() { $('settings').classList.remove('hidden'); send({ type: 'aiRefresh' }); listDevices(); setTimeout(showSrc, 100); }
+$('src').addEventListener('change', (e) => { send({ type: 'aiPrefs', source: e.target.value }); showSrc(); });
+$('aesRefresh').addEventListener('click', loadAes);
+$('aesStream').addEventListener('change', () => {
+  const s = aesList.find((x) => x.key === $('aesStream').value); if (!s) return;
+  renderAesChannels();
+  send({ type: 'aiPrefs', aes: { name: s.name, group: s.group, port: s.port, encoding: s.encoding, rate: s.rate, channels: s.channels, labels: s.labels }, aesChannel: $('aesChan').value || '1' });
+});
+$('aesChan').addEventListener('change', (e) => send({ type: 'aiPrefs', aesChannel: e.target.value }));
+$('aesAdd').addEventListener('click', async () => {
+  const ip = $('aesIp').value.trim(), port = Number($('aesPort').value.trim() || 5004);
+  if (!/^2(2[4-9]|3\d)\.\d+\.\d+\.\d+$/.test(ip)) { $('aesIp').style.borderColor = 'var(--red)'; return; }
+  $('aesIp').style.borderColor = '';
+  await window.api.aes67Add({ group: ip, port, channels: Number($('aesCh').value) || 2, encoding: $('aesEnc').value, rate: Number($('aesRate').value) });
+  await loadAes();
+  $('aesStream').value = `${ip}:${port}`; $('aesStream').dispatchEvent(new Event('change'));
+});
+setInterval(() => { if (!$('settings').classList.contains('hidden') && $('src').value === 'aes67' && !aesList.length) loadAes(); }, 3000);
 $('setBtn').addEventListener('click', openSettings);
 $('closeSet').addEventListener('click', () => $('settings').classList.add('hidden'));
 $('settings').addEventListener('mousedown', (e) => { if (e.target.id === 'settings') $('settings').classList.add('hidden'); });

@@ -5,6 +5,9 @@ const QRCode = require('qrcode');
 const { createPhoneServer } = require('./phone-server');
 const { createRelay } = require('./relay');
 const { createAI } = require('./ai');
+const { createAes67 } = require('./aes67');
+
+let aes = null;
 
 let ai = null;
 
@@ -231,6 +234,18 @@ ipcMain.on('push-state', (_e, s) => {
 });
 ipcMain.handle('relay-status', () => relayStatus);
 ipcMain.handle('ai-status', () => (ai ? ai.status() : null));
+function getAes() {
+  if (!aes) aes = createAes67({
+    onBlock: (b) => { if (win) win.webContents.send('aes67-block', b); },
+    onStatus: (s) => { if (win) win.webContents.send('aes67-status', s); }
+  });
+  return aes;
+}
+ipcMain.handle('aes67-list', () => getAes().list());
+ipcMain.handle('aes67-add', (_e, s) => { getAes().addManual(s); return getAes().list(); });
+ipcMain.handle('aes67-start', (_e, cfg) => { getAes().start(cfg); return true; });
+ipcMain.handle('aes67-stop', () => { if (aes) aes.stop(); return true; });
+ipcMain.handle('aes67-stats', () => (aes ? aes.stats() : null));
 ipcMain.handle('ai-set-keys', (_e, keys) => { if (ai) ai.setKeys(keys || {}); return ai ? ai.status() : null; });
 ipcMain.handle('ai-transcribe', (_e, args) => (ai ? ai.transcribe(args) : { ok: false, error: 'AI nie je pripravené' }));
 ipcMain.handle('ai-suggest', (_e, args) => (ai ? ai.suggest(args) : { ok: false, error: 'AI nie je pripravené' }));
