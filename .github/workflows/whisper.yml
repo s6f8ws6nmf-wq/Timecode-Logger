@@ -31,7 +31,7 @@ jobs:
           git clone --depth 1 --branch "$WHISPER_TAG" https://github.com/ggml-org/whisper.cpp wcpp
           cd wcpp
           cmake -B build -DCMAKE_BUILD_TYPE=Release -DBUILD_SHARED_LIBS=OFF -DWHISPER_BUILD_EXAMPLES=ON \
-            -DWHISPER_BUILD_TESTS=OFF -DWHISPER_SDL2=OFF -DCMAKE_OSX_DEPLOYMENT_TARGET=11.0 ${{ matrix.flags }}
+            -DWHISPER_BUILD_TESTS=OFF -DWHISPER_SDL2=OFF -DGGML_BLAS=OFF -DCMAKE_OSX_DEPLOYMENT_TARGET=11.0 ${{ matrix.flags }}
           cmake --build build -j 4 --config Release --target whisper-server
           ls -la build/bin
           cp build/bin/whisper-server ../whisper-server-${{ matrix.arch }}
@@ -42,6 +42,9 @@ jobs:
           otool -L whisper-server-${{ matrix.arch }}
           otool -l whisper-server-${{ matrix.arch }} | grep -A4 LC_BUILD_VERSION | head -6
           lipo -info whisper-server-${{ matrix.arch }}
+          echo "--- symbols from Accelerate/vecLib (must not need macOS > 11):"
+          nm -um whisper-server-${{ matrix.arch }} | grep -iE "cblas|lapack|Accelerate" || echo "none"
+          if nm -um whisper-server-${{ matrix.arch }} | grep -qi cblas; then echo "cblas still linked"; exit 1; fi
 
       - name: Real test – Slovak speech through the server exactly like the app calls it
         run: |
@@ -67,6 +70,7 @@ jobs:
 
   publish:
     needs: build
+    if: always()
     runs-on: ubuntu-latest
     env:
       GIT_LFS_SKIP_SMUDGE: "1"

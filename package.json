@@ -8,7 +8,7 @@
   "license": "MIT",
   "scripts": {
     "start": "electron .",
-    "pack:mac": "electron-packager . \"Timecode Logger\" --platform=darwin --arch=x64,arm64 --out=dist --overwrite --app-bundle-id=sk.timecodelogger.app --icon=build/icon.icns --extend-info=build/Info.extra.plist --ignore=^/dist --ignore=^/build --ignore=^/download --ignore=^/vendor --ignore=^/ios --extra-resource=vendor/whisper/whisper-server-x64 --extra-resource=vendor/whisper/whisper-server-arm64"
+    "pack:mac": "node scripts/pack.js && echo done", "pack:mac:raw": "electron-packager . \"Timecode Logger\" --platform=darwin --arch=x64,arm64 --out=dist --overwrite --app-bundle-id=sk.timecodelogger.app --icon=build/icon.icns --extend-info=build/Info.extra.plist --ignore=^/dist --ignore=^/build --ignore=^/download --ignore=^/vendor --ignore=^/ios"
   },
   "devDependencies": {
     "electron": "32.3.3",
