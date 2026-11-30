@@ -440,6 +440,7 @@ $('aesAdd').addEventListener('click', async () => {
 });
 setInterval(() => { if (!$('settings').classList.contains('hidden') && $('src').value === 'aes67' && !aesList.length) loadAes(); }, 3000);
 $('setBtn').addEventListener('click', openSettings);
+$('tileBtn').addEventListener('click', () => window.api.tileWindows('mainLeft'));
 $('diagBtn').addEventListener('click', () => window.api.saveDiagnostics());
 $('closeSet').addEventListener('click', () => $('settings').classList.add('hidden'));
 $('settings').addEventListener('mousedown', (e) => { if (e.target.id === 'settings') $('settings').classList.add('hidden'); });

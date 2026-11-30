@@ -1263,6 +1263,7 @@ if (window.api && window.api.onTwCmd) window.api.onTwCmd((c) => {
   }
 });
 $('aiTwBtn').addEventListener('click', () => window.api.openTranscriptWindow());
+$('tileBtn').addEventListener('click', () => window.api.tileWindows('mainLeft'));
 // note box at the bottom of the column – always edits the active (last logged / clicked) entry
 let colUid = null, colTranscriptLen = -1;
 function colRender(force) {

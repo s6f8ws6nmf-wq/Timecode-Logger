@@ -41,6 +41,7 @@ contextBridge.exposeInMainWorld('api', {
   onAes67Block: (cb) => ipcRenderer.on('aes67-block', (_e, b) => cb(b)),
   onAes67Status: (cb) => ipcRenderer.on('aes67-status', (_e, s) => cb(s)),
   openTranscriptWindow: () => ipcRenderer.send('open-tw'),
+  tileWindows: (m) => ipcRenderer.send('tile-windows', m),
   twOnTop: (on) => ipcRenderer.invoke('tw-ontop', on),
   twCfg: () => ipcRenderer.invoke('tw-cfg'),
   twSend: (cmd) => ipcRenderer.send('tw-cmd', cmd),               // transcript window → main window

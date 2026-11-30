@@ -1,4 +1,4 @@
-const { app, BrowserWindow, ipcMain, dialog, Menu, shell, net, systemPreferences } = require('electron');
+const { app, BrowserWindow, ipcMain, dialog, Menu, shell, net, systemPreferences, screen } = require('electron');
 const path = require('path');
 const fs = require('fs');
 const QRCode = require('qrcode');
@@ -86,7 +86,22 @@ function buildMenu() {
         { label: 'Pripojiť iPhone…', accelerator: 'CmdOrCtrl+Shift+I', click: () => send('phone') }
       ]
     },
-    { role: 'windowMenu', label: 'Okno' },
+    {
+      label: 'Okno',
+      submenu: [
+        { label: 'Rozložiť: hlavné okno vľavo, Živý prepis vpravo', accelerator: 'CmdOrCtrl+Alt+Right', click: () => tileWindows('mainLeft') },
+        { label: 'Rozložiť: Živý prepis vľavo, hlavné okno vpravo', accelerator: 'CmdOrCtrl+Alt+Left', click: () => tileWindows('mainRight') },
+        { type: 'separator' },
+        { label: 'Hlavné okno na ľavú polovicu', click: () => halfWin(win, 'left') },
+        { label: 'Hlavné okno na pravú polovicu', click: () => halfWin(win, 'right') },
+        { label: 'Hlavné okno na celú plochu', click: () => halfWin(win, 'full') },
+        { type: 'separator' },
+        { role: 'minimize', label: 'Minimalizovať' },
+        { role: 'zoom', label: 'Zväčšiť' },
+        { type: 'separator' },
+        { role: 'front', label: 'Všetky okná dopredu' }
+      ]
+    },
     {
       label: 'Pomoc',
       submenu: [
@@ -215,6 +230,30 @@ ipcMain.handle('confirm', async (_e, { message, detail, buttons }) => {
   });
   return r.response;
 });
+
+// ---- window tiling without Split View (works even when 'Displays have separate Spaces' is off) ----
+function halfWin(w, side, display) {
+  if (!w) return;
+  if (w.isFullScreen()) w.setFullScreen(false);
+  if (w.isMaximized()) w.unmaximize();
+  const wa = (display || screen.getDisplayMatching(w.getBounds())).workArea;
+  const half = Math.floor(wa.width / 2);
+  const b = side === 'left' ? { x: wa.x, y: wa.y, width: half, height: wa.height }
+    : side === 'right' ? { x: wa.x + half, y: wa.y, width: wa.width - half, height: wa.height }
+    : { x: wa.x, y: wa.y, width: wa.width, height: wa.height };
+  w.setBounds(b, true);
+}
+function tileWindows(mode) {
+  if (!win) return;
+  const display = screen.getDisplayMatching(win.getBounds());
+  openTranscriptWindow();
+  setTimeout(() => {
+    halfWin(win, mode === 'mainRight' ? 'right' : 'left', display);
+    if (tw) { halfWin(tw, mode === 'mainRight' ? 'left' : 'right', display); tw.show(); }
+    log.info('okno', 'rozloženie okien: ' + mode);
+  }, tw ? 0 : 400);
+}
+ipcMain.on('tile-windows', (_e, mode) => tileWindows(mode || 'mainLeft'));
 
 // ---- live transcript window ----
 const twFile = () => path.join(app.getPath('userData'), 'transcript-window.json');

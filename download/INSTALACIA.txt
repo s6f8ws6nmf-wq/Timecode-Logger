@@ -145,3 +145,8 @@ PREPIS ZADARMO CEZ INTERNET – GROQ (od verzie 1.8.2) – pre slabšie Macy
 - Timecode Logger: ⚙ > Prepis reči: "Zadarmo cez internet – Groq" > vložte kľúč > Uložiť kľúče > Hotovo > ▶ Spustiť.
 - Bezplatný limit Groq: približne 8 hodín zvuku denne (7 200 s za hodinu, 28 800 s za deň, 2 000 požiadaviek denne).
   Zvuk sa posiela do služby Groq.
+
+ROZLOŽENIE OKIEN VEDĽA SEBA (od verzie 1.8.4)
+- Tlačidlo ◧ (v stĺpci prepisu alebo v okne Živý prepis), skratka ⌥⌘→, alebo menu Okno >
+  „Rozložiť: hlavné okno vľavo, Živý prepis vpravo“. Opačne: ⌥⌘←.
+- Funguje bez celej obrazovky a bez nastavení macOS.
