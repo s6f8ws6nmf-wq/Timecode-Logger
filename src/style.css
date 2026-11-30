@@ -449,3 +449,17 @@ h2 > svg.ico, h3 > svg.ico{width:1em;height:1em;margin-right:.4em;opacity:.85}
 #btnRename{height:31px;min-width:34px;padding:0 9px;display:inline-flex;align-items:center;justify-content:center;align-self:flex-end;border-radius:7px;font-size:14px}
 #btnRename svg.ico{width:15px;height:15px;margin:0}
 .fld select{height:31px;box-sizing:border-box}
+
+/* ---- narrow windows (half screen of a 12" Mac): TC + ZAPÍSAŤ TC side by side, quick buttons full width below (1.18.5) ---- */
+@media (max-width: 900px) {
+  .tc-panel{display:grid !important;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:8px;padding:8px 10px;align-items:stretch}
+  .tc-panel .tc-wrap{max-width:none;padding:6px 10px}
+  .tc-panel > .log-btn{width:auto;font-size:18px;padding:6px 8px}
+  .quick-wrap{grid-column:1 / -1;min-width:0}
+  .quick-wrap .quick .qbtn{height:38px;min-height:38px;font-size:14px}
+  .project{flex-wrap:nowrap;min-width:0}
+  .project .fld{min-width:0}
+  .fld select{max-width:30vw;min-width:0}
+  .libbtn{max-width:24vw}
+  .libbtn #libName{min-width:0}
+}

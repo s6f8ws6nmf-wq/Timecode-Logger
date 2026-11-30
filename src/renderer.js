@@ -1667,7 +1667,7 @@ function renderColSug() {
 function layoutQuick() {
   const box = $('quick'); if (!box || box.classList.contains('editing')) { if (box) box.style.gridTemplateColumns = ''; return; }
   const n = box.children.length; if (!n) return;
-  const maxCols = Math.max(1, Math.floor((box.clientWidth + 6) / (92 + 6)));
+  const maxCols = Math.max(2, Math.floor((box.clientWidth + 6) / (84 + 6)));   // never a single tall column
   const rows = Math.ceil(n / maxCols), cols = Math.ceil(n / rows);
   box.style.gridTemplateColumns = `repeat(${cols}, 1fr)`;
 }
@@ -1907,7 +1907,7 @@ function fitTc() {
   const compact = document.body.classList.contains('compact');
   // small and calm: 40 px (30 px compact), smaller only when the window is too narrow
   // the box sizes itself to the text, so the size follows the window width (40 px, 30 px compact)
-  const size = Math.max(24, Math.min(compact ? 30 : 40, window.innerWidth * 0.045));
+  const size = Math.max(24, Math.min(compact ? 30 : 40, window.innerWidth * 0.065));
   el.style.fontSize = Math.floor(size) + 'px';
 }
 try { if (localStorage.getItem('tcCompact') === '1') document.body.classList.add('compact'); } catch (_) {}

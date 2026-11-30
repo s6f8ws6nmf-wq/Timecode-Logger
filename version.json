@@ -1,6 +1,6 @@
 {
-  "version": "1.18.4",
-  "notes": "• O aplikácii: vývojár CREATIVISION s. r. o., info@creativision.sk\n• Pomoc › Napísať vývojárovi\n• Timecode z akéhokoľvek videa (Vimeo, YouTube, stránky s videom)",
+  "version": "1.18.5",
+  "notes": "• Oprava zobrazenia v úzkom okne (polovica obrazovky): timecode a ZAPÍSAŤ TC vedľa seba, rýchle tlačidlá v pravidelnej mriežke pod nimi\n• O aplikácii: CREATIVISION s. r. o.",
   "zip": {
     "x64": "https://media.githubusercontent.com/media/s6f8ws6nmf-wq/Timecode-Logger/main/download/Timecode-Logger-Intel.zip",
     "arm64": "https://media.githubusercontent.com/media/s6f8ws6nmf-wq/Timecode-Logger/main/download/Timecode-Logger-AppleSilicon.zip"
