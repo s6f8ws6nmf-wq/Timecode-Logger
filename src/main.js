@@ -346,14 +346,14 @@ async function checkForUpdates(manual) {
   if (r.response !== 0) return;
   if (!zipUrl) { shell.openExternal(DMG_URL(process.arch)); return; }
   installUpdate(info, zipUrl).catch((err) => {
-    updating = false; if (win) win.setProgressBar(-1);
+    updating = false; if (win) win.setProgressBar(-1); sendStatus('', -1);
     dialog.showMessageBox(win, { type: 'warning', buttons: ['Stiahnuť DMG', 'Zrušiť'], defaultId: 0, cancelId: 1,
       message: 'Automatická aktualizácia sa nepodarila.', detail: String(err.message || err) + '\n\nMôžete si stiahnuť DMG a nainštalovať ho ručne.' })
       .then((x) => { if (x.response === 0) shell.openExternal(DMG_URL(process.arch)); });
   });
 }
 
-function sendStatus(text) { if (win) win.webContents.send('menu', { status: text }); }
+function sendStatus(text, pct) { if (win) win.webContents.send('menu', { status: text, update: { text, pct } }); }
 
 async function installUpdate(info, zipUrl) {
   const { execFile, spawn } = require('child_process');
@@ -374,6 +374,7 @@ async function installUpdate(info, zipUrl) {
   }
 
   updating = true;
+  sendStatus(`Pripájam sa na GitHub, sťahujem verziu ${info.version}…`, 0);
   const work = fs.mkdtempSync(path.join(app.getPath('temp'), 'tcl-update-'));
   const zipFile = path.join(work, 'update.zip');
   const res = await net.fetch(zipUrl + (zipUrl.includes('?') ? '&' : '?') + 'v=' + encodeURIComponent(info.version));
@@ -389,12 +390,12 @@ async function installUpdate(info, zipUrl) {
     if (!out.write(Buffer.from(value))) await new Promise((r) => out.once('drain', r));
     if (total) {
       const pct = Math.floor(got / total * 100);
-      if (pct !== lastPct) { lastPct = pct; win.setProgressBar(got / total); sendStatus(`⬇︎ Sťahujem aktualizáciu ${info.version}… ${pct} %`); }
+      if (pct !== lastPct) { lastPct = pct; win.setProgressBar(got / total); sendStatus(`Sťahujem verziu ${info.version}… ${pct} % (${Math.round(got / 1e6)} / ${Math.round(total / 1e6)} MB)`, pct); }
     }
   }
   await new Promise((r) => out.end(r));
   if (total && got < total) throw new Error('Sťahovanie sa prerušilo.');
-  sendStatus('Rozbaľujem aktualizáciu…');
+  sendStatus('Rozbaľujem a pripravujem novú verziu…', 100);
   const dest = path.join(work, 'new');
   fs.mkdirSync(dest);
   try { await run('/usr/bin/ditto', ['-x', '-k', zipFile, dest]); }

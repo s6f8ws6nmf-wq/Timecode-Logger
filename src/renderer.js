@@ -550,7 +550,17 @@ document.querySelectorAll('[data-nudge-f]').forEach((b) => b.addEventListener('c
 }));
 
 window.api.onMenu((cmd) => {
-  if (cmd && typeof cmd === 'object') { if (cmd.status) status(cmd.status); return; }
+  if (cmd && typeof cmd === 'object') {
+    if (cmd.status) status(cmd.status);
+    if (cmd.update) {
+      const m = $('updModal');
+      if (cmd.update.pct < 0) { m.classList.add('hidden'); return; }
+      m.classList.remove('hidden');
+      $('updText').textContent = cmd.update.text;
+      $('updBar').style.width = Math.max(2, cmd.update.pct) + '%';
+    }
+    return;
+  }
   if (modalOpen() && cmd !== 'setTc') return;
   ({
     new: newProject, open: openProject, save: () => save(false), saveAs: () => save(true),
