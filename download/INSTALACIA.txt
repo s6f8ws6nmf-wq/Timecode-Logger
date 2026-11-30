@@ -118,3 +118,12 @@ notebook alebo virtuálny počítač) v Dante sieti a v Dante Controlleri sa uk�
 Stav na Linuxe:  sudo systemctl status tclogger-dante     Log:  journalctl -u tclogger-dante -f
 Upozornenie: Inferno je experimentálny projekt (protokol Dante nie je verejný), s niektorými
 zariadeniami nemusí fungovať. Spoľahlivé alternatívy: Dante AVIO USB, Dante Virtual Soundcard, AES67.
+
+LOGY A DIAGNOSTIKA (od verzie 1.7.1) – keď niečo nefunguje
+- Mac: menu Pomoc > Uložiť diagnostiku na plochu (alebo 📋 Diagnostika v ⚙ prepisu).
+  Na ploche vznikne súbor TimecodeLogger-diagnostika-….txt – ten pošlite.
+  (Obsahuje log a nastavenia, NIE API kľúče ani text prepisu.)
+- Logy priebežne: Pomoc > Zobraziť logy vo Finderi (~/Library/Logs/Timecode Logger/).
+- Linux s Dante prijímačom (Inferno): uložte log príkazom
+    journalctl -u tclogger-dante -u tclogger-ptp -n 300 --no-pager > ~/dante-log.txt
+  a pošlite súbor dante-log.txt z domovského priečinka.

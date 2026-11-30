@@ -1,4 +1,7 @@
 'use strict';
+const LOG = (level, area, msg) => { try { window.api.log(level, area, msg); } catch (_) {} };
+window.addEventListener('error', (e) => LOG('error', 'okno', `${e.message} @ ${(e.filename || '').split('/').pop()}:${e.lineno}`));
+window.addEventListener('unhandledrejection', (e) => LOG('error', 'okno', 'promise: ' + (e.reason && (e.reason.stack || e.reason.message) || e.reason)));
 // Live transcript window: shows the running speech-to-text with timecodes; the user logs a TC
 // and then clicks a line (or types) to fill the note of that entry. All data lives in the main window.
 const FPS = 25, FRAME_MS = 40, DAY_FRAMES = 86400 * FPS;
@@ -208,13 +211,14 @@ function cStart() {
 }
 function cProgress(pct, text) { $('cbarFill').style.width = pct + '%'; if (text) $('cstep').textContent = text; }
 function cStep(kind, title, detail) {   // kind: run | ok | warn | err
+  if (kind !== 'run') LOG(kind === 'err' ? 'error' : kind === 'warn' ? 'warn' : 'info', 'aes67', `${title} ${detail || ''}`);
   const li = document.createElement('li'); li.className = kind;
   li.innerHTML = '<span class="i"></span><span><b></b> <span class="d"></span></span>';
   li.querySelector('.i').textContent = { run: '⏳', ok: '✓', warn: '⚠', err: '✗' }[kind];
   li.querySelector('b').textContent = title; li.querySelector('.d').textContent = detail || '';
   $('csteps').appendChild(li); return li;
 }
-function cUpdate(li, kind, detail) { li.className = kind; li.querySelector('.i').textContent = { run: '⏳', ok: '✓', warn: '⚠', err: '✗' }[kind]; if (detail !== undefined) li.querySelector('.d').textContent = detail; }
+function cUpdate(li, kind, detail) { if (kind !== 'run') LOG(kind === 'err' ? 'error' : kind === 'warn' ? 'warn' : 'info', 'aes67', `${li.querySelector('b').textContent} ${detail || ''}`); li.className = kind; li.querySelector('.i').textContent = { run: '⏳', ok: '✓', warn: '⚠', err: '✗' }[kind]; if (detail !== undefined) li.querySelector('.d').textContent = detail; }
 function cEnd(ok, text) { $('cbarFill').style.width = '100%'; $('cbarFill').className = ok ? 'ok' : 'err'; $('cstep').textContent = text; $('devIpGo').disabled = false; }
 
 async function connectIp() {
@@ -298,13 +302,14 @@ $('devIpGo').addEventListener('click', connectIp);
 
 // ---- Dante via the Inferno receiver on Linux ----
 function iStep(kind, title, detail) {
+  LOG(kind === 'err' ? 'error' : kind === 'warn' ? 'warn' : 'info', 'dante', `${title} ${detail || ''}`);
   const li = document.createElement('li'); li.className = kind;
   li.innerHTML = '<span class="i"></span><span><b></b> <span class="d"></span></span>';
   li.querySelector('.i').textContent = { run: '⏳', ok: '✓', warn: '⚠', err: '✗' }[kind];
   li.querySelector('b').textContent = title; li.querySelector('.d').textContent = detail || '';
   $('isteps').appendChild(li); return li;
 }
-function iSet(li, kind, detail) { li.className = kind; li.querySelector('.i').textContent = { run: '⏳', ok: '✓', warn: '⚠', err: '✗' }[kind]; if (detail !== undefined) li.querySelector('.d').textContent = detail; }
+function iSet(li, kind, detail) { if (kind !== 'run') LOG(kind === 'err' ? 'error' : kind === 'warn' ? 'warn' : 'info', 'dante', `${li.querySelector('b').textContent} ${detail || ''}`); li.className = kind; li.querySelector('.i').textContent = { run: '⏳', ok: '✓', warn: '⚠', err: '✗' }[kind]; if (detail !== undefined) li.querySelector('.d').textContent = detail; }
 function iBar(pct, text, cls) { $('ibarFill').style.width = pct + '%'; if (text) $('istep').textContent = text; if (cls !== undefined) $('ibarFill').className = cls; }
 async function connectInferno() {
   const ip = $('infIp').value.trim() || '192.168.10.122', port = $('infPort').value.trim() || '5100';
@@ -367,6 +372,7 @@ $('aesAdd').addEventListener('click', async () => {
 });
 setInterval(() => { if (!$('settings').classList.contains('hidden') && $('src').value === 'aes67' && !aesList.length) loadAes(); }, 3000);
 $('setBtn').addEventListener('click', openSettings);
+$('diagBtn').addEventListener('click', () => window.api.saveDiagnostics());
 $('closeSet').addEventListener('click', () => $('settings').classList.add('hidden'));
 $('settings').addEventListener('mousedown', (e) => { if (e.target.id === 'settings') $('settings').classList.add('hidden'); });
 $('dev').addEventListener('change', (e) => send({ type: 'aiPrefs', deviceId: e.target.value }));

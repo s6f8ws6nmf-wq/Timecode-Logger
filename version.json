@@ -1,6 +1,6 @@
 {
-  "version": "1.7.0",
-  "notes": "• Dante cez pôvodný protokol Dante – bezplatný prijímač Inferno na Linuxe, v aplikácii stačí zadať jeho IP (napr. 192.168.10.122)\n• Pripájanie k Dante s progress barom a presnou diagnostikou v 4 krokoch",
+  "version": "1.7.1",
+  "notes": "• Logy a diagnostika: Pomoc → Uložiť diagnostiku na plochu (alebo 📋 v nastaveniach prepisu) – súbor pošlite pri probléme\n• Aplikácia zapisuje priebeh pripájania k Dante, prepisu a chyby (bez API kľúčov a textu prepisu)",
   "zip": {
     "x64": "https://media.githubusercontent.com/media/s6f8ws6nmf-wq/Timecode-Logger/main/download/Timecode-Logger-Intel.zip",
     "arm64": "https://media.githubusercontent.com/media/s6f8ws6nmf-wq/Timecode-Logger/main/download/Timecode-Logger-AppleSilicon.zip"

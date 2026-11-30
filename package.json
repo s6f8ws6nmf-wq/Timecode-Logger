@@ -1,14 +1,15 @@
 {
   "name": "timecode-logger",
   "productName": "Timecode Logger",
-  "version": "1.7.0",
+  "version": "1.7.1",
   "description": "Freerun PAL 25fps timecode logger pre skriptovanie TV vysielania",
   "main": "src/main.js",
   "author": "Timecode Logger",
   "license": "MIT",
   "scripts": {
     "start": "electron .",
-    "pack:mac": "node scripts/pack.js && echo done", "pack:mac:raw": "electron-packager . \"Timecode Logger\" --platform=darwin --arch=x64,arm64 --out=dist --overwrite --app-bundle-id=sk.timecodelogger.app --icon=build/icon.icns --extend-info=build/Info.extra.plist --ignore=^/dist --ignore=^/build --ignore=^/download --ignore=^/vendor --ignore=^/ios"
+    "pack:mac": "node scripts/pack.js && echo done",
+    "pack:mac:raw": "electron-packager . \"Timecode Logger\" --platform=darwin --arch=x64,arm64 --out=dist --overwrite --app-bundle-id=sk.timecodelogger.app --icon=build/icon.icns --extend-info=build/Info.extra.plist --ignore=^/dist --ignore=^/build --ignore=^/download --ignore=^/vendor --ignore=^/ios"
   },
   "devDependencies": {
     "electron": "32.3.3",

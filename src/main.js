@@ -2,6 +2,11 @@ const { app, BrowserWindow, ipcMain, dialog, Menu, shell, net, systemPreferences
 const path = require('path');
 const fs = require('fs');
 const QRCode = require('qrcode');
+const os = require('os');
+const { createLogger } = require('./logger');
+const log = createLogger(app.getPath('logs'));
+process.on('uncaughtException', (e) => { log.error('main', 'uncaughtException: ' + (e && e.stack || e)); });
+process.on('unhandledRejection', (e) => { log.error('main', 'unhandledRejection: ' + (e && e.stack || e)); });
 const { createPhoneServer } = require('./phone-server');
 const { createRelay } = require('./relay');
 const { createAI } = require('./ai');
@@ -79,7 +84,16 @@ function buildMenu() {
         { label: 'Pripojiť iPhone…', accelerator: 'CmdOrCtrl+Shift+I', click: () => send('phone') }
       ]
     },
-    { role: 'windowMenu', label: 'Okno' }
+    { role: 'windowMenu', label: 'Okno' },
+    {
+      label: 'Pomoc',
+      submenu: [
+        { label: 'Uložiť diagnostiku na plochu…', click: () => saveDiagnostics() },
+        { label: 'Zobraziť logy vo Finderi', click: () => shell.openPath(log.dir) },
+        { type: 'separator' },
+        { label: 'Návod (INSTALACIA.txt)', click: () => shell.openExternal('https://github.com/s6f8ws6nmf-wq/Timecode-Logger/blob/main/download/INSTALACIA.txt') }
+      ]
+    }
   ];
   Menu.setApplicationMenu(Menu.buildFromTemplate(template));
 }
@@ -243,28 +257,28 @@ ipcMain.handle('ai-status', () => (ai ? ai.status() : null));
 function getAes() {
   if (!aes) aes = createAes67({
     onBlock: (b) => { if (win) win.webContents.send('aes67-block', b); },
-    onStatus: (s) => { if (win) win.webContents.send('aes67-status', s); }
+    onStatus: (s) => { log.write(s.error ? 'warn' : 'info', 'aes67', s.error || s.info); if (win) win.webContents.send('aes67-status', s); }
   });
   return aes;
 }
 function getDante() {
   if (!dante) dante = createDanteClient({
     onBlock: (b) => { if (win) win.webContents.send('aes67-block', b); },
-    onStatus: (s) => { if (win) win.webContents.send('aes67-status', s); }
+    onStatus: (s) => { log.write(s.error ? 'warn' : 'info', 'dante', s.error || s.info); if (win) win.webContents.send('aes67-status', s); }
   });
   return dante;
 }
 ipcMain.handle('dante-start', (_e, cfg) => { getDante().start(cfg); return true; });
 ipcMain.handle('dante-stop', () => { if (dante) dante.stop(); return true; });
-ipcMain.handle('dante-probe', (_e, cfg) => getDante().probe(cfg));
+ipcMain.handle('dante-probe', async (_e, cfg) => { const r = await getDante().probe(cfg); log.info('dante', `test ${cfg.host}:${cfg.port} → spojené=${r.connected} chyba=${r.error || '-'} hlavička=${r.header ? r.header.name + '/' + r.header.channels + 'ch' : '-'} inferno=${r.status ? r.status.inferno : '-'} audio=${r.audioBytes}B peak=${r.peak.toFixed(4)}`); return r; });
 ipcMain.handle('dante-stats', () => (dante ? dante.stats() : null));
 ipcMain.handle('aes67-list', () => getAes().list());
 ipcMain.handle('aes67-add', (_e, s) => { getAes().addManual(s); return getAes().list(); });
-ipcMain.handle('aes67-find', (_e, ip, ms) => getAes().findByIp(String(ip || '').trim(), ms));
+ipcMain.handle('aes67-find', async (_e, ip, ms) => { const r = await getAes().findByIp(String(ip || '').trim(), ms); if (r.length) log.info('aes67', `zariadenie ${ip}: ${r.length} stream(y) ${r.map((s) => s.group + ':' + s.port).join(', ')}`); return r; });
 ipcMain.handle('aes67-net', (_e, ip) => getAes().netInfo(ip));
 ipcMain.handle('aes67-reach', (_e, ip) => getAes().reach(ip));
 ipcMain.handle('aes67-sap', () => getAes().sapStats());
-ipcMain.handle('aes67-probe', (_e, cfg, ms) => getAes().probe(cfg, ms));
+ipcMain.handle('aes67-probe', async (_e, cfg, ms) => { const r = await getAes().probe(cfg, ms); log.info('aes67', `test ${cfg.group}:${cfg.port} → ${r.packets} paketov, peak ${r.peak.toFixed(4)}`); return r; });
 ipcMain.handle('aes67-start', (_e, cfg) => { getAes().start(cfg); return true; });
 ipcMain.handle('aes67-stop', () => { if (aes) aes.stop(); return true; });
 ipcMain.handle('aes67-stats', () => (aes ? aes.stats() : null));
@@ -280,8 +294,9 @@ ipcMain.handle('local-prepare', async (_e, model) => {
     if (!lw.hasModel(m)) await lw.ensureModel(m, (pct) => { if (win) win.webContents.send('local-progress', { model: m, pct }); });
     if (win) win.webContents.send('local-progress', { model: m, pct: 100, starting: true });
     await lw.start(m);
+    log.info('prepis', `offline prepis beží, model ${m}`);
     return { ok: true };
-  } catch (err) { return { ok: false, error: err.message }; }
+  } catch (err) { log.error('prepis', 'offline prepis: ' + err.message); return { ok: false, error: err.message }; }
 });
 ipcMain.handle('local-stop', () => { if (lw) lw.stop(); return true; });
 ipcMain.handle('ai-suggest', (_e, args) => (ai ? ai.suggest(args) : { ok: false, error: 'AI nie je pripravené' }));
@@ -296,17 +311,46 @@ ipcMain.handle('phone-info', async () => {
   return { ok: true, port: phone.port, urls: urls.map((u, i) => ({ ...u, qr: qrs[i] })), clients: phone.clientCount, relay: relayStatus };
 });
 
+// ---- logs & diagnostics ----
+ipcMain.on('log', (_e, { level, area, msg }) => log.write(['info', 'warn', 'error'].includes(level) ? level : 'info', String(area || 'ui').slice(0, 20), String(msg || '').slice(0, 2000)));
+ipcMain.handle('save-diagnostics', () => saveDiagnostics());
+async function saveDiagnostics() {
+  const lines = [];
+  const add = (k, v) => lines.push(`${k}: ${typeof v === 'string' ? v : JSON.stringify(v)}`);
+  add('Timecode Logger', app.getVersion());
+  add('Electron', process.versions.electron);
+  add('macOS', (process.getSystemVersion ? process.getSystemVersion() : '') + ` (kernel ${os.release()})`);
+  add('CPU', `${os.cpus()[0] ? os.cpus()[0].model : '?'} × ${os.cpus().length}, arch ${process.arch}`);
+  add('RAM', `${Math.round(os.totalmem() / 1e9)} GB, voľné ${Math.round(os.freemem() / 1e9)} GB`);
+  add('Sieť', Object.entries(os.networkInterfaces()).flatMap(([n, l]) => (l || []).filter((a) => a.family === 'IPv4' || a.family === 4).map((a) => `${n} ${a.address}/${a.netmask}`)));
+  try { add('Nastavenia prepisu', await win.webContents.executeJavaScript('JSON.stringify({ source: aiPrefs.source, engine: aiPrefs.engine, model: aiPrefs.model, danteHost: aiPrefs.danteHost, dantePort: aiPrefs.dantePort, danteChannel: aiPrefs.danteChannel, aes: aiPrefs.aes && (aiPrefs.aes.group + ":" + aiPrefs.aes.port), aesChannel: aiPrefs.aesChannel, channel: aiPrefs.channel, running: aiS.running, sent: aiS.sent, done: aiS.done, lines: transcript.length, state: aiS.stateText })')); } catch (e) { add('Nastavenia prepisu', 'nedostupné: ' + e.message); }
+  try { add('Offline prepis', lw ? lw.status() : null); } catch (_) {}
+  try { add('Dante (Inferno)', dante ? dante.stats() : 'nepoužité'); } catch (_) {}
+  try { add('AES67', aes ? aes.stats() : 'nepoužité'); } catch (_) {}
+  add('Internet (iPhone relay)', relayStatus);
+  try { add('API kľúče uložené', ai ? { openai: ai.status().hasOpenAI, anthropic: ai.status().hasAnthropic } : null); } catch (_) {}
+  const body = lines.join('\n') + '\n\n================ LOG ================\n' + log.tail(3000);
+  const d = new Date(), p2 = (n) => String(n).padStart(2, '0');
+  const file = path.join(app.getPath('desktop'), `TimecodeLogger-diagnostika-${d.getFullYear()}-${p2(d.getMonth() + 1)}-${p2(d.getDate())}_${p2(d.getHours())}-${p2(d.getMinutes())}.txt`);
+  fs.writeFileSync(file, body, 'utf8');
+  log.info('diag', 'diagnostika uložená: ' + file);
+  shell.showItemInFolder(file);
+  if (win) dialog.showMessageBox(win, { type: 'info', message: 'Diagnostika je uložená na ploche.', detail: path.basename(file) + '\n\nPošlite tento súbor – je v ňom log aplikácie a nastavenia (bez API kľúčov a bez textu prepisu).' });
+  return file;
+}
+
 app.whenReady().then(async () => {
+  log.info('app', `štart ${app.getVersion()} · macOS ${process.getSystemVersion ? process.getSystemVersion() : os.release()} · ${process.arch} · ${os.cpus()[0] ? os.cpus()[0].model : ''}`);
   app.setName('Timecode Logger');
   buildMenu();
   createWindow();
   if (twCfg().open) setTimeout(openTranscriptWindow, 800);
   ai = createAI({ file: path.join(app.getPath('userData'), 'ai.json') });
-  lw = createLocalWhisper({ userData: app.getPath('userData'), resourcesPath: process.resourcesPath, devVendorDir: path.join(__dirname, '..', 'vendor', 'whisper'), fetchImpl: (u, o) => net.fetch(u, o) });
+  lw = createLocalWhisper({ userData: app.getPath('userData'), resourcesPath: process.resourcesPath, devVendorDir: path.join(__dirname, '..', 'vendor', 'whisper'), fetchImpl: (u, o) => net.fetch(u, o), log });
   phone = createPhoneServer({
     tokenFile: path.join(app.getPath('userData'), 'phone.json'),
     onOps: (ops) => { if (win) win.webContents.send('remote-ops', ops); },
-    onClients: (n) => { if (win) win.webContents.send('phone-clients', n); }
+    onClients: (n) => { log.info('phone', 'pripojené zariadenia: ' + n); if (win) win.webContents.send('phone-clients', n); }
   });
   const port = await phone.start();
   if (!port) console.error('Phone server could not start');
@@ -314,7 +358,7 @@ app.whenReady().then(async () => {
   relay = createRelay({
     topic: rc.topic, keyB64: rc.key, lastId: rc.lastId,
     onOps: (ops) => { if (win) win.webContents.send('remote-ops', ops); },
-    onStatus: (st) => { relayStatus = st; if (win) win.webContents.send('relay-status', st); },
+    onStatus: (st) => { relayStatus = st; log.info('relay', 'internet: ' + st); if (win) win.webContents.send('relay-status', st); },
     onLastId: (id) => phone.saveLastId(id)
   });
   setTimeout(() => checkForUpdates(false), 8000);
@@ -343,10 +387,12 @@ async function checkForUpdates(manual) {
     if (!r.ok) throw new Error('HTTP ' + r.status);
     info = await r.json();
   } catch (err) {
+    log.warn('update', 'kontrola zlyhala: ' + err.message);
     if (manual) dialog.showMessageBox(win, { type: 'warning', message: 'Aktualizácie sa nepodarilo skontrolovať.', detail: 'Skontrolujte pripojenie na internet a skúste to znova.' });
     return;
   }
   const current = app.getVersion();
+  log.info('update', `kontrola: ${current} → dostupná ${info.version}`);
   if (!newer(info.version, current)) {
     if (manual) dialog.showMessageBox(win, { type: 'info', message: 'Máte najnovšiu verziu.', detail: `Timecode Logger ${current}` });
     return;
@@ -364,7 +410,9 @@ async function checkForUpdates(manual) {
   });
   if (r.response !== 0) return;
   if (!zipUrl) { shell.openExternal(DMG_URL(process.arch)); return; }
+  log.info('update', `aktualizujem ${app.getVersion()} → ${info.version}`);
   installUpdate(info, zipUrl).catch((err) => {
+    log.error('update', 'zlyhala: ' + (err.message || err));
     updating = false; if (win) win.setProgressBar(-1); sendStatus('', -1);
     dialog.showMessageBox(win, { type: 'warning', buttons: ['Stiahnuť DMG', 'Zrušiť'], defaultId: 0, cancelId: 1,
       message: 'Automatická aktualizácia sa nepodarila.', detail: String(err.message || err) + '\n\nMôžete si stiahnuť DMG a nainštalovať ho ručne.' })

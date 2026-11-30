@@ -1,4 +1,7 @@
 'use strict';
+const LOG = (level, area, msg) => { try { window.api && window.api.log && window.api.log(level, area, msg); } catch (_) {} };
+window.addEventListener('error', (e) => LOG('error', 'ui', `${e.message} @ ${(e.filename || '').split('/').pop()}:${e.lineno}`));
+window.addEventListener('unhandledrejection', (e) => LOG('error', 'ui', 'promise: ' + (e.reason && (e.reason.stack || e.reason.message) || e.reason)));
 const FPS = 25;
 const FRAME_MS = 1000 / FPS;              // 40 ms
 const DAY_FRAMES = 24 * 3600 * FPS;
@@ -295,6 +298,7 @@ async function save(saveAs = false, askExport = true) {
   document.activeElement && document.activeElement.blur(); // commit pending edits
   const r = await window.api.saveProject({ data: projectData(), filePath, saveAs, suggestedName: exportBase() });
   if (!r.ok) { status('Uloženie zrušené.'); return false; }
+  LOG('info', 'projekt', `uložený (${entries.length} záznamov)`);
   filePath = r.filePath; setDirty(false);
   status('Uložené: ' + filePath);
   if (askExport) {
@@ -802,7 +806,7 @@ function onLtcMessage(m) {
     const sorted = ltc.offsets.slice().sort((a, b) => a - b);
     const med = sorted[sorted.length >> 1];
     if (Math.abs(med - offsetMs) > 12) { offsetMs = med; saveOffset(); }   // re-jam only on real drift (< ⅓ frame otherwise)
-    if (!ltc.locked) { ltc.locked = true; status('🔒 Timecode synchronizovaný z Tentacle: ' + framesToTc(f + 1)); }
+    if (!ltc.locked) { ltc.locked = true; LOG('info', 'ltc', 'zamknuté na LTC'); status('🔒 Timecode synchronizovaný z Tentacle: ' + framesToTc(f + 1)); }
     ltc.lastLockAt = Date.now();
     setLtcState('🔒 synchronizované – prijímam LTC 25 fps', 'locked');
   } else if (!ltc.locked) {
@@ -812,6 +816,7 @@ function onLtcMessage(m) {
 setInterval(() => {
   if (ltc.running && ltc.locked && Date.now() - ltc.lastFrameAt > 1000) {
     ltc.locked = false;
+    LOG('warn', 'ltc', 'LTC signál stratený');
     setLtcState('signál stratený – timecode beží ďalej sám (freerun)', 'lost');
     status('Tentacle odpojený – freerun od poslednej synchronizácie');
   }
@@ -847,6 +852,7 @@ function framesAtEpoch(epoch) {
 function setAiState(text, cls) {
   $('aiState').textContent = text; $('aiState').title = text;
   $('aiDot').className = 'dot ' + (cls || '');
+  if (cls === 'err' && text !== aiS.stateText) LOG('warn', 'prepis', text);
   aiS.stateText = text; aiS.stateCls = cls || '';
   twPush();
   $('aiStartStop').textContent = aiS.running ? '■ Zastaviť' : '▶ Spustiť';
@@ -895,6 +901,7 @@ async function aiStart() {
     const r = await window.api.localPrepare(model);
     if (!r.ok) { setAiState(r.error, 'err'); return; }
   }
+  LOG('info', 'prepis', `štart: zdroj=${aiPrefs.source || 'input'} prepis=${aiPrefs.engine || 'local'} model=${aiPrefs.model || 'base'}` + (aiPrefs.source === 'inferno' ? ` dante=${aiPrefs.danteHost || '192.168.10.122'}:${aiPrefs.dantePort || 5100} kanál ${aiPrefs.danteChannel || 1}` : ''));
   aiS.sent = 0; aiS.done = 0; aiS.lastAudioAt = Date.now(); aiS.lastSpeechAt = Date.now(); aiS.startedAt = Date.now();
   if (aiPrefs.source === 'inferno') {
     const host = aiPrefs.danteHost || '192.168.10.122', port = Number(aiPrefs.dantePort) || 5100;
@@ -930,6 +937,7 @@ async function aiStart() {
   setAiState(st.hasAnthropic ? 'Počúvam… (prepis + návrhy)' : 'Počúvam… (len prepis – chýba Anthropic kľúč)', 'locked');
 }
 function aiStop(silent) {
+  if (aiS.running && !silent) LOG('info', 'prepis', `stop: odoslané ${aiS.sent || 0}, prepísané ${aiS.done || 0}, viet ${transcript.length}`);
   if (aiS.running && aiS.chunkLen) aiCut();           // send what was said last
   if (window.api.aes67Stop) window.api.aes67Stop();
   if (window.api.danteStop) window.api.danteStop();
@@ -992,6 +1000,7 @@ async function aiPump() {
         if (r.retry && job.tries < 3) { job.tries++; setTimeout(() => { aiS.queue.unshift(job); aiPump(); }, 5000 * job.tries); }
       } else {
         aiS.done = (aiS.done || 0) + 1;
+        if (aiS.done % 25 === 1) LOG('info', 'prepis', `prepísané úseky: ${aiS.done}, rýchlosť ${r.rtf ? r.rtf.toFixed(2) + '× real-time' : '-'}`);
         aiAddTranscript(job.startF, r.segments);
         aiShowCounts();
       }

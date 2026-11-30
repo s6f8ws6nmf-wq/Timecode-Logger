@@ -12,7 +12,7 @@ const MODELS = {
 };
 const MODEL_URL = (f) => `${process.env.TCL_MODEL_BASE || 'https://huggingface.co/ggerganov/whisper.cpp/resolve/main'}/${f}`;
 
-function createLocalWhisper({ userData, resourcesPath, devVendorDir, fetchImpl }) {
+function createLocalWhisper({ userData, resourcesPath, devVendorDir, fetchImpl, log }) {
   const modelsDir = path.join(userData, 'models');
   const arch = process.arch === 'arm64' ? 'arm64' : 'x64';
   const binName = `whisper-server-${arch}`;
@@ -71,7 +71,7 @@ function createLocalWhisper({ userData, resourcesPath, devVendorDir, fetchImpl }
       curModel = m;
       let errTail = '';
       proc.stderr.on('data', (d) => { errTail = (errTail + d.toString()).slice(-2000); });
-      proc.on('exit', () => { proc = null; curModel = null; });
+      proc.on('exit', (code, sig) => { if (log && !stopping) log.warn('prepis', `offline prepis skončil (kód ${code}, signál ${sig}) ${errTail.split('\n').filter(Boolean).slice(-3).join(' | ')}`); proc = null; curModel = null; });
       for (let i = 0; i < 120; i++) {           // model loading can take a while on older Macs
         if (!proc) throw new Error('Offline prepis sa nespustil. ' + errTail.split('\n').filter(Boolean).slice(-2).join(' '));
         try { const r = await fetchImpl(`http://127.0.0.1:${port}/`); if (r.status < 500) return; } catch (_) {}
@@ -81,7 +81,8 @@ function createLocalWhisper({ userData, resourcesPath, devVendorDir, fetchImpl }
     })();
     try { await starting; } finally { starting = null; }
   }
-  function stop() { if (proc) { try { proc.kill(); } catch (_) {} } proc = null; curModel = null; }
+  let stopping = false;
+  function stop() { if (proc) { stopping = true; try { proc.kill(); } catch (_) {} setTimeout(() => { stopping = false; }, 1000); } proc = null; curModel = null; }
 
   async function transcribe({ wav, prompt, language }) {
     if (!proc) return { ok: false, error: 'Offline prepis nebeží.', retry: true };
@@ -95,7 +96,7 @@ function createLocalWhisper({ userData, resourcesPath, devVendorDir, fetchImpl }
     try {
       const r = await fetchImpl(`http://127.0.0.1:${port}/inference`, { method: 'POST', body: form });
       const body = await r.json().catch(() => ({}));
-      if (!r.ok || body.error) return { ok: false, error: 'Offline prepis: ' + (body.error || `HTTP ${r.status}`), retry: true };
+      if (!r.ok || body.error) { if (log) log.warn('prepis', 'offline chyba: ' + (body.error || r.status)); return { ok: false, error: 'Offline prepis: ' + (body.error || `HTTP ${r.status}`), retry: true }; }
       const audioSec = (Buffer.byteLength(Buffer.from(wav)) - 44) / 32000;
       speed.audio += audioSec; speed.cpu += (Date.now() - t0) / 1000;
       const segs = Array.isArray(body.segments) ? body.segments : (body.text ? [{ start: 0, end: audioSec, text: body.text }] : []);

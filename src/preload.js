@@ -7,6 +7,8 @@ contextBridge.exposeInMainWorld('api', {
   markerMenu: (pos) => ipcRenderer.invoke('marker-menu', pos),
   confirm: (args) => ipcRenderer.invoke('confirm', args),
   onMenu: (cb) => ipcRenderer.on('menu', (_e, cmd) => cb(cmd)),
+  log: (level, area, msg) => ipcRenderer.send('log', { level, area, msg }),
+  saveDiagnostics: () => ipcRenderer.invoke('save-diagnostics'),
   pushState: (s) => ipcRenderer.send('push-state', s),
   phoneInfo: () => ipcRenderer.invoke('phone-info'),
   onRemoteOps: (cb) => ipcRenderer.on('remote-ops', (_e, ops) => cb(ops)),
