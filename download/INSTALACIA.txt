@@ -161,3 +161,12 @@ ZDIEĽANIE ŽIVÉHO LOGU CEZ INTERNET (od verzie 1.9.0)
 - Kto má odkaz, môže čítať aj zapisovať – posielajte ho len svojim ľuďom.
 - Používa bezplatný tunel Cloudflare (bez účtu). Ak zdieľanie nenaštartuje, sieť môže blokovať
   odchádzajúce spojenia na port 7844 – skúste iné pripojenie na internet (napr. hotspot z telefónu).
+
+PREHLIADAČ PROJEKTOV V IPHONE (Mac 1.10.0 + TC Logger 1.3)
+- V iPhone ťuknite na názov projektu hore (alebo ⋯ > Projekty na Macu).
+- Uvidíte projekty, ktoré Mac uložil alebo otvoril; aktuálny je označený "NA MACU".
+- Ťuknutím na projekt vidíte jeho zápisy a môžete ich exportovať (TXT, Avid, CSV).
+- "Otvoriť na Macu" prepne Mac na ten projekt. "Nový projekt na Macu" založí nový.
+  Mac pred prepnutím vždy automaticky uloží rozpracovaný projekt; ak ešte nemal súbor,
+  uloží ho do Dokumenty/Timecode Logger.
+- Funguje cez Wi‑Fi, odkaz Zdieľať aj cez internet.

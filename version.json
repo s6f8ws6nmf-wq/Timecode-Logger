@@ -1,6 +1,6 @@
 {
-  "version": "1.9.1",
-  "notes": "• Export (TXT, Avid markery, CSV) aj vo webovej verzii pre telefón / zdieľaný odkaz\n• Podpora iPhone aplikácie TC Logger 1.2 (viac pripojení a projektov, mená)",
+  "version": "1.10.0",
+  "notes": "• Prehliadač projektov pre iPhone (TC Logger 1.3): zoznam projektov z Macu, zápisy a export ľubovoľného projektu\n• Z iPhonu môžete na Macu otvoriť iný projekt alebo založiť nový – aktuálny sa vždy najprv automaticky uloží\n• Neuložené projekty sa pri prepnutí ukladajú do Dokumenty/Timecode Logger",
   "zip": {
     "x64": "https://media.githubusercontent.com/media/s6f8ws6nmf-wq/Timecode-Logger/main/download/Timecode-Logger-Intel.zip",
     "arm64": "https://media.githubusercontent.com/media/s6f8ws6nmf-wq/Timecode-Logger/main/download/Timecode-Logger-AppleSilicon.zip"
