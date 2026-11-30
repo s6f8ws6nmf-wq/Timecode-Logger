@@ -107,7 +107,9 @@ final class Store: ObservableObject {
     @Published var offsetMs: Double = 0
     @Published var tzOffsetMin: Int = TimeZone.current.secondsFromGMT() / -60
     @Published var labels: [String] = ["PTZ", "CAM A", "CAM B", "CAM C", "CAM D", "IBA ZVUK"]
-    @Published var project = "", sequence = "", day = ""
+    @Published var project = ""
+    @Published var sequence = ""
+    @Published var day = ""
     @Published var macEntries: [Entry] = []          // full table, only while on the same Wi-Fi
     @Published var myEntries: [Entry] = []           // everything logged / edited on this phone
     @Published var queue: [Op] = []
