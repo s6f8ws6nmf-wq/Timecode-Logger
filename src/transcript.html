@@ -164,10 +164,14 @@ kbd{font:11px Menlo,monospace;border:1px solid var(--line);border-radius:4px;pad
       <p>Mac musí byť v tej istej sieti ako Dante rack (najlepšie káblom do switchu v tej sieti, prípadne cez USB‑Ethernet). Na Dante zariadení zapnite v <b>Dante Controlleri</b> režim <b>AES67</b> a vytvorte multicast stream s kanálom, kde je mix.</p>
     </div>
     <label class="row"><span>Prepis reči</span><select id="engine">
-      <option value="local">Zadarmo – priamo v Macu (offline)</option>
-      <option value="openai">OpenAI (platené, presnejšie)</option></select></label>
+      <option value="groq">Zadarmo cez internet – Groq (rýchly, odporúčam pre slabší Mac)</option>
+      <option value="local">Zadarmo – priamo v Macu (offline, potrebuje výkonný Mac)</option>
+      <option value="openai">OpenAI (platené)</option></select></label>
+    <div id="groqKey" class="row"><span>Groq API kľúč (zadarmo)</span><input id="kGroq" type="password" placeholder="gsk_…" autocomplete="off"><small id="kGroqS"></small></div>
+    <p id="groqHelp" style="margin-top:-4px">Kľúč zadarmo: <b>console.groq.com</b> → prihlásiť sa (Google/e‑mail) → <b>API Keys</b> → <b>Create API Key</b>. Bez platobnej karty. Limit bezplatného účtu: cca 8 hodín zvuku denne.</p>
     <label class="row" id="modelRow"><span>Model prepisu</span><select id="model">
-      <option value="base">Rýchlejší (60 MB) – pre starší Mac</option>
+      <option value="tiny">Najrýchlejší (31 MB) – slabšia kvalita</option>
+      <option value="base">Rýchlejší (60 MB)</option>
       <option value="small">Presnejší (190 MB) – potrebuje výkonnejší Mac</option></select><small id="modelS"></small></label>
     <div id="paidKeys">
     <label class="row"><span>OpenAI API kľúč (prepis)</span><input id="kOpen" type="password" placeholder="sk-…" autocomplete="off"><small id="kOpenS"></small></label>

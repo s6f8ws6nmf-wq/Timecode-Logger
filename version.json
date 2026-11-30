@@ -1,6 +1,6 @@
 {
-  "version": "1.8.1",
-  "notes": "• Dante bez zmien na pulte: prijímač sa sám prihlási na kanál s mixom, ktorý vyberiete v aplikácii (žiadny Dante Controller)\n• Zoznam pultov a ich kanálov priamo v aplikácii",
+  "version": "1.8.2",
+  "notes": "• Bezplatný a rýchly prepis cez internet (Groq) – pre slabšie Macy, kde offline prepis nestíha\n• Najrýchlejší offline model (tiny)",
   "zip": {
     "x64": "https://media.githubusercontent.com/media/s6f8ws6nmf-wq/Timecode-Logger/main/download/Timecode-Logger-Intel.zip",
     "arm64": "https://media.githubusercontent.com/media/s6f8ws6nmf-wq/Timecode-Logger/main/download/Timecode-Logger-AppleSilicon.zip"

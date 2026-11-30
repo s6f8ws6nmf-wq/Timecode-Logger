@@ -7,6 +7,7 @@ const path = require('path');
 const net = require('net');
 
 const MODELS = {
+  tiny: { file: 'ggml-tiny-q5_1.bin', mb: 31, title: 'Najrýchlejší (tiny)' },
   base: { file: 'ggml-base-q5_1.bin', mb: 60, title: 'Rýchlejší (base)' },
   small: { file: 'ggml-small-q5_1.bin', mb: 190, title: 'Presnejší (small)' }
 };

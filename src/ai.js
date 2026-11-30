@@ -10,6 +10,7 @@ const AnthropicModule = require('@anthropic-ai/sdk');
 const Anthropic = AnthropicModule.default || AnthropicModule;
 
 const OPENAI_BASE = process.env.TCL_OPENAI_BASE || 'https://api.openai.com';
+const GROQ_BASE = process.env.TCL_GROQ_BASE || 'https://api.groq.com/openai';
 const CLAUDE_MODEL = 'claude-opus-5-5';
 
 function createAI({ file }) {
@@ -33,6 +34,7 @@ function createAI({ file }) {
   };
   const openaiKey = () => process.env.TCL_OPENAI_KEY || dec(cfg.openai);
   const anthropicKey = () => process.env.ANTHROPIC_API_KEY || dec(cfg.anthropic);
+  const groqKey = () => process.env.TCL_GROQ_KEY || dec(cfg.groq);
 
   let client = null, clientKey = '';
   function claude() {
@@ -47,14 +49,17 @@ function createAI({ file }) {
   // ---- speech to text ----
   let model = 'whisper-1';          // segment timestamps; falls back if the account/API no longer offers it
   async function transcribe(args) {
+    if (args && args.engine === 'groq') return transcribeWith(args, 'whisper-large-v3-turbo', 'groq');
     const r = await transcribeWith(args, model);
     if (!r.ok && r.modelGone && model === 'whisper-1') { model = 'gpt-4o-mini-transcribe'; return transcribeWith(args, model); }
     return r;
   }
-  async function transcribeWith({ wav, prompt, language }, mdl) {
-    const key = openaiKey();
-    if (!key) return { ok: false, error: keyErr ? 'OpenAI kľúč sa nedá načítať z kľúčenky – zadajte ho znova v ⚙.' : 'Chýba OpenAI API kľúč (⚙).' };
-    const segmented = mdl === 'whisper-1';
+  async function transcribeWith({ wav, prompt, language }, mdl, provider) {
+    const isGroq = provider === 'groq';
+    const key = isGroq ? groqKey() : openaiKey();
+    const who = isGroq ? 'Groq' : 'OpenAI';
+    if (!key) return { ok: false, error: keyErr ? `${who} kľúč sa nedá načítať z kľúčenky – zadajte ho znova v ⚙.` : `Chýba ${who} API kľúč (⚙).` };
+    const segmented = mdl === 'whisper-1' || isGroq;
     const form = new FormData();
     form.append('file', new Blob([Buffer.from(wav)], { type: 'audio/wav' }), 'chunk.wav');
     form.append('model', mdl);
@@ -64,14 +69,14 @@ function createAI({ file }) {
     form.append('temperature', '0');
     if (prompt) form.append('prompt', String(prompt).slice(-800));
     try {
-      const r = await fetch(`${OPENAI_BASE}/v1/audio/transcriptions`, {
+      const r = await fetch(`${isGroq ? GROQ_BASE : OPENAI_BASE}/v1/audio/transcriptions`, {
         method: 'POST', headers: { Authorization: `Bearer ${key}` }, body: form, signal: AbortSignal.timeout(90000)
       });
       const body = await r.json().catch(() => ({}));
       if (!r.ok) {
         const msg = (body.error && body.error.message) || `HTTP ${r.status}`;
         const modelGone = (r.status === 404 || r.status === 400) && /model/i.test(msg);
-        return { ok: false, modelGone, error: r.status === 401 ? 'Neplatný OpenAI API kľúč – skontrolujte ho v ⚙.' : r.status === 429 ? 'OpenAI: prekročený limit alebo chýba kredit na účte – skúšam neskôr.' : 'Prepis zlyhal: ' + msg, retry: r.status === 429 || r.status >= 500 };
+        return { ok: false, modelGone: !isGroq && modelGone, error: r.status === 401 ? `Neplatný ${who} API kľúč – skontrolujte ho v ⚙.` : r.status === 429 ? (isGroq ? 'Groq: vyčerpaný bezplatný limit (za hodinu / deň) – skúšam neskôr.' : 'OpenAI: prekročený limit alebo chýba kredit na účte – skúšam neskôr.') : 'Prepis zlyhal: ' + msg, retry: r.status === 429 || r.status >= 500 };
       }
       if (!segmented) {   // no per-segment timing: the whole chunk becomes one line at its start
         const t = String(body.text || '').trim();
@@ -88,7 +93,7 @@ function createAI({ file }) {
         text: body.text || ''
       };
     } catch (err) {
-      return { ok: false, error: 'Prepis: bez spojenia s OpenAI (' + (err.name === 'TimeoutError' ? 'časový limit' : err.message) + ')', retry: true };
+      return { ok: false, error: `Prepis: bez spojenia s ${who} (` + (err.name === 'TimeoutError' ? 'časový limit' : err.message) + ')', retry: true };
     }
   }
 
@@ -177,10 +182,11 @@ ${lines}`;
   return {
     transcribe,
     suggest,
-    status: () => ({ hasOpenAI: !!openaiKey(), hasAnthropic: !!anthropicKey(), keyErr, usage, model, secure: safeStorage.isEncryptionAvailable() }),
-    setKeys({ openai, anthropic }) {
+    status: () => ({ hasOpenAI: !!openaiKey(), hasGroq: !!groqKey(), hasAnthropic: !!anthropicKey(), keyErr, usage, model, secure: safeStorage.isEncryptionAvailable() }),
+    setKeys({ openai, anthropic, groq }) {
       if (typeof openai === 'string') { cfg.openai = enc(openai.trim()); keyErr = false; }
       if (typeof anthropic === 'string') { cfg.anthropic = enc(anthropic.trim()); client = null; }
+      if (typeof groq === 'string') { cfg.groq = enc(groq.trim()); keyErr = false; }
       save();
     }
   };

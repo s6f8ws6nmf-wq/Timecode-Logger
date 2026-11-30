@@ -137,3 +137,11 @@ SYNCHRONIZÁCIA TIMECODU Z KAMERY – TENTACLE TIMEBAR (od verzie 1.8.0)
 - Keď sa zobrazí "✓ presnosť ±… ms", kliknite "Použiť timecode". Timecode potom beží sám.
 - Pri prvom použití macOS požiada o prístup ku kamere – povoľte.
 - Funguje offline (rozpoznávanie čísel priamo v Macu). Pri slabom svetle zvýšte jas telefónu.
+
+PREPIS ZADARMO CEZ INTERNET – GROQ (od verzie 1.8.2) – pre slabšie Macy
+- Ak v stĺpci prepisu svieti "⚠ Mac nestíha", Mac je na offline prepis príliš slabý.
+- Bezplatný kľúč: console.groq.com > prihlásiť sa (Google / e-mail) > API Keys > Create API Key
+  (bez platobnej karty). Kľúč začína "gsk_".
+- Timecode Logger: ⚙ > Prepis reči: "Zadarmo cez internet – Groq" > vložte kľúč > Uložiť kľúče > Hotovo > ▶ Spustiť.
+- Bezplatný limit Groq: približne 8 hodín zvuku denne (7 200 s za hodinu, 28 800 s za deň, 2 000 požiadaviek denne).
+  Zvuk sa posiela do služby Groq.

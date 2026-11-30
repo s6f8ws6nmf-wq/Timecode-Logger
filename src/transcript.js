@@ -144,10 +144,13 @@ function showSrc() {
   if (v === 'aes67') loadAes();
 }
 function showEngine() {
-  const paid = $('engine').value === 'openai';
+  const paid = $('engine').value === 'openai', groq = $('engine').value === 'groq';
   $('paidKeys').style.display = paid ? '' : 'none';
-  $('modelRow').style.display = paid ? 'none' : '';
-  $('privacy').firstChild.textContent = paid
+  $('groqKey').style.display = groq ? '' : 'none'; $('groqHelp').style.display = groq ? '' : 'none';
+  $('modelRow').style.display = paid || groq ? 'none' : '';
+  $('privacy').firstChild.textContent = groq
+    ? 'Zvuk sa posiela na prepis do služby Groq (bezplatný účet). Kľúč sa ukladá šifrovane v kľúčenke macOS. '
+    : paid
     ? 'Zvuk sa posiela na prepis do OpenAI (platené). Kľúče sa ukladajú šifrovane v kľúčenke macOS. '
     : 'Bezplatný prepis beží celý vo vašom Macu – nič sa neposiela na internet. Model sa pri prvom spustení raz stiahne. ';
 }
@@ -161,6 +164,7 @@ function renderSettings() {
   if (document.activeElement !== $('src') && st.prefs) { $('src').value = st.prefs.source || 'input'; }
   if (st.keys && st.keys.keyErr) $('kOpenS').textContent = 'zadajte znova';
   $('kOpenS').textContent = st.keys && st.keys.openai ? 'uložený ✓' : '';
+  $('kGroqS').textContent = st.keys && st.keys.groq ? 'uložený ✓' : '';
   $('kAntS').textContent = st.keys && st.keys.anthropic ? 'uložený ✓' : '';
   $('usage').textContent = (st.keys && st.keys.usage) || '';
   if (document.activeElement !== $('chan')) $('chan').value = (st.prefs && st.prefs.channel) || 'mix';
@@ -195,6 +199,7 @@ function doLog(label) { justLogged = true; send({ type: 'log', label: label || '
 $('logBtn').addEventListener('click', () => doLog(''));
 $('aiBtn').addEventListener('click', () => {
   if (!st.ai.running && st.prefs && st.prefs.engine === 'openai' && !(st.keys && st.keys.openai)) { openSettings(); return; }
+  if (!st.ai.running && st.prefs && st.prefs.engine === 'groq' && !(st.keys && st.keys.groq)) { openSettings(); return; }
   if (!st.ai.running && st.prefs && st.prefs.source === 'aes67' && !(st.prefs.aes && st.prefs.aes.group)) { openSettings(); return; }
   send({ type: st.ai.running ? 'aiStop' : 'aiStart' });
 });
@@ -445,7 +450,8 @@ $('saveKeys').addEventListener('click', () => {
   const k = { type: 'aiKeys' };
   if ($('kOpen').value.trim()) k.openai = $('kOpen').value.trim();
   if ($('kAnt').value.trim()) k.anthropic = $('kAnt').value.trim();
-  send(k); $('kOpen').value = ''; $('kAnt').value = '';
+  if ($('kGroq').value.trim()) k.groq = $('kGroq').value.trim();
+  send(k); $('kOpen').value = ''; $('kAnt').value = ''; $('kGroq').value = '';
 });
 $('sideBtn').addEventListener('click', () => {
   const sd = $('side'); sd.classList.toggle('hidden'); $('sideBtn').classList.toggle('on', !sd.classList.contains('hidden'));

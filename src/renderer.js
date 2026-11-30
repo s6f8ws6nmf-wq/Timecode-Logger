@@ -880,7 +880,7 @@ if (window.api && window.api.onLocalProgress) window.api.onLocalProgress((p) => 
 async function aiRefreshStatus() {
   const st = window.api.aiStatus ? await window.api.aiStatus() : null;
   if (!st) return null;
-  aiKeyState = { openai: st.hasOpenAI, anthropic: st.hasAnthropic, keyErr: !!st.keyErr, usage: '' };
+  aiKeyState = { openai: st.hasOpenAI, groq: st.hasGroq, anthropic: st.hasAnthropic, keyErr: !!st.keyErr, usage: '' };
   if (window.api.localStatus) aiLocal = await window.api.localStatus();
   $('aiKeyOpenAIState').textContent = st.hasOpenAI ? 'uložený ✓' : '';
   $('aiKeyAnthropicState').textContent = st.hasAnthropic ? 'uložený ✓' : '';
@@ -894,6 +894,7 @@ async function aiStart() {
   aiStop(true);
   const st = await aiRefreshStatus();
   const engine = aiPrefs.engine || 'local';
+  if (engine === 'groq' && (!st || !st.hasGroq)) { setAiState('Chýba Groq kľúč (zadarmo) – zadajte ho v ⚙', 'err'); return; }
   if (engine === 'openai' && (!st || !st.hasOpenAI)) { setAiState(st && st.keyErr ? 'OpenAI kľúč sa nedá načítať z kľúčenky – zadajte ho znova v ⚙' : 'Chýba OpenAI kľúč – zadajte ho v ⚙, alebo prepnite na bezplatný prepis', 'err'); return; }
   if (engine === 'local') {
     const model = aiPrefs.model || 'base';
@@ -967,7 +968,8 @@ function aiOnBlock(m) {
   const speaking = m.rms > Math.max(0.0025, aiS.noise * 3);   // low floor: mic-level jack / quiet desk feeds
   if (speaking) { aiS.speech += 100; aiS.silence = 0; aiS.lastSpeechAt = Date.now(); } else aiS.silence += 100;
   const dur = aiS.chunkLen / 16;   // ms
-  if ((dur >= 4000 && aiS.silence >= 300) || dur >= 12000) aiCut();
+  const groq = (aiPrefs.engine || 'local') === 'groq';   // free tier counts requests (min. 10 s each) → longer chunks
+  if ((dur >= (groq ? 8000 : 4000) && aiS.silence >= 300) || dur >= (groq ? 15000 : 12000)) aiCut();
   else if (!aiS.speech && dur >= 3000) { aiS.chunk = []; aiS.chunkLen = 0; }   // drop leading silence
 }
 function aiCut() {
@@ -1053,8 +1055,8 @@ setInterval(async () => {
 function aiShowCounts() {
   if (!aiS.running) return;
   const src = aiPrefs.source === 'aes67' ? 'Dante/AES67' : aiPrefs.source === 'inferno' ? 'Dante' : 'zvukový vstup';
-  const eng = (aiPrefs.engine || 'local') === 'local' ? 'offline' : 'OpenAI';
-  const slow = aiS.rtf && aiS.rtf > 0.9 && (aiS.sent - aiS.done) > 2 ? ' · ⚠ Mac nestíha – zvoľte rýchlejší model' : '';
+  const eng = { local: 'offline', groq: 'Groq', openai: 'OpenAI' }[aiPrefs.engine || 'local'] || 'offline';
+  const slow = (aiPrefs.engine || 'local') === 'local' && aiS.rtf && aiS.rtf > 0.9 && (aiS.sent - aiS.done) > 1 ? ' · ⚠ Mac nestíha – v ⚙ zvoľte prepis „Zadarmo cez internet (Groq)“' : '';
   setAiState(`Počúvam (${src}, prepis ${eng}) · odoslané ${aiS.sent || 0} · prepísané ${aiS.done || 0} · viet ${transcript.length}${slow}`, slow ? 'wait' : 'locked');
 }
 // watchdog: tell the user why nothing appears
@@ -1250,7 +1252,7 @@ if (window.api && window.api.onTwCmd) window.api.onTwCmd((c) => {
     if (devChanged && aiS.running) aiStart();
     twPush();
   }
-  if (c.type === 'aiKeys') window.api.aiSetKeys({ openai: c.openai, anthropic: c.anthropic }).then(() => aiRefreshStatus()).then(() => { status('API kľúče uložené.'); twPush(); });
+  if (c.type === 'aiKeys') window.api.aiSetKeys({ openai: c.openai, anthropic: c.anthropic, groq: c.groq }).then(() => aiRefreshStatus()).then(() => { status('API kľúče uložené.'); twPush(); });
   if (c.type === 'aiRefresh') aiRefreshStatus().then(twPush);
   const sg = suggestions.find((x) => x.id === c.id);
   if (c.type === 'sugAccept' && sg) acceptSuggestion(sg, false);
