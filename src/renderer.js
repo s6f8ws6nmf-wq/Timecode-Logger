@@ -1330,9 +1330,9 @@ if (!aiPrefs.appleDefault) {
   aiPrefs.appleDefault = true;
 }
 // 1.14: the built-in microphone with sentences written straight into the log (once; changeable in Nastavenia)
+if (!aiPrefs.autoLogOff) { aiPrefs.autoLog = ''; aiPrefs.autoLogOff = true; try { localStorage.setItem('aiPrefs', JSON.stringify(aiPrefs)); } catch (_) {} }
 if (!aiPrefs.micDefault) {
   if (!aiPrefs.source || aiPrefs.source === 'input') aiPrefs.source = 'mic';
-  aiPrefs.autoLog = '1';
   aiPrefs.micDefault = true;
   try { localStorage.setItem('aiPrefs', JSON.stringify(aiPrefs)); } catch (_) {}
 }
@@ -1654,9 +1654,9 @@ function renderTranscript() {
     const d = document.createElement('div'); d.className = 'tr' + (t.logged ? ' logged' : '') + (near ? ' near' : '');
     const a = document.createElement('span'); a.className = 't'; a.textContent = t.tc;
     const b = document.createElement('span'); b.textContent = t.text;
-    d.append(a, b); d.title = 'Klik = vložiť do poznámky aktívneho zápisu · ⇧+klik = pripojiť';
+    d.append(a, b); d.title = 'Klik = zapísať do logu s timecodom vety · ⌥+klik = vložiť do poznámky vybraného zápisu (⌥⇧ = pripojiť)';
     d.addEventListener('click', (ev) => {
-      const cur = entries.find((x) => x.uid === activeUid);
+      const cur = ev.altKey && entries.find((x) => x.uid === activeUid);
       if (cur) {
         cur.note = ev.shiftKey && cur.note ? `${cur.note} ${t.text}` : t.text;
         t.logged = true; d.classList.add('logged', 'flash');
@@ -1824,8 +1824,8 @@ function fitTc() {
   const w = wrap.clientWidth - parseFloat(cs.paddingLeft) - parseFloat(cs.paddingRight) - 4;
   const h = window.innerHeight;
   const compact = document.body.classList.contains('compact');
-  const maxByHeight = compact ? Math.max(34, h * 0.09) : Math.max(48, h * 0.30);   // never more than ~⅓ of the window height
-  const size = Math.max(24, Math.min(w / tcRatio, maxByHeight));
+  // small and calm: 40 px (30 px compact), smaller only when the window is too narrow
+  const size = Math.max(22, Math.min(w * 0.95 / tcRatio, compact ? 30 : 40));
   el.style.fontSize = Math.floor(size) + 'px';
 }
 try { if (localStorage.getItem('tcCompact') === '1') document.body.classList.add('compact'); } catch (_) {}

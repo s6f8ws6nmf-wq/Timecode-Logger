@@ -1,6 +1,6 @@
 {
-  "version": "1.17.1",
-  "notes": "• Tlačidlo „Import“ na lište: TXT, CSV, Avid markery aj EDL (DaVinci Resolve, Avid) do vybraného výrobného dňa\n• Aj „Knižnica…“ (⌘O) teraz otvorí TXT/EDL a importuje ich do vybraného dňa\n• Timecode z videa (z 1.17.0)",
+  "version": "1.17.2",
+  "notes": "• Živý prepis už nič nezapisuje sám – zápis vznikne až kliknutím na vetu (s jej timecodom); ⌥+klik vloží vetu do poznámky vybraného zápisu\n• Menší timecode a nižší panel – viac miesta pre log\n• Tlačidlo Import (TXT, CSV, Avid, EDL)",
   "zip": {
     "x64": "https://media.githubusercontent.com/media/s6f8ws6nmf-wq/Timecode-Logger/main/download/Timecode-Logger-Intel.zip",
     "arm64": "https://media.githubusercontent.com/media/s6f8ws6nmf-wq/Timecode-Logger/main/download/Timecode-Logger-AppleSilicon.zip"

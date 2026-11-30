@@ -213,9 +213,9 @@ IMPORT TXT DO VÝROBNÉHO DŇA (od 1.13.1)
 NASTAVENIA A MIKROFÓN (od 1.14.0)
 - Timecode Logger › Nastavenia… (⌘,): rýchle tlačidlá/štítky (premenovať, pridať, odstrániť, poradie = klávesy 1–9)
   a živý prepis (zdroj zvuku, spôsob prepisu, zapisovanie viet do logu).
-- Živý prepis štandardne počúva VSTAVANÝ MIKROFÓN Macu a každú rozpoznanú vetu rovno zapíše do logu
-  ako nový zápis s timecodom. Spustíte ho tlačidlom ▶ Spustiť v stĺpci Živý prepis.
-  Ak nechcete zapisovať každú vetu, vypnite to v Nastaveniach.
+- Živý prepis štandardne počúva VSTAVANÝ MIKROFÓN Macu a len prepisuje. Do logu sa veta zapíše až
+  kliknutím na ňu (s timecodom vety). ⌥+klik vloží vetu do poznámky vybraného zápisu.
+  Automatické zapisovanie každej vety sa dá zapnúť v Nastaveniach (štandardne vypnuté).
 
 SNÍMKOVÁ FREKVENCIA A JAZYK (od 1.16.0)
 - Nastavenia (⌘,) › Jazyk a timecode: jazyk aplikácie (Slovenčina / English) a snímková frekvencia

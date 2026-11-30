@@ -345,3 +345,15 @@ h2 > svg.ico, h3 > svg.ico{width:1em;height:1em;margin-right:.4em;opacity:.85}
 .player{overflow-x:hidden}
 .player-src input#plUrl{flex:1 1 140px;width:auto}
 .player-tc label{display:flex;align-items:center;gap:6px;flex-wrap:wrap}
+/* smaller timecode block (1.17.2) */
+.tc-panel{padding:10px 16px}
+.tc-wrap{padding:8px 16px}
+.tc-side .log-btn{min-height:0}
+.tc-panel{padding:8px 16px;gap:12px;align-items:center}
+.tc-wrap{padding:6px 14px}
+.tc-wrap .nudge{margin-top:2px}
+.tc-side{width:auto;flex-direction:row;align-items:center;gap:8px}
+.tc-side .log-btn{flex:none;padding:8px 18px;font-size:17px;min-height:0}
+.tc-side .log-btn small{display:block;font-size:10px}
+.tc-side .sync{display:flex;gap:6px}
+.tc-side .sync button{font-size:12px;padding:5px 8px;white-space:nowrap}

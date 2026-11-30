@@ -56,17 +56,21 @@ function renderLines() {
     const a = document.createElement('span'); a.className = 't'; a.textContent = t.tc;
     const b = document.createElement('span'); b.textContent = t.text;
     d.append(a, b);
-    d.addEventListener('click', (ev) => useLine(t, ev.shiftKey, d));
+    d.title = 'Klik = zapísať do logu s timecodom vety · ⌥+klik = vložiť do poznámky vybraného zápisu (⌥⇧ = pripojiť)';
+    d.addEventListener('click', (ev) => useLine(t, ev, d));
     box.appendChild(d);
   }
   if (follow || atBottom) box.scrollTop = box.scrollHeight;
 }
 
-function useLine(t, append, el) {
-  if (!st.active) {   // nothing logged yet → log at the line's own timecode
+// click = a new log entry at the sentence's timecode; ⌥+click = into the note of the selected entry (⌥⇧ appends)
+function useLine(t, ev, el) {
+  if (!ev.altKey || !st.active) {
     send({ type: 'logAt', tc: t.tc, note: t.text });
+    used.add(t.f + t.text); el.classList.add('used', 'flash');
     return;
   }
+  const append = ev.shiftKey;
   const cur = $('note').value.trim();
   const note = append && cur ? `${cur} ${t.text}` : t.text;
   $('note').value = note;
