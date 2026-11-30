@@ -857,10 +857,15 @@ async function aiListInputs() {
 }
 
 let aiKeyState = { openai: false, anthropic: false, usage: '' };
+let aiLocal = null;
+if (window.api && window.api.onLocalProgress) window.api.onLocalProgress((p) => {
+  setAiState(p.starting ? 'Spúšťam offline prepis (načítavam model)…' : `Sťahujem model prepisu (jednorazovo, ${p.model === 'small' ? '190' : '60'} MB)… ${p.pct} %`, 'wait');
+});
 async function aiRefreshStatus() {
   const st = window.api.aiStatus ? await window.api.aiStatus() : null;
   if (!st) return null;
   aiKeyState = { openai: st.hasOpenAI, anthropic: st.hasAnthropic, keyErr: !!st.keyErr, usage: '' };
+  if (window.api.localStatus) aiLocal = await window.api.localStatus();
   $('aiKeyOpenAIState').textContent = st.hasOpenAI ? 'uložený ✓' : '';
   $('aiKeyAnthropicState').textContent = st.hasAnthropic ? 'uložený ✓' : '';
   const u = st.usage;
@@ -872,7 +877,14 @@ async function aiRefreshStatus() {
 async function aiStart() {
   aiStop(true);
   const st = await aiRefreshStatus();
-  if (!st || !st.hasOpenAI) { setAiState(st && st.keyErr ? 'OpenAI kľúč sa nedá načítať z kľúčenky – zadajte ho znova v ⚙' : 'Chýba OpenAI kľúč – zadajte ho v ⚙', 'err'); return; }
+  const engine = aiPrefs.engine || 'local';
+  if (engine === 'openai' && (!st || !st.hasOpenAI)) { setAiState(st && st.keyErr ? 'OpenAI kľúč sa nedá načítať z kľúčenky – zadajte ho znova v ⚙' : 'Chýba OpenAI kľúč – zadajte ho v ⚙, alebo prepnite na bezplatný prepis', 'err'); return; }
+  if (engine === 'local') {
+    const model = aiPrefs.model || 'base';
+    setAiState('Pripravujem offline prepis…', 'wait');
+    const r = await window.api.localPrepare(model);
+    if (!r.ok) { setAiState(r.error, 'err'); return; }
+  }
   aiS.sent = 0; aiS.done = 0; aiS.lastAudioAt = Date.now(); aiS.lastSpeechAt = Date.now(); aiS.startedAt = Date.now();
   if (aiPrefs.source === 'aes67') {
     const s = aiPrefs.aes;
@@ -905,6 +917,7 @@ async function aiStart() {
 function aiStop(silent) {
   if (aiS.running && aiS.chunkLen) aiCut();           // send what was said last
   if (window.api.aes67Stop) window.api.aes67Stop();
+  if (!silent && window.api.localStop) window.api.localStop();
   if (aiS.stream) aiS.stream.getTracks().forEach((t) => t.stop());
   if (aiS.ctx) aiS.ctx.close().catch(() => {});
   aiS.stream = aiS.ctx = aiS.node = null; aiS.running = false;
@@ -956,7 +969,8 @@ async function aiPump() {
   while (aiS.queue.length && aiS.busy < 2) {
     const job = aiS.queue.shift(); aiS.busy++; aiS.sent = (aiS.sent || 0) + 1; aiShowCounts();
     const prompt = [projectName(), sequenceName(), ...transcript.slice(-4).map((t) => t.text)].filter(Boolean).join(' ');
-    window.api.aiTranscribe({ wav: job.wav, prompt, language: 'sk' }).then((r) => {
+    window.api.aiTranscribe({ wav: job.wav, prompt, language: 'sk', engine: aiPrefs.engine || 'local' }).then((r) => {
+      if (r && r.rtf) aiS.rtf = r.rtf;
       aiS.busy--;
       if (!r.ok) {
         aiS.lastErr = r.error; setAiState(r.error, 'err'); setTimeout(() => { aiS.lastErr = ''; }, 15000);
@@ -1015,7 +1029,9 @@ setInterval(async () => {
 function aiShowCounts() {
   if (!aiS.running) return;
   const src = aiPrefs.source === 'aes67' ? 'Dante/AES67' : 'zvukový vstup';
-  setAiState(`Počúvam (${src}) · odoslané ${aiS.sent || 0} · prepísané ${aiS.done || 0} · viet ${transcript.length}`, 'locked');
+  const eng = (aiPrefs.engine || 'local') === 'local' ? 'offline' : 'OpenAI';
+  const slow = aiS.rtf && aiS.rtf > 0.9 && (aiS.sent - aiS.done) > 2 ? ' · ⚠ Mac nestíha – zvoľte rýchlejší model' : '';
+  setAiState(`Počúvam (${src}, prepis ${eng}) · odoslané ${aiS.sent || 0} · prepísané ${aiS.done || 0} · viet ${transcript.length}${slow}`, slow ? 'wait' : 'locked');
 }
 // watchdog: tell the user why nothing appears
 setInterval(async () => {
@@ -1151,7 +1167,7 @@ function twPush() {
       active: act ? { uid: act.uid, tc: act.tc, label: act.label || '', note: act.note || '' } : null,
       recent: entries.slice(-8).reverse().map((e) => ({ uid: e.uid, tc: e.tc, label: e.label || '', note: e.note || '' })),
       suggestions: suggestions.filter((s) => s.state !== 'dismissed').slice(-150).map(({ id, tc, f, kind, note, state }) => ({ id, tc, f, kind, note, state })),
-      keys: aiKeyState, prefs: { deviceId: aiPrefs.deviceId || '', channel: aiPrefs.channel || 'mix', focus: aiPrefs.focus || '', source: aiPrefs.source || 'input', aes: aiPrefs.aes || null, aesChannel: aiPrefs.aesChannel || '1' }
+      keys: aiKeyState, prefs: { deviceId: aiPrefs.deviceId || '', channel: aiPrefs.channel || 'mix', focus: aiPrefs.focus || '', source: aiPrefs.source || 'input', aes: aiPrefs.aes || null, aesChannel: aiPrefs.aesChannel || '1', engine: aiPrefs.engine || 'local', model: aiPrefs.model || 'base' }, local: aiLocal
     });
   }, 80);
 }
@@ -1179,9 +1195,9 @@ if (window.api && window.api.onTwCmd) window.api.onTwCmd((c) => {
   if (c.type === 'aiStop') aiStop();
   if (c.type === 'aiPrefs') {
     const devChanged = typeof c.deviceId === 'string' && c.deviceId !== aiPrefs.deviceId;
-    ['deviceId', 'channel', 'focus', 'source', 'aesChannel'].forEach((k) => { if (typeof c[k] === 'string') aiPrefs[k] = c[k]; });
+    ['deviceId', 'channel', 'focus', 'source', 'aesChannel', 'engine', 'model'].forEach((k) => { if (typeof c[k] === 'string') aiPrefs[k] = c[k]; });
     if (c.aes && typeof c.aes === 'object') aiPrefs.aes = c.aes;
-    const srcChanged = (typeof c.source === 'string') || c.aes || typeof c.aesChannel === 'string';
+    const srcChanged = (typeof c.source === 'string') || c.aes || typeof c.aesChannel === 'string' || typeof c.engine === 'string' || typeof c.model === 'string';
     if (srcChanged && aiS.running) { saveAiPrefs(); aiStart(); }
     saveAiPrefs();
     if (aiS.node && c.channel) aiS.node.port.postMessage({ channel: aiPrefs.channel });

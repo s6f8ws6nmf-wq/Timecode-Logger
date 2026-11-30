@@ -138,7 +138,21 @@ function showSrc() {
   $('srcAes').style.display = v === 'aes67' ? '' : 'none';
   if (v === 'aes67') loadAes();
 }
+function showEngine() {
+  const paid = $('engine').value === 'openai';
+  $('paidKeys').style.display = paid ? '' : 'none';
+  $('modelRow').style.display = paid ? 'none' : '';
+  $('privacy').firstChild.textContent = paid
+    ? 'Zvuk sa posiela na prepis do OpenAI (platené). Kľúče sa ukladajú šifrovane v kľúčenke macOS. '
+    : 'Bezplatný prepis beží celý vo vašom Macu – nič sa neposiela na internet. Model sa pri prvom spustení raz stiahne. ';
+}
 function renderSettings() {
+  if (st.prefs) {
+    if (document.activeElement !== $('engine')) $('engine').value = st.prefs.engine || 'local';
+    if (document.activeElement !== $('model')) $('model').value = st.prefs.model || 'base';
+    showEngine();
+  }
+  if (st.local && st.local.models) $('modelS').textContent = st.local.models[$('model').value] ? 'stiahnutý ✓' : '';
   if (document.activeElement !== $('src') && st.prefs) { $('src').value = st.prefs.source || 'input'; }
   if (st.keys && st.keys.keyErr) $('kOpenS').textContent = 'zadajte znova';
   $('kOpenS').textContent = st.keys && st.keys.openai ? 'uložený ✓' : '';
@@ -174,12 +188,14 @@ let justLogged = false;
 function doLog(label) { justLogged = true; send({ type: 'log', label: label || '' }); }
 $('logBtn').addEventListener('click', () => doLog(''));
 $('aiBtn').addEventListener('click', () => {
-  if (!st.ai.running && !(st.keys && st.keys.openai)) { openSettings(); return; }
+  if (!st.ai.running && st.prefs && st.prefs.engine === 'openai' && !(st.keys && st.keys.openai)) { openSettings(); return; }
   if (!st.ai.running && st.prefs && st.prefs.source === 'aes67' && !(st.prefs.aes && st.prefs.aes.group)) { openSettings(); return; }
   send({ type: st.ai.running ? 'aiStop' : 'aiStart' });
 });
 function openSettings() { $('settings').classList.remove('hidden'); send({ type: 'aiRefresh' }); listDevices(); setTimeout(showSrc, 100); }
 $('src').addEventListener('change', (e) => { send({ type: 'aiPrefs', source: e.target.value }); showSrc(); });
+$('engine').addEventListener('change', (e) => { send({ type: 'aiPrefs', engine: e.target.value }); showEngine(); });
+$('model').addEventListener('change', (e) => send({ type: 'aiPrefs', model: e.target.value }));
 $('aesRefresh').addEventListener('click', loadAes);
 $('aesStream').addEventListener('change', () => {
   const s = aesList.find((x) => x.key === $('aesStream').value); if (!s) return;

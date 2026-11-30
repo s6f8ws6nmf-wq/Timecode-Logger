@@ -94,7 +94,7 @@ kbd{font:11px Menlo,monospace;border:1px solid var(--line);border-radius:4px;pad
   <div id="lines"><div class="empty">Tu beží živý prepis toho, čo počúvate – každá veta s timecodom.<br>
     Spustite ho tlačidlom <b>▶ Spustiť prepis</b> (prvýkrát nastavte vstup a kľúče v ⚙).<br><br>
     Stlačte <b>ZAPÍSAŤ TC</b> (medzerník) a potom <b>kliknite na vetu</b> – vloží sa do poznámky.<br>Alebo napíšte vlastnú poznámku dole.</div></div>
-  <div id="side" class="side"><h4>✨ Návrhy AI</h4><div id="sugs"><div class="empty" style="padding:20px 8px;font-size:12px">AI tu bude navrhovať zaujímavé momenty z prepisu.</div></div></div>
+  <div id="side" class="side"><h4>✨ Návrhy AI</h4><div id="sugs"><div class="empty" style="padding:20px 8px;font-size:12px">Návrhy AI sú voliteľné (platené, Anthropic) – zapnete ich v ⚙. Prepis funguje aj bez nich.</div></div></div>
 </div>
 <button id="follow">↓ Späť na živý prepis</button>
 <div class="bottom">
@@ -127,11 +127,21 @@ kbd{font:11px Menlo,monospace;border:1px solid var(--line);border-radius:4px;pad
       </details>
       <p>Mac musí byť v tej istej sieti ako Dante rack (najlepšie káblom do switchu v tej sieti, prípadne cez USB‑Ethernet). Na Dante zariadení zapnite v <b>Dante Controlleri</b> režim <b>AES67</b> a vytvorte multicast stream s kanálom, kde je mix.</p>
     </div>
+    <label class="row"><span>Prepis reči</span><select id="engine">
+      <option value="local">Zadarmo – priamo v Macu (offline)</option>
+      <option value="openai">OpenAI (platené, presnejšie)</option></select></label>
+    <label class="row" id="modelRow"><span>Model prepisu</span><select id="model">
+      <option value="base">Rýchlejší (60 MB) – pre starší Mac</option>
+      <option value="small">Presnejší (190 MB) – potrebuje výkonnejší Mac</option></select><small id="modelS"></small></label>
+    <div id="paidKeys">
     <label class="row"><span>OpenAI API kľúč (prepis)</span><input id="kOpen" type="password" placeholder="sk-…" autocomplete="off"><small id="kOpenS"></small></label>
+    </div>
+    <details id="sugOpt"><summary style="font-size:12px;color:var(--muted);cursor:pointer">Návrhy AI (voliteľné, platené – Anthropic)</summary>
     <label class="row"><span>Anthropic API kľúč (návrhy)</span><input id="kAnt" type="password" placeholder="sk-ant-…" autocomplete="off"><small id="kAntS"></small></label>
     <label style="display:block;margin-top:8px"><span style="font-size:12px;color:var(--muted)">Na čo sa majú návrhy zamerať (nepovinné)</span>
       <textarea id="focus" rows="2" placeholder="napr. ceny jedál, výroky moderátora, zmeny miestností…"></textarea></label>
-    <p>Kľúče sa ukladajú šifrovane v kľúčenke macOS. Zvuk sa posiela na prepis do OpenAI, prepis na návrhy do Anthropic (Claude). <span id="usage"></span></p>
+    </details>
+    <p id="privacy">Bezplatný prepis beží celý vo vašom Macu – nič sa neposiela na internet. Model sa pri prvom spustení raz stiahne. <span id="usage"></span></p>
     <div class="btns"><button id="saveKeys">Uložiť kľúče</button><button id="closeSet" class="primary">Hotovo</button></div>
   </div>
 </div>

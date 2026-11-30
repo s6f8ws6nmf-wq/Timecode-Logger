@@ -6,6 +6,9 @@ const { createPhoneServer } = require('./phone-server');
 const { createRelay } = require('./relay');
 const { createAI } = require('./ai');
 const { createAes67 } = require('./aes67');
+const { createLocalWhisper } = require('./whisper-local');
+
+let lw = null;
 
 let aes = null;
 
@@ -247,7 +250,21 @@ ipcMain.handle('aes67-start', (_e, cfg) => { getAes().start(cfg); return true; }
 ipcMain.handle('aes67-stop', () => { if (aes) aes.stop(); return true; });
 ipcMain.handle('aes67-stats', () => (aes ? aes.stats() : null));
 ipcMain.handle('ai-set-keys', (_e, keys) => { if (ai) ai.setKeys(keys || {}); return ai ? ai.status() : null; });
-ipcMain.handle('ai-transcribe', (_e, args) => (ai ? ai.transcribe(args) : { ok: false, error: 'AI nie je pripravené' }));
+ipcMain.handle('ai-transcribe', (_e, args) => {
+  if (args && args.engine === 'local') return lw ? lw.transcribe(args) : { ok: false, error: 'Offline prepis nie je pripravený' };
+  return ai ? ai.transcribe(args) : { ok: false, error: 'AI nie je pripravené' };
+});
+ipcMain.handle('local-status', () => (lw ? lw.status() : null));
+ipcMain.handle('local-prepare', async (_e, model) => {
+  try {
+    const m = lw.MODELS[model] ? model : 'base';
+    if (!lw.hasModel(m)) await lw.ensureModel(m, (pct) => { if (win) win.webContents.send('local-progress', { model: m, pct }); });
+    if (win) win.webContents.send('local-progress', { model: m, pct: 100, starting: true });
+    await lw.start(m);
+    return { ok: true };
+  } catch (err) { return { ok: false, error: err.message }; }
+});
+ipcMain.handle('local-stop', () => { if (lw) lw.stop(); return true; });
 ipcMain.handle('ai-suggest', (_e, args) => (ai ? ai.suggest(args) : { ok: false, error: 'AI nie je pripravené' }));
 ipcMain.handle('mic-access', async () => {
   if (process.platform !== 'darwin') return true;
@@ -266,6 +283,7 @@ app.whenReady().then(async () => {
   createWindow();
   if (twCfg().open) setTimeout(openTranscriptWindow, 800);
   ai = createAI({ file: path.join(app.getPath('userData'), 'ai.json') });
+  lw = createLocalWhisper({ userData: app.getPath('userData'), resourcesPath: process.resourcesPath, devVendorDir: path.join(__dirname, '..', 'vendor', 'whisper'), fetchImpl: (u, o) => net.fetch(u, o) });
   phone = createPhoneServer({
     tokenFile: path.join(app.getPath('userData'), 'phone.json'),
     onOps: (ops) => { if (win) win.webContents.send('remote-ops', ops); },
@@ -285,7 +303,8 @@ app.whenReady().then(async () => {
   app.on('activate', () => { if (BrowserWindow.getAllWindows().length === 0) createWindow(); });
 });
 
-app.on('window-all-closed', () => { if (phone) phone.stop(); if (relay) relay.stop(); app.quit(); });
+app.on('window-all-closed', () => { if (phone) phone.stop(); if (relay) relay.stop(); if (lw) lw.stop(); app.quit(); });
+app.on('will-quit', () => { if (lw) lw.stop(); });
 
 // ---- update check (GitHub) ----
 const UPDATE_URL = 'https://raw.githubusercontent.com/s6f8ws6nmf-wq/Timecode-Logger/main/version.json';
