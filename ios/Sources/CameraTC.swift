@@ -100,15 +100,17 @@ struct CameraTCView: View {
     private func offset(_ r: TCReading) -> Double {
         let cal = Calendar.current
         let c = cal.dateComponents([.hour, .minute, .second, .nanosecond], from: r.at)
-        let ms = Double(((c.hour ?? 0) * 60 + (c.minute ?? 0)) * 60 + (c.second ?? 0)) * 1000 + Double(c.nanosecond ?? 0) / 1e6
+        let h: Int = c.hour ?? 0, mi: Int = c.minute ?? 0, se: Int = c.second ?? 0
+        let secs: Int = (h * 60 + mi) * 60 + se
+        let ms: Double = Double(secs) * 1000 + Double(c.nanosecond ?? 0) / 1e6
         return Double(r.frames) * frameMs - ms
     }
     /// robust estimate: drop misreads (far from the median), then the tightest lower bound + half a frame
     private var estimate: Double? {
         guard readings.count >= 8 else { return nil }
-        let offs = readings.map(offset).sorted()
-        let med = offs[offs.count / 2]
-        let good = offs.filter { abs($0 - med) < 1500 }
+        let offs: [Double] = readings.map { offset($0) }.sorted()
+        let med: Double = offs[offs.count / 2]
+        let good: [Double] = offs.filter { abs($0 - med) < 1500 }
         guard good.count >= 6, let best = good.max() else { return nil }
         return best + frameMs / 2
     }
@@ -117,35 +119,8 @@ struct CameraTCView: View {
     var body: some View {
         NavigationView {
             ZStack(alignment: .bottom) {
-                if denied {
-                    Text(LK("Povoľte fotoaparát v Nastaveniach → TC Logger.")).padding()
-                } else {
-                    CameraOCRView { r, text in
-                        lastText = text
-                        if let r = r { readings.append(r); if readings.count > 60 { readings.removeFirst() } }
-                    }
-                    .ignoresSafeArea()
-                }
-                VStack(spacing: 10) {
-                    Text(LK("Namierte na displej s timecodom (Tentacle Timebar, klapka) tak, aby bol v zelenom rámčeku. Pár sekúnd držte pokojne."))
-                        .font(.footnote).multilineTextAlignment(.center)
-                    if let e = estimate {
-                        Text(TC.string(Int(floor((Date().timeIntervalSince1970 * 1000 + phoneTzMs() + e) / frameMs))))
-                            .font(.system(size: 34, weight: .bold, design: .monospaced)).foregroundColor(.tcGreen)
-                    } else {
-                        ProgressView(value: progress).tint(.tcGreen)
-                        Text(lastText.isEmpty ? L("Hľadám timecode…") : lastText).font(.caption.monospaced()).lineLimit(1).foregroundColor(.secondary)
-                    }
-                    if let err = error { Text(err).font(.footnote).foregroundColor(.orange) }
-                    Button { Task { await apply() } } label: {
-                        HStack { if busy { ProgressView() }; Text(LK("Použiť pre celý projekt")).bold() }.frame(maxWidth: .infinity, minHeight: 48)
-                    }
-                    .buttonStyle(.borderedProminent).tint(.green)
-                    .disabled(estimate == nil || busy)
-                    Text(LK("Timecode sa nastaví na Macu a všetkých pripojených zariadeniach.")).font(.caption2).foregroundColor(.secondary)
-                }
-                .padding()
-                .background(.ultraThinMaterial)
+                cameraLayer
+                panel
             }
             .navigationTitle(LK("TC z kamery"))
             .navigationBarTitleDisplayMode(.inline)
@@ -153,6 +128,61 @@ struct CameraTCView: View {
             .onAppear { AVCaptureDevice.requestAccess(for: .video) { ok in DispatchQueue.main.async { denied = !ok } } }
         }
         .preferredColorScheme(.dark)
+    }
+
+    @ViewBuilder private var cameraLayer: some View {
+        if denied {
+            Text(LK("Povoľte fotoaparát v Nastaveniach → TC Logger.")).padding()
+        } else {
+            CameraOCRView(onReading: handle).ignoresSafeArea()
+        }
+    }
+
+    private func handle(_ r: TCReading?, _ text: String) {
+        lastText = text
+        guard let r = r else { return }
+        readings.append(r)
+        if readings.count > 60 { readings.removeFirst() }
+    }
+
+    private var liveTc: String {
+        guard let e = estimate else { return "" }
+        let local = Date().timeIntervalSince1970 * 1000 + phoneTzMs()
+        let f = Int(floor((local + e) / frameMs))
+        return TC.string(f)
+    }
+
+    @ViewBuilder private var status: some View {
+        if estimate != nil {
+            Text(liveTc)
+                .font(.system(size: 34, weight: .bold, design: .monospaced))
+                .foregroundColor(.tcGreen)
+        } else {
+            ProgressView(value: progress).tint(.tcGreen)
+            Text(lastText.isEmpty ? L("Hľadám timecode…") : lastText)
+                .font(.caption.monospaced()).lineLimit(1).foregroundColor(.secondary)
+        }
+    }
+
+    private var panel: some View {
+        VStack(spacing: 10) {
+            Text(LK("Namierte na displej s timecodom (Tentacle Timebar, klapka) tak, aby bol v zelenom rámčeku. Pár sekúnd držte pokojne."))
+                .font(.footnote).multilineTextAlignment(.center)
+            status
+            if let err = error { Text(err).font(.footnote).foregroundColor(.orange) }
+            Button { Task { await apply() } } label: {
+                HStack {
+                    if busy { ProgressView() }
+                    Text(LK("Použiť pre celý projekt")).bold()
+                }
+                .frame(maxWidth: .infinity, minHeight: 48)
+            }
+            .buttonStyle(.borderedProminent).tint(.green)
+            .disabled(estimate == nil || busy)
+            Text(LK("Timecode sa nastaví na Macu a všetkých pripojených zariadeniach.")).font(.caption2).foregroundColor(.secondary)
+        }
+        .padding()
+        .background(.ultraThinMaterial)
     }
 
     private func phoneTzMs() -> Double { Double(TimeZone.current.secondsFromGMT()) * 1000 }
