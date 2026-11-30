@@ -915,6 +915,19 @@ function libraryTree() {
 async function handleRemoteProject(m) {
   const done = (r) => window.api.remoteProjectDone({ reqId: m.reqId, ...r });
   try {
+    if (m.action === 'setTc') {          // timecode read by the iPhone camera → the whole project follows it
+      if (!Number.isFinite(m.frames) || !Number.isFinite(m.at) || m.frames < 0 || m.frames >= DAY_FRAMES) return done({ ok: false, error: 'Neplatný timecode.' });
+      const d = new Date(m.at);
+      const msMid = ((d.getHours() * 60 + d.getMinutes()) * 60 + d.getSeconds()) * 1000 + d.getMilliseconds();
+      const day = 86400000;
+      let off = m.frames * FRAME_MS - msMid; off = ((off % day) + day) % day; if (off > day / 2) off -= day;
+      if (window.__pl && window.__pl.on) $('plClose').click();
+      offsetMs = off; saveOffset();
+      status(`📱 ${m.by || 'iPhone'}: timecode nastavený z kamery iPhonu – ${framesToTc(currentFrames())}`);
+      LOG('info', 'tc', `TC z kamery iPhonu (${m.by || '?'})`);
+      pushState(true);
+      return done({ ok: true, tc: framesToTc(currentFrames()) });
+    }
     if (!lib) return done({ ok: false, error: 'Na Macu nie je otvorená žiadna knižnica.' });
     const q = lib.sequences.find((x) => x.id === m.seq);
     if (m.action === 'getDay') {
@@ -1008,8 +1021,15 @@ function updateLabelList() {
 }
 $('addZone').addEventListener('click', () => logTc());
 $('empty').addEventListener('click', () => logTc());
-$('btnNew').addEventListener('click', () => newDay());
-$('btnOpen').addEventListener('click', openLibrary);
+// "Možnosti TC" – native menu with all timecode actions (they live in hidden buttons)
+$('btnTcMenu').addEventListener('click', async () => {
+  const r = $('btnTcMenu').getBoundingClientRect();
+  const pick = await window.api.tcMenu({ x: r.left, y: r.bottom + 4, ltc: !!(typeof ltc !== 'undefined' && ltc.running), video: !!(window.__pl && window.__pl.on), compact: document.body.classList.contains('compact') });
+  if (!pick) return;
+  if (pick.startsWith('nudge:')) { const [, kind, v] = pick.split(':'); offsetMs += kind === 'f' ? Number(v) * FRAME_MS : Number(v) * 1000; saveOffset(); return; }
+  const btn = { setTc: 'btnSetTc', tod: 'btnTod', zero: 'btnZero', cam: 'btnCam', video: 'btnPlayer', ltc: 'btnLtc', compact: 'btnCompact' }[pick];
+  if (btn) $(btn).click();
+});
 $('btnImport').addEventListener('click', () => importTxt());
 $('btnMarkers').addEventListener('click', async () => {
   if (!lib) { showWelcome(); return; }
@@ -1613,6 +1633,20 @@ function insertEntry(e) {
   while (idx > 0 && (parseTc(entries[idx - 1].tc) ?? 0) > f) idx--;
   entries.splice(idx, 0, e);
 }
+// one AI suggestion inside the transcript column: ✨ kind · note · [Zapísať] [✕]
+function sugRow(sg) {
+  const d = document.createElement('div'); d.className = 'tr sug-in';
+  const a = document.createElement('span'); a.className = 't'; a.textContent = sg.tc;
+  const b = document.createElement('span'); b.className = 'tx';
+  b.innerHTML = ico('sparkles') + `<span class="sug-kind">${String(sg.kind).replace(/[<>&]/g, '')}</span> `;
+  b.append(sg.note);
+  const ok = document.createElement('button'); ok.className = 'small primary sug-ok'; ok.textContent = 'Zapísať'; ok.title = 'Zapísať návrh do logu';
+  ok.addEventListener('click', (ev) => { ev.stopPropagation(); acceptSuggestion(sg); renderTranscript(); });
+  const no = document.createElement('button'); no.className = 'tr-del'; no.title = 'Zahodiť návrh'; no.innerHTML = ico('x');
+  no.addEventListener('click', (ev) => { ev.stopPropagation(); sg.state = 'dismissed'; setDirty(true); renderSuggestions(); });
+  d.append(a, b, ok, no);
+  return d;
+}
 function acceptSuggestion(s, edit) {
   const e = { id: nextId++, uid: newUid(), src: 'ai', tc: s.tc, label: '', note: s.note };
   insertEntry(e); s.state = 'accepted'; activeUid = e.uid;
@@ -1625,6 +1659,7 @@ function renderSuggestions() {
   const box = $('sugList');
   const list = suggestions.filter((s) => s.state !== 'dismissed').sort((a, b) => b.f - a.f);
   const fresh = list.filter((s) => s.state === 'new').length;
+  if (typeof renderTranscript === 'function' && $('trList')) setTimeout(renderTranscript, 0);
   twPush();
   $('sugCount').textContent = fresh ? String(fresh) : '';
   box.innerHTML = '';
@@ -1654,15 +1689,27 @@ function renderTranscript() {
   const box = $('trList');
   const atBottom = box.scrollTop + box.clientHeight >= box.scrollHeight - 30;
   box.innerHTML = '';
-  if (!transcript.length) { box.innerHTML = '<div class="ai-empty">Prepis reči s timecodmi. Kliknutím na vetu ju zapíšete do tabuľky.</div>'; return; }
+  const sugs = suggestions.filter((x) => x.state === 'new');
+  if (!transcript.length && !sugs.length) { box.innerHTML = '<div class="ai-empty">Prepis reči s timecodmi. Kliknutím na vetu ju zapíšete do tabuľky.</div>'; return; }
   const act = entries.find((x) => x.uid === activeUid);
   const af = act ? parseTc(act.tc) : null;
-  for (const t of transcript.slice(-600)) {
+  // AI suggestions (e.g. from Groq) are shown between the sentences, at their timecode
+  const items = transcript.slice(-600).map((t) => ({ t })).concat(sugs.map((sg) => ({ sg })))
+    .sort((a, b) => (a.t ? a.t.f : a.sg.f) - (b.t ? b.t.f : b.sg.f) || (a.sg ? 1 : -1));
+  for (const it of items) {
+    if (it.sg) { box.appendChild(sugRow(it.sg)); continue; }
+    const t = it.t;
     const near = af !== null && t.f >= af - 15 * FPS && t.f <= af + 10 * FPS;
     const d = document.createElement('div'); d.className = 'tr' + (t.logged ? ' logged' : '') + (near ? ' near' : '');
     const a = document.createElement('span'); a.className = 't'; a.textContent = t.tc;
-    const b = document.createElement('span'); b.textContent = t.text;
-    d.append(a, b); d.title = 'Klik = zapísať do logu s timecodom vety · ⌥+klik = vložiť do poznámky vybraného zápisu (⌥⇧ = pripojiť)';
+    const b = document.createElement('span'); b.className = 'tx'; b.textContent = t.text;
+    const del = document.createElement('button'); del.className = 'tr-del'; del.title = 'Zmazať túto vetu z prepisu'; del.innerHTML = ico('x');
+    del.addEventListener('click', (ev) => {
+      ev.stopPropagation();
+      transcript = transcript.filter((x) => x !== t);
+      setDirty(true); renderTranscript();
+    });
+    d.append(a, b, del); d.title = 'Klik = zapísať do logu s timecodom vety · ⌥+klik = vložiť do poznámky vybraného zápisu (⌥⇧ = pripojiť)';
     d.addEventListener('click', (ev) => {
       const cur = ev.altKey && entries.find((x) => x.uid === activeUid);
       if (cur) {
@@ -1756,6 +1803,7 @@ if (window.api && window.api.onTwCmd) window.api.onTwCmd((c) => {
   if (c.type === 'hello') aiRefreshStatus().then(twPush);
   if (c.type === 'log') { logTc(typeof c.label === 'string' ? c.label : '', null, true); }
   if (c.type === 'activate') { activeUid = c.uid; twPush(); }
+  if (c.type === 'trDelete') { transcript = transcript.filter((x) => !(x.f === c.f && x.text === c.text)); setDirty(true); renderTranscript(); }
   if (c.type === 'logAt' && parseTc(c.tc) !== null) {
     const e = { id: nextId++, uid: newUid(), src: 'ai', tc: framesToTc(parseTc(c.tc)), label: '', note: c.note || '' };
     insertEntry(e); activeUid = e.uid; setDirty(true); render(e.id); status(`Zapísaná veta z prepisu ${e.tc}`);
@@ -1833,7 +1881,8 @@ function fitTc() {
   const h = window.innerHeight;
   const compact = document.body.classList.contains('compact');
   // small and calm: 40 px (30 px compact), smaller only when the window is too narrow
-  const size = Math.max(22, Math.min(w * 0.95 / tcRatio, compact ? 30 : 40));
+  // the box sizes itself to the text, so the size follows the window width (40 px, 30 px compact)
+  const size = Math.max(24, Math.min(compact ? 30 : 40, window.innerWidth * 0.045));
   el.style.fontSize = Math.floor(size) + 'px';
 }
 try { if (localStorage.getItem('tcCompact') === '1') document.body.classList.add('compact'); } catch (_) {}

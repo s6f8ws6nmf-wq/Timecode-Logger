@@ -16,53 +16,35 @@
     <span id="dirtyMark" class="dirty" title="Ukladá sa…">●</span>
   </div>
   <div class="toolbar">
-    <button id="btnAi" data-i="wave" title="Otvoriť okno Živý prepis (⇧⌘T) – beta verzia">Živý prepis <span class="beta">BETA</span></button>
-    <button id="btnShare" data-i="globe" title="Zdieľať živý log cez internet – odkaz pre kohokoľvek">Zdieľať</button>
-    <button id="btnPhone" data-i="phone" title="Pripojiť iPhone (⇧⌘I)">iPhone</button>
-    <button id="btnNew" data-i="plus" title="Nový výrobný deň v tejto sekvencii (⌘N)">Deň</button>
-    <button id="btnOpen" data-i="folder" title="Otvoriť knižnicu (⌘O)">Knižnica…</button>
-    <button id="btnImport" data-i="download" title="Importovať TXT (aj Avid markery, CSV) do vybraného výrobného dňa (⌘I)">Import</button>
-    <button id="btnMarkers" class="primary" data-i="share" title="TXT / Avid / Premiere Pro / DaVinci Resolve">Export</button>
+    <button id="btnAi" class="icon-only-narrow" data-i="wave" title="Otvoriť okno Živý prepis (⇧⌘T) – beta verzia">Živý prepis <span class="beta">BETA</span></button>
+    <button id="btnShare" class="icon-only-narrow" data-i="globe" title="Zdieľať živý log cez internet – odkaz pre kohokoľvek">Zdieľať</button>
+    <button id="btnPhone" class="icon-only-narrow" data-i="phone" title="Pripojiť iPhone (⇧⌘I)">iPhone</button>
+    <button id="btnImport" class="icon-only-narrow" data-i="download" title="Importovať TXT (aj Avid markery, CSV) do vybraného výrobného dňa (⌘I)">Import</button>
+    <button id="btnMarkers" class="primary icon-only-narrow" data-i="share" title="TXT / Avid / Premiere Pro / DaVinci Resolve">Export</button>
   </div>
 </header>
 
 <section class="tc-panel">
   <div class="tc-wrap">
-    <div class="tc-label"><span id="modeTag">FREERUN</span> · <span id="rateTag">PAL 25 fps</span> · <span id="syncMode">čas dňa</span>
-      <button id="btnCompact" class="compact-btn" data-i="compact" title="Kompaktné / veľké zobrazenie timecodu"></button></div>
+    <div class="tc-label"><span id="modeTag">FREERUN</span> · <span id="rateTag">PAL 25 fps</span> · <span id="syncMode">čas dňa</span></div>
     <div id="tc" class="tc">00:00:00:00</div>
+    <button id="btnTcMenu" class="tc-menu-btn" data-i="sliders" title="Nastaviť TC, čas dňa, od nuly, z kamery, z videa, Tentacle, posuny">Možnosti TC <span class="chev">▾</span></button>
+  </div>
+  <button id="btnLog" class="log-btn" title="Medzerník alebo ⌘Enter">ZAPÍSAŤ TC<small>medzerník / ⌘↩</small></button>
+  <div class="quick-wrap">
+    <div id="quick" class="quick"></div>
+    <button id="btnEditQuick" class="small quick-edit" data-i="pencil" title="Premenovať, pridať alebo odstrániť tlačidlá (klávesy 1–9 zapíšu TC so štítkom)">Upraviť tlačidlá</button>
+  </div>
+  <!-- timecode actions; shown through the "Možnosti TC" menu -->
+  <div class="tc-actions hidden" aria-hidden="true">
+    <button id="btnSetTc">Nastaviť TC</button><button id="btnTod">Čas dňa</button><button id="btnZero">Od nuly</button>
+    <button id="btnCam">Z kamery</button><button id="btnPlayer">Z videa</button><button id="btnLtc" class="ltc-btn"><span id="ltcDot" class="dot"></span> Tentacle (LTC)</button>
+    <button id="btnCompact">compact</button>
     <div class="nudge">
-      <button data-nudge="-3600">−1 h</button>
-      <button data-nudge="-60">−1 min</button>
-      <button data-nudge="-1">−1 s</button>
-      <button data-nudge-f="-1">−1 fr</button>
-      <button data-nudge-f="1">+1 fr</button>
-      <button data-nudge="1">+1 s</button>
-      <button data-nudge="60">+1 min</button>
-      <button data-nudge="3600">+1 h</button>
+      <button data-nudge="-3600">−1 h</button><button data-nudge="-60">−1 min</button><button data-nudge="-1">−1 s</button><button data-nudge-f="-1">−1 fr</button>
+      <button data-nudge-f="1">+1 fr</button><button data-nudge="1">+1 s</button><button data-nudge="60">+1 min</button><button data-nudge="3600">+1 h</button>
     </div>
   </div>
-  <div class="tc-side">
-    <button id="btnLog" class="log-btn" title="Medzerník alebo ⌘Enter">ZAPÍSAŤ TC<small>medzerník / ⌘↩</small></button>
-    <div class="sync">
-      <button id="btnSetTc" data-i="target" title="⌘T">Nastaviť TC</button>
-      <button id="btnTod" data-i="clock" title="Vrátiť na systémový čas">Čas dňa</button>
-      <button id="btnZero" data-i="zero" title="Spustiť od 00:00:00:00">Od nuly</button>
-    </div>
-    <div class="sync">
-      <button id="btnCam" data-i="camera" title="Synchronizovať timecode z displeja Tentacle Timebar cez kameru Macu">Z kamery</button>
-      <button id="btnPlayer" data-i="film" title="Timecode z videa prehrávaného v aplikácii – súbor z počítača alebo online odkaz">Z videa</button>
-      <button id="btnLtc" class="ltc-btn" title="Synchronizovať z Tentacle cez zvukový vstup (⌘L)"><span id="ltcDot" class="dot"></span> Tentacle (LTC)</button>
-    </div>
-  </div>
-</section>
-
-<section class="quick-panel">
-  <div class="quick-head">
-    <span class="quick-title">Rýchle tlačidlá <small>(klik alebo klávesy 1–9 zapíše TC so štítkom)</small></span>
-    <button id="btnEditQuick" class="small" data-i="pencil" title="Premenovať, pridať alebo odstrániť tlačidlá">Upraviť tlačidlá</button>
-  </div>
-  <div id="quick" class="quick"></div>
 </section>
 
 <div class="work">

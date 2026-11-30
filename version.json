@@ -1,6 +1,6 @@
 {
-  "version": "1.17.3",
-  "notes": "• Ukazovateľ úrovne zvuku v stĺpci Živý prepis – vidíte, koľko zvuku ide do počítača\n• Živý prepis beží samostatne a nič nezapisuje sám – zápis vznikne až kliknutím na vetu\n• Web pre telefón: monochromatické ikony, menší timecode, nastavenia (meno, jazyk SK/EN)",
+  "version": "1.18.0",
+  "notes": "• Nové rozloženie: timecode | ZAPÍSAŤ TC | rýchle tlačidlá v jednom riadku; „Možnosti TC ▾“ pod timecodom\n• Živý prepis: mazanie viet (×) a návrhy AI priamo medzi vetami (Zapísať / zahodiť)\n• Timecode z kamery iPhonu pre celý projekt (TC Logger 1.8)",
   "zip": {
     "x64": "https://media.githubusercontent.com/media/s6f8ws6nmf-wq/Timecode-Logger/main/download/Timecode-Logger-Intel.zip",
     "arm64": "https://media.githubusercontent.com/media/s6f8ws6nmf-wq/Timecode-Logger/main/download/Timecode-Logger-AppleSilicon.zip"

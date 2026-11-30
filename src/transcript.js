@@ -55,7 +55,9 @@ function renderLines() {
     d.className = 'ln' + (near ? ' near' : '') + (used.has(t.f + t.text) ? ' used' : '');
     const a = document.createElement('span'); a.className = 't'; a.textContent = t.tc;
     const b = document.createElement('span'); b.textContent = t.text;
-    d.append(a, b);
+    const del = document.createElement('button'); del.className = 'ln-del'; del.title = 'Zmazať túto vetu z prepisu'; del.innerHTML = ico('x');
+    del.addEventListener('click', (ev) => { ev.stopPropagation(); send({ type: 'trDelete', f: t.f, text: t.text }); d.remove(); });
+    d.append(a, b, del);
     d.title = 'Klik = zapísať do logu s timecodom vety · ⌥+klik = vložiť do poznámky vybraného zápisu (⌥⇧ = pripojiť)';
     d.addEventListener('click', (ev) => useLine(t, ev, d));
     box.appendChild(d);

@@ -116,7 +116,7 @@ function createPhoneServer({ tokenFile, onOps, onClients, library }) {
       });
       return;
     }
-    if (p.startsWith('/api/library') || p.startsWith('/api/day') || p.startsWith('/api/open') || p.startsWith('/api/sequence')) {
+    if (p.startsWith('/api/library') || p.startsWith('/api/day') || p.startsWith('/api/open') || p.startsWith('/api/sequence') || p === '/api/settc') {
       let body = '';
       req.on('data', (c) => { body += c; if (body.length > 1e5) req.destroy(); });
       req.on('end', async () => {
@@ -147,9 +147,9 @@ function createPhoneServer({ tokenFile, onOps, onClients, library }) {
         const d = await library.day(m[1], m[2], scope);
         return d.ok ? { code: 200, obj: d } : { code: 404, obj: { error: d.error || 'Deň sa nenašiel.' } };
       }
-      const body = { seq: str(b.seq, 40), day: str(b.day, 40), name: str(b.name, 120), label: str(b.label, 60), date: str(b.date, 10), by: str(b.by, 40) };
+      const body = { seq: str(b.seq, 40), day: str(b.day, 40), name: str(b.name, 120), label: str(b.label, 60), date: str(b.date, 10), by: str(b.by, 40), frames: Number(b.frames), at: Number(b.at) };
       if (method === 'POST') {
-        const action = { '/api/open': 'open', '/api/sequence/new': 'newSeq', '/api/day/new': 'newDay' }[p];
+        const action = { '/api/open': 'open', '/api/sequence/new': 'newSeq', '/api/day/new': 'newDay', '/api/settc': 'setTc' }[p];
         if (action) return { code: 200, obj: await library.act(action, body, scope) };
       }
     } catch (err) { return { code: 500, obj: { error: String(err && err.message || err) } }; }

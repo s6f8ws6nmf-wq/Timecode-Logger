@@ -235,3 +235,13 @@ TIMECODE Z VIDEA (od 1.17.0)
   takže ZAPÍSAŤ TC zapíše presne miesto vo videu. Zápisy z telefónu dostanú TC prehrávača pri príchode.
 - Prehrá to, čo vie prehrať Chrome: H.264/HEVC v MOV/MP4, WebM. ProRes ani MXF nie.
 - Zavretím prehrávača beží timecode znova sám (freerun).
+
+NOVÉ ROZLOŽENIE (od 1.18.0)
+- Hore jeden riadok: timecode | veľké ZAPÍSAŤ TC | rýchle tlačidlá (štítky).
+- Pod timecodom je "Možnosti TC ▾": Nastaviť TC, Čas dňa, Od nuly, Z kamery, Z videa, Tentacle (LTC),
+  posuny ±snímka/s/min/h a kompaktné zobrazenie.
+- Nový výrobný deň a Otvoriť knižnicu sú v rolovacích menu hore a v menu Súbor (⌘N, ⌘O).
+- Stĺpec Živý prepis: × pri vete ju zmaže; návrhy AI (napr. z Groq) sa ukazujú medzi vetami
+  s tlačidlom "Zapísať" a × na zahodenie.
+- iPhone (TC Logger 1.8): ⋯ › TC z kamery – iPhone prečíta timecode z displeja (Tentacle Timebar, klapka)
+  a nastaví ho pre celý projekt (Mac aj všetky pripojené zariadenia).

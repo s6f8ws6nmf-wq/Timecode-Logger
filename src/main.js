@@ -326,6 +326,29 @@ ipcMain.handle('marker-menu', (_e, { x, y, day, seq }) => new Promise((resolve) 
   m.popup({ window: win, x: Math.round(x), y: Math.round(y), callback: () => setTimeout(() => resolve(picked), 0) });
 }));
 
+ipcMain.handle('tc-menu', (_e, { x, y, ltc, video, compact }) => new Promise((resolve) => {
+  let picked = null;
+  const p = (v) => () => { picked = v; };
+  const nud = (label, kind, v) => ({ label, click: p(`nudge:${kind}:${v}`) });
+  const m = Menu.buildFromTemplate(trMenu([
+    { label: 'Nastaviť TC…', click: p('setTc') },
+    { label: 'Čas dňa', click: p('tod') },
+    { label: 'Od nuly', click: p('zero') },
+    { type: 'separator' },
+    { label: 'Z kamery…', click: p('cam') },
+    { label: 'Z videa…', type: 'checkbox', checked: !!video, click: p('video') },
+    { label: 'Tentacle (LTC)…', type: 'checkbox', checked: !!ltc, click: p('ltc') },
+    { type: 'separator' },
+    { label: 'Posunúť timecode', submenu: [
+      nud('+1 snímka', 'f', 1), nud('−1 snímka', 'f', -1), { type: 'separator' },
+      nud('+1 s', 's', 1), nud('−1 s', 's', -1), nud('+1 min', 's', 60), nud('−1 min', 's', -60), nud('+1 h', 's', 3600), nud('−1 h', 's', -3600)
+    ] },
+    { type: 'separator' },
+    { label: 'Kompaktné zobrazenie', type: 'checkbox', checked: !!compact, click: p('compact') }
+  ]));
+  m.popup({ window: win, x: Math.round(x), y: Math.round(y), callback: () => setTimeout(() => resolve(picked), 0) });
+}));
+
 ipcMain.handle('export-txt', async (_e, { text, suggestedName, title, ext, filterName }) => {
   ext = ext || 'txt';
   const r = await dialog.showSaveDialog(win, {
@@ -433,7 +456,7 @@ const libraryForPhone = {
   async act(action, b, scope) {
     if (scope !== 'library') return { ok: false, error: 'Na prepínanie použite aplikáciu na Macu alebo iPhone aplikáciu.' };
     log.info('kniznica', `telefón (${b.by || '?'}): ${action}`);
-    return askRenderer({ action, seq: b.seq, day: b.day, name: b.name, label: b.label, date: b.date, by: b.by });
+    return askRenderer({ action, seq: b.seq, day: b.day, name: b.name, label: b.label, date: b.date, by: b.by, frames: b.frames, at: b.at });
   }
 };
 

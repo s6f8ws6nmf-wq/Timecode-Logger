@@ -5,6 +5,7 @@ contextBridge.exposeInMainWorld('api', {
   askExport: () => ipcRenderer.invoke('ask-export'),
   exportTxt: (args) => ipcRenderer.invoke('export-txt', args),
   markerMenu: (pos) => ipcRenderer.invoke('marker-menu', pos),
+  tcMenu: (o) => ipcRenderer.invoke('tc-menu', o),
   confirm: (args) => ipcRenderer.invoke('confirm', args),
   onMenu: (cb) => ipcRenderer.on('menu', (_e, cmd) => cb(cmd)),
   log: (level, area, msg) => ipcRenderer.send('log', { level, area, msg }),
