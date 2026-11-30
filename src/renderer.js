@@ -60,7 +60,7 @@ function updateSyncLabel() {
   const tag = document.getElementById('modeTag');
   if (tag) tag.textContent = (typeof ltc !== 'undefined' && ltc.locked) ? 'LTC' : 'FREERUN';
   if (typeof ltc !== 'undefined') {
-    if (ltc.locked) { $('syncMode').textContent = '🔒 TENTACLE LTC'; return; }
+    if (ltc.locked) { $('syncMode').innerHTML = ico('lock') + 'TENTACLE LTC'; return; }
     if (ltc.lastLockAt) {
       const d = new Date(ltc.lastLockAt);
       $('syncMode').textContent = `synchronizované z Tentacle o ${pad(d.getHours())}:${pad(d.getMinutes())}`;
@@ -130,7 +130,7 @@ function renderQuick() {
     reset.addEventListener('click', () => { labels = DEFAULT_LABELS.slice(); saveLabels(); renderQuick(); });
     box.append(add, reset);
   }
-  $('btnEditQuick').textContent = editQuick ? 'Hotovo' : 'Upraviť tlačidlá';
+  setIcoText($('btnEditQuick'), editQuick ? 'check' : 'pencil', editQuick ? 'Hotovo' : 'Upraviť tlačidlá');
   $('btnEditQuick').classList.toggle('primary', editQuick);
 }
 
@@ -1074,12 +1074,12 @@ function setRelayStatus(s) {
   const line = document.getElementById('phoneRelayLine');
   if (line) { line.textContent = txt; line.className = 'phone-status ' + relayState; }
   const ind = $('netState');
-  if (ind) { ind.textContent = relayState === 'online' ? '🌐' : '🌐✕'; ind.title = txt; ind.className = relayState; }
+  if (ind) { ind.innerHTML = ico('globe') + (relayState === 'online' ? '' : '✕'); ind.title = txt; ind.className = relayState; }
 }
 function closePhone() { $('phoneModal').classList.add('hidden'); }
 function setPhoneCount(n) {
   const el = $('phoneCount');
-  el.textContent = n ? `📱 ${n === 1 ? 'iPhone pripojený' : n + ' zariadenia pripojené'}` : '';
+  el.innerHTML = n ? ico('phone') + (n === 1 ? 'iPhone pripojený' : n + ' zariadenia pripojené') : '';
   $('btnPhone').classList.toggle('connected', n > 0);
 }
 
@@ -1255,7 +1255,7 @@ function setAiState(text, cls) {
   if (cls === 'err' && text !== aiS.stateText) LOG('warn', 'prepis', text);
   aiS.stateText = text; aiS.stateCls = cls || '';
   twPush();
-  $('aiStartStop').textContent = aiS.running ? '■ Zastaviť' : '▶ Spustiť';
+  setIcoText($('aiStartStop'), aiS.running ? 'stop' : 'play', aiS.running ? 'Zastaviť' : 'Spustiť');
   $('aiStartStop').classList.toggle('primary', !aiS.running);
   $('aiToggle').textContent = aiS.running ? 'Zastaviť počúvanie' : 'Spustiť počúvanie';
 }
@@ -1709,16 +1709,24 @@ document.addEventListener('focusin', (ev) => {   // clicking a row in the table 
 
 
 // ---------- dynamic timecode size ----------
+// The timecode always fills the width of its panel – it grows and shrinks with the window.
+let tcRatio = 0;      // text width / font size of "00:00:00:00", measured once in the real font
 function fitTc() {
   const wrap = document.querySelector('.tc-wrap'); if (!wrap) return;
-  const w = wrap.clientWidth - 36;
+  const el = $('tc');
+  if (!tcRatio) {
+    const probe = el.cloneNode(true); probe.removeAttribute('id');
+    Object.assign(probe.style, { position: 'absolute', visibility: 'hidden', fontSize: '100px', width: 'auto', transition: 'none' });
+    probe.textContent = '00:00:00:00'; wrap.appendChild(probe);
+    tcRatio = probe.getBoundingClientRect().width / 100 || 6.2; probe.remove();
+  }
+  const cs = getComputedStyle(wrap);
+  const w = wrap.clientWidth - parseFloat(cs.paddingLeft) - parseFloat(cs.paddingRight) - 4;
   const h = window.innerHeight;
   const compact = document.body.classList.contains('compact');
-  // "00:00:00:00" in a monospace face is ~6.1em wide
-  let size = w / 6.7;
-  const maxByHeight = compact ? Math.max(30, h * 0.07) : Math.max(40, h * 0.12);
-  size = Math.max(26, Math.min(size, maxByHeight, compact ? 64 : 150));
-  $('tc').style.fontSize = Math.floor(size) + 'px';
+  const maxByHeight = compact ? Math.max(34, h * 0.09) : Math.max(48, h * 0.30);   // never more than ~⅓ of the window height
+  const size = Math.max(24, Math.min(w / tcRatio, maxByHeight));
+  el.style.fontSize = Math.floor(size) + 'px';
 }
 try { if (localStorage.getItem('tcCompact') === '1') document.body.classList.add('compact'); } catch (_) {}
 $('btnCompact').addEventListener('click', () => {
@@ -1859,7 +1867,7 @@ $('shareNew').addEventListener('click', async () => {
   else renderShare(await window.api.shareStatus());
   status('Nový odkaz – staré odkazy už nefungujú.');
 });
-$('shareCopy').addEventListener('click', async () => { await window.api.copyText($('shareLink').textContent); $('shareCopy').textContent = '✓ Skopírované'; setTimeout(() => { $('shareCopy').textContent = '📋 Kopírovať odkaz'; }, 1500); });
+$('shareCopy').addEventListener('click', async () => { await window.api.copyText($('shareLink').textContent); setIcoText($('shareCopy'), 'check', 'Skopírované'); setTimeout(() => { setIcoText($('shareCopy'), 'copy', 'Kopírovať odkaz'); }, 1500); });
 
 // closing / updating: the library saves itself – just flush pending changes
 window.__isDirty = async () => { if (lib) await saveLibrary(); return false; };

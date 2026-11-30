@@ -84,7 +84,7 @@ function renderQuick() {
 }
 function renderAi() {
   $('aiText').textContent = st.ai.text; $('aiDot').className = 'dot ' + st.ai.cls;
-  $('aiBtn').textContent = st.ai.running ? '■ Zastaviť prepis' : '▶ Spustiť prepis';
+  setIcoText($('aiBtn'), st.ai.running ? 'stop' : 'play', st.ai.running ? 'Zastaviť prepis' : 'Spustiť prepis');
 }
 let lastSug = '';
 function renderSugs() {
@@ -92,7 +92,7 @@ function renderSugs() {
   if (key === lastSug) return; lastSug = key;
   const box = $('sugs');
   const list = (st.suggestions || []).slice().sort((a, b) => b.f - a.f);
-  $('sideBtn').textContent = '✨' + (list.filter((x) => x.state === 'new').length ? ' ' + list.filter((x) => x.state === 'new').length : '');
+  setIcoText($('sideBtn'), 'sparkles', list.filter((x) => x.state === 'new').length ? String(list.filter((x) => x.state === 'new').length) : '');
   if (!list.length) return;
   box.innerHTML = '';
   for (const g of list) {

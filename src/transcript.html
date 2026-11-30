@@ -87,6 +87,10 @@ kbd{font:11px Menlo,monospace;border:1px solid var(--line);border-radius:4px;pad
 .csteps li .d{color:var(--muted)}
 .csteps li.ok .i{color:var(--green)}.csteps li.warn .i{color:#ffd60a}.csteps li.err .i{color:#ff6b5f}
 .ipstate.ok{color:var(--green)}.ipstate.err{color:#ff9f0a}
+svg.ico{width:1.15em;height:1.15em;flex:none;vertical-align:-0.2em;margin-right:.5em}
+button:has(> svg.ico){display:inline-flex;align-items:center;justify-content:center}
+button > svg.ico:only-child{margin-right:0}
+h3 > svg.ico, h4 > svg.ico{width:1em;height:1em;margin-right:.35em}
 </style>
 </head>
 <body>
@@ -97,22 +101,22 @@ kbd{font:11px Menlo,monospace;border:1px solid var(--line);border-radius:4px;pad
   </div>
   <span class="beta" title="Živý prepis je v beta verzii – môže obsahovať chyby">BETA</span>
   <div class="grow"></div>
-  <button id="aiBtn">▶ Spustiť prepis</button>
-  <button id="sideBtn" class="on" title="Zobraziť / skryť návrhy AI">✨</button>
-  <button id="tileBtn" title="Rozložiť: hlavné okno vľavo, Živý prepis vpravo">◧</button>
-  <button id="pinBtn" class="on" title="Okno vždy navrchu">📌</button>
-  <button id="setBtn" title="Nastavenia">⚙</button>
+  <button id="aiBtn" data-i="play">Spustiť prepis</button>
+  <button id="sideBtn" class="on" title="Zobraziť / skryť návrhy AI" data-i="sparkles"></button>
+  <button id="tileBtn" title="Rozložiť: hlavné okno vľavo, Živý prepis vpravo" data-i="split"></button>
+  <button id="pinBtn" class="on" title="Okno vždy navrchu" data-i="pin"></button>
+  <button id="setBtn" title="Nastavenia" data-i="sliders"></button>
   <button id="logBtn" class="log">ZAPÍSAŤ TC<small>medzerník</small></button>
 </div>
 <div id="quick" class="quick"></div>
 <div class="status"><span id="aiDot" class="dot"></span><span id="aiText">Prepis vypnutý</span><span class="grow"></span><div class="meter" title="Úroveň zvuku"><div id="lvl"></div></div></div>
 <div class="main">
   <div id="lines"><div class="empty">Tu beží živý prepis toho, čo počúvate – každá veta s timecodom.<br>
-    Spustite ho tlačidlom <b>▶ Spustiť prepis</b> (prvýkrát nastavte vstup a kľúče v ⚙).<br><br>
+    Spustite ho tlačidlom <b>Spustiť prepis</b> (nastavenia sú pod ikonou posuvníkov vpravo hore).<br><br>
     Stlačte <b>ZAPÍSAŤ TC</b> (medzerník) a potom <b>kliknite na vetu</b> – vloží sa do poznámky.<br>Alebo napíšte vlastnú poznámku dole.</div></div>
-  <div id="side" class="side"><h4>✨ Návrhy AI</h4><div id="sugs"><div class="empty" style="padding:20px 8px;font-size:12px">Návrhy AI sú zadarmo – stačí bezplatný Groq kľúč v ⚙. Prepis funguje aj bez nich.</div></div></div>
+  <div id="side" class="side"><h4 data-i="sparkles">Návrhy AI</h4><div id="sugs"><div class="empty" style="padding:20px 8px;font-size:12px">Návrhy AI sú zadarmo – stačí bezplatný Groq kľúč v ⚙. Prepis funguje aj bez nich.</div></div></div>
 </div>
-<button id="follow">↓ Späť na živý prepis</button>
+<button id="follow" data-i="chevron">Späť na živý prepis</button>
 <div class="bottom">
   <div class="act">
     <span class="lbl">Poznámka k zápisu</span>
@@ -126,7 +130,7 @@ kbd{font:11px Menlo,monospace;border:1px solid var(--line);border-radius:4px;pad
 
 <div id="settings" class="overlay hidden">
   <div class="box">
-    <h3>⚙ Nastavenia živého prepisu</h3>
+    <h3 data-i="sliders">Nastavenia živého prepisu</h3>
     <label class="row"><span>Zdroj zvuku</span><select id="src">
       <option value="mic">Vstavaný mikrofón Macu</option>
       <option value="input">Zvukový vstup Macu (jack, USB, Bluetooth)</option>
@@ -188,9 +192,10 @@ kbd{font:11px Menlo,monospace;border:1px solid var(--line);border-radius:4px;pad
       <textarea id="focus" rows="2" placeholder="napr. ceny jedál, výroky moderátora, zmeny miestností…"></textarea></label>
     </details>
     <p id="privacy">Bezplatný prepis beží celý vo vašom Macu – nič sa neposiela na internet. Model sa pri prvom spustení raz stiahne. <span id="usage"></span></p>
-    <div class="btns"><button id="diagBtn" title="Uloží súbor s logom na plochu – pošlite ho pri probléme">📋 Diagnostika</button><span style="flex:1"></span><button id="saveKeys">Uložiť kľúče</button><button id="closeSet" class="primary">Hotovo</button></div>
+    <div class="btns"><button id="diagBtn" title="Uloží súbor s logom na plochu – pošlite ho pri probléme" data-i="doc">Diagnostika</button><span style="flex:1"></span><button id="saveKeys">Uložiť kľúče</button><button id="closeSet" class="primary">Hotovo</button></div>
   </div>
 </div>
+<script src="icons.js"></script>
 <script src="transcript.js"></script>
 </body>
 </html>

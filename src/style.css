@@ -115,7 +115,7 @@ button.small{padding:3px 10px;font-size:12px}
 
 #btnPhone.connected{border-color:#30d158;color:#30d158}
 #phoneCount{margin-right:14px;color:#30d158}
-td.from-phone::after{content:' 📱';font-size:11px}
+td.from-phone::after,td.from-ai::after{content:'';display:inline-block;width:11px;height:11px;margin-left:4px;vertical-align:-1px;background:currentColor;opacity:.75;-webkit-mask:url("data:image/svg+xml;utf8,%3Csvg%20xmlns%3D%22http%3A//www.w3.org/2000/svg%22%20viewBox%3D%220%200%2024%2024%22%20fill%3D%22none%22%20stroke%3D%22black%22%20stroke-width%3D%221.8%22%20stroke-linecap%3D%22round%22%20stroke-linejoin%3D%22round%22%3E%3Crect%20x%3D%226%22%20y%3D%222.5%22%20width%3D%2212%22%20height%3D%2219%22%20rx%3D%222.5%22/%3E%3Cpath%20d%3D%22M10.5%2018.5h3%22/%3E%3C/svg%3E") center/contain no-repeat}
 .phone-box{width:520px}
 .phone-box .qr{display:block;margin:14px auto 8px;width:240px;height:240px;border-radius:10px;background:#fff;image-rendering:pixelated}
 .phone-url{text-align:center;font:12px Menlo,monospace;color:var(--muted);word-break:break-all;user-select:text}
@@ -179,7 +179,7 @@ td.from-phone::after{content:' 📱';font-size:11px}
 .ltc-col{display:flex;flex-direction:column;gap:4px;margin:10px 0}
 .ltc-col span{color:var(--muted);font-size:12px}
 .ltc-col textarea{background:var(--bg);color:var(--text);border:1px solid var(--line);border-radius:6px;padding:6px;font:13px -apple-system,sans-serif;resize:vertical}
-td.from-ai::after{content:' ✨';font-size:11px}
+td.from-ai::after{-webkit-mask-image:url("data:image/svg+xml;utf8,%3Csvg%20xmlns%3D%22http%3A//www.w3.org/2000/svg%22%20viewBox%3D%220%200%2024%2024%22%20fill%3D%22none%22%20stroke%3D%22black%22%20stroke-width%3D%221.8%22%20stroke-linecap%3D%22round%22%20stroke-linejoin%3D%22round%22%3E%3Cpath%20d%3D%22M10%203.5%2011.6%208a2%202%200%200%200%201.3%201.3l4.6%201.6-4.6%201.6a2%202%200%200%200-1.3%201.3L10%2018.5l-1.6-4.6a2%202%200%200%200-1.3-1.3L2.5%2011l4.6-1.6A2%202%200%200%200%208.4%208Z%22/%3E%3C/svg%3E")}
 
 .ai-panel{width:380px}
 .ai-panel .ai-list{padding:6px 8px}
@@ -316,3 +316,12 @@ button.danger{color:#ff453a;border-color:rgba(255,69,58,.4)}
 .set-labels{grid-template-columns:minmax(0,1fr) minmax(0,1fr)}
 .set-lab input{width:100%;box-sizing:border-box}
 .set-lab button{flex:none}
+
+/* ---- monochrome icons (SF Symbols style) ---- */
+svg.ico{width:1.15em;height:1.15em;flex:none;vertical-align:-0.2em;margin-right:.5em}
+button svg.ico:only-child, button > svg.ico:last-child:first-child{margin-right:0}
+button:has(> svg.ico){display:inline-flex;align-items:center;justify-content:center}
+h2 > svg.ico, h3 > svg.ico{width:1em;height:1em;margin-right:.4em;opacity:.85}
+.libicon svg.ico{width:17px;height:17px;margin:0}
+.welcome-icon svg.ico{width:64px;height:64px;margin:0;stroke-width:1.2;opacity:.9}
+#netState svg.ico, #phoneCount svg.ico, #syncMode svg.ico{margin-right:.25em}

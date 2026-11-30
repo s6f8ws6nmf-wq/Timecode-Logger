@@ -1,6 +1,6 @@
 {
-  "version": "1.14.0",
-  "notes": "• Nastavenia (⌘,): úprava rýchlych tlačidiel / štítkov a živého prepisu na jednom mieste\n• Tlačidlo „Upraviť tlačidlá“ je späť aj v úzkom okne a v kompaktnom režime\n• Živý prepis cez vstavaný mikrofón Macu a každá veta sa rovno zapíše do logu (dá sa vypnúť v Nastaveniach)\n• Import TXT do vybraného výrobného dňa (⌘I)",
+  "version": "1.14.1",
+  "notes": "• Nové monochromatické ikony v štýle Apple namiesto farebných emoji\n• Timecode sa prispôsobuje šírke okna – vždy vyplní celý panel\n• Nastavenia (⌘,), vstavaný mikrofón so zapisovaním viet, import TXT (z 1.14.0)",
   "zip": {
     "x64": "https://media.githubusercontent.com/media/s6f8ws6nmf-wq/Timecode-Logger/main/download/Timecode-Logger-Intel.zip",
     "arm64": "https://media.githubusercontent.com/media/s6f8ws6nmf-wq/Timecode-Logger/main/download/Timecode-Logger-AppleSilicon.zip"
