@@ -111,3 +111,13 @@ button.small{padding:3px 10px;font-size:12px}
 .top{padding:8px 16px}
 .dirty{margin-bottom:9px}
 @media (max-width:1060px){.fld-proj input{width:160px}.fld-seq input{width:140px}.fld-day input{width:90px}}
+
+#btnPhone.connected{border-color:#30d158;color:#30d158}
+#phoneCount{margin-right:14px;color:#30d158}
+td.from-phone::after{content:' 📱';font-size:11px}
+.phone-box{width:520px}
+.phone-box .qr{display:block;margin:14px auto 8px;width:240px;height:240px;border-radius:10px;background:#fff;image-rendering:pixelated}
+.phone-url{text-align:center;font:12px Menlo,monospace;color:var(--muted);word-break:break-all;user-select:text}
+.phone-nets{display:flex;flex-wrap:wrap;gap:6px;justify-content:center;margin-top:10px}
+.phone-nets button{font-size:11px;padding:4px 8px}
+.warn{color:var(--warn)!important}

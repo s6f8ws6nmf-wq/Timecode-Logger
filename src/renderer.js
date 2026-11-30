@@ -42,6 +42,7 @@ function parseTc(str) {
 function saveOffset() {
   try { localStorage.setItem('tcOffsetMs', String(offsetMs)); } catch (_) {}
   updateSyncLabel();
+  pushState();
 }
 function setTcNow(frames) {
   offsetMs = frames * FRAME_MS - msSinceMidnight();
@@ -73,7 +74,7 @@ try {
   if (Array.isArray(saved) && saved.every((x) => typeof x === 'string')) labels = saved;
 } catch (_) {}
 let editQuick = false;
-function saveLabels() { try { localStorage.setItem('quickLabels', JSON.stringify(labels)); } catch (_) {} }
+function saveLabels() { try { localStorage.setItem('quickLabels', JSON.stringify(labels)); } catch (_) {} pushState(); }
 
 function renderQuick() {
   const box = $('quick');
@@ -131,6 +132,7 @@ function setDirty(v) {
   $('dirtyMark').classList.toggle('on', v);
   const name = projectName();
   document.title = (v ? '• ' : '') + name + ' — Timecode Logger';
+  pushState();
 }
 function projectName() { return $('projectName').value.trim() || 'Bez názvu'; }
 function status(msg) { $('status').textContent = msg; }
@@ -145,7 +147,25 @@ function exportBase() {
 }
 
 // ---------- Table ----------
+// Re-rendering must not disturb what the user is typing on the Mac (phone updates arrive any time).
 function render(newId) {
+  const a = document.activeElement;
+  let keep = null;
+  if (a && a.tagName === 'INPUT') {
+    const tr = a.closest('tr[data-id]');
+    if (tr) keep = { id: tr.dataset.id, cls: a.className.split(' ')[0], value: a.value, s: a.selectionStart, e: a.selectionEnd };
+  }
+  renderTable(newId);
+  if (keep) {
+    const el = document.querySelector(`tr[data-id="${keep.id}"] input.${keep.cls}`);
+    if (el) {
+      el.value = keep.value;
+      el.focus();
+      try { el.setSelectionRange(keep.s, keep.e); } catch (_) {}
+    }
+  }
+}
+function renderTable(newId) {
   const tbody = $('rows');
   tbody.innerHTML = '';
   entries.forEach((e, i) => {
@@ -154,6 +174,7 @@ function render(newId) {
     if (e.id === newId) tr.classList.add('new');
 
     const tdN = document.createElement('td'); tdN.className = 'c-n'; tdN.textContent = i + 1;
+    if (e.src === 'phone') { tdN.classList.add('from-phone'); tdN.title = 'Zapísané z iPhonu'; }
 
     const tdTc = document.createElement('td'); tdTc.className = 'c-tc';
     const tcIn = document.createElement('input');
@@ -210,7 +231,7 @@ function render(newId) {
 function logTc(label, srcBtn) {
   const tc = framesToTc(currentFrames());   // capture immediately
   if (typeof label !== 'string') label = '';
-  const e = { id: nextId++, tc, label, note: '' };
+  const e = { id: nextId++, uid: newUid(), tc, label, note: '' };
   entries.push(e);
   setDirty(true);
   render(e.id);
@@ -229,7 +250,7 @@ function projectData() {
   return {
     app: 'TimecodeLogger', version: 1, fps: FPS,
     name: projectName(), sequence: sequenceName(), shootDay: shootDay(), created, modified: new Date().toISOString(),
-    entries: entries.map(({ tc, label, note }) => ({ tc, label: label || '', note }))
+    entries: entries.map(({ uid, tc, label, note, src }) => ({ uid, tc, label: label || '', note, ...(src ? { src } : {}) }))
   };
 }
 function buildTxt() {
@@ -407,7 +428,7 @@ async function openProject() {
   const r = await window.api.openProject();
   if (!r.ok) return;
   const d = r.data || {};
-  entries = (d.entries || []).map((e) => ({ id: nextId++, tc: framesToTc(parseTc(e.tc) ?? 0), label: e.label || '', note: e.note || '' }));
+  entries = (d.entries || []).map((e) => ({ id: nextId++, uid: e.uid || newUid(), src: e.src, tc: framesToTc(parseTc(e.tc) ?? 0), label: e.label || '', note: e.note || '' }));
   $('projectName').value = d.name || 'Projekt';
   $('sequenceName').value = d.sequence || ''; $('shootDay').value = d.shootDay || '';
   created = d.created || new Date().toISOString();
@@ -438,6 +459,7 @@ function isTyping() {
 function modalOpen() { return !$('modal').classList.contains('hidden'); }
 
 document.addEventListener('keydown', (ev) => {
+  if (!$('phoneModal').classList.contains('hidden')) { if (ev.key === 'Escape') closePhone(); return; }
   if (modalOpen()) {
     if (ev.key === 'Escape') closeSetTc();
     if (ev.key === 'Enter') { ev.preventDefault(); applySetTc(); }
@@ -508,9 +530,103 @@ window.api.onMenu((cmd) => {
   ({
     new: newProject, open: openProject, save: () => save(false), saveAs: () => save(true),
     export: exportTxt, exportAvid, exportPremiere, exportResolve, log: () => logTc(), setTc: openSetTc,
+    phone: openPhone,
     tod: () => { offsetMs = 0; saveOffset(); status('Synchronizované na systémový čas dňa.'); }
   }[cmd] || (() => {}))();
 });
+
+// ---------- iPhone companion ----------
+function newUid() { return Date.now().toString(36) + Math.random().toString(36).slice(2, 9); }
+let pushTimer = null;
+function pushState() {
+  if (!window.api || !window.api.pushState) return;
+  clearTimeout(pushTimer);
+  pushTimer = setTimeout(() => {
+    window.api.pushState({
+      offsetMs, labels: labels.slice(),
+      project: $('projectName').value.trim(), sequence: sequenceName(), day: shootDay(),
+      entries: entries.map(({ uid, tc, label, note, src }) => ({ uid, tc, label: label || '', note: note || '', src: src || 'mac' }))
+    });
+  }, 80);
+}
+
+function applyRemoteOps(ops) {
+  let changed = false, lastNew = null;
+  for (const op of ops) {
+    const existing = entries.find((x) => x.uid === op.uid);
+    if (op.type === 'log') {
+      if (existing) {                       // re-sent after a lost reply – just merge text
+        if (typeof op.note === 'string' && op.note && op.note !== existing.note) { existing.note = op.note; changed = true; }
+        continue;
+      }
+      const f = parseTc(op.tc);
+      if (f === null) continue;
+      const e = { id: nextId++, uid: op.uid, src: 'phone', tc: framesToTc(f), label: op.label || '', note: op.note || '' };
+      // keep table in timecode order around the insertion point (offline notes may arrive late)
+      let idx = entries.length;
+      while (idx > 0 && (parseTc(entries[idx - 1].tc) ?? 0) > f) idx--;
+      entries.splice(idx, 0, e);
+      lastNew = e; changed = true;
+    } else if (op.type === 'update' && existing) {
+      if (typeof op.note === 'string') existing.note = op.note;
+      if (typeof op.label === 'string') existing.label = op.label;
+      changed = true;
+    }
+  }
+  if (!changed) return;
+  dirty = true; setDirty(true);
+  render(lastNew ? lastNew.id : undefined);
+  if (lastNew) status(`📱 Z iPhonu: ${lastNew.tc}` + (lastNew.label ? ` · ${lastNew.label}` : '') + (lastNew.note ? ` – ${lastNew.note}` : ''));
+  else status('📱 Úprava z iPhonu');
+}
+
+async function openPhone() {
+  $('phoneModal').classList.remove('hidden');
+  const box = $('phoneBody');
+  box.innerHTML = '<p>Načítavam…</p>';
+  const info = await window.api.phoneInfo();
+  if (!info || !info.ok) {
+    box.innerHTML = '<p class="warn">Server pre iPhone sa nepodarilo spustiť. Skúste aplikáciu reštartovať.</p>';
+    return;
+  }
+  if (!info.urls.length) {
+    box.innerHTML = '<p class="warn">Mac nie je pripojený k žiadnej sieti. Pripojte ho k Wi‑Fi (alebo k osobnému hotspotu iPhonu) a otvorte toto okno znova.</p>';
+    return;
+  }
+  box.innerHTML = '';
+  const sel = document.createElement('div'); sel.className = 'phone-nets';
+  const img = document.createElement('img'); img.className = 'qr';
+  const link = document.createElement('div'); link.className = 'phone-url';
+  const show = (u) => {
+    img.src = u.qr; link.textContent = u.url;
+    sel.querySelectorAll('button').forEach((b) => b.classList.toggle('primary', b.dataset.addr === u.address));
+  };
+  if (info.urls.length > 1) {
+    info.urls.forEach((u) => {
+      const b = document.createElement('button'); b.dataset.addr = u.address;
+      b.textContent = `${u.name === 'en0' ? 'Wi‑Fi' : u.name} · ${u.address}`;
+      b.addEventListener('click', () => show(u));
+      sel.appendChild(b);
+    });
+  }
+  box.append(img, link);
+  if (info.urls.length > 1) box.append(sel);
+  show(info.urls[0]);
+}
+function closePhone() { $('phoneModal').classList.add('hidden'); }
+function setPhoneCount(n) {
+  const el = $('phoneCount');
+  el.textContent = n ? `📱 ${n === 1 ? 'iPhone pripojený' : n + ' zariadenia pripojené'}` : '';
+  $('btnPhone').classList.toggle('connected', n > 0);
+}
+
+if (window.api && window.api.onRemoteOps) {
+  window.api.onRemoteOps(applyRemoteOps);
+  window.api.onPhoneClients(setPhoneCount);
+}
+$('btnPhone').addEventListener('click', openPhone);
+$('phoneClose').addEventListener('click', closePhone);
+$('phoneModal').addEventListener('mousedown', (e) => { if (e.target.id === 'phoneModal') closePhone(); });
 
 window.__isDirty = () => dirty;
 window.__saveForClose = () => save(false, false);

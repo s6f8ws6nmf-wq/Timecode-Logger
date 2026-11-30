@@ -2,7 +2,7 @@
 <html lang="sk">
 <head>
 <meta charset="utf-8">
-<meta http-equiv="Content-Security-Policy" content="default-src 'self'; style-src 'self' 'unsafe-inline'; script-src 'self'">
+<meta http-equiv="Content-Security-Policy" content="default-src 'self'; img-src 'self' data:; style-src 'self' 'unsafe-inline'; script-src 'self'">
 <title>Timecode Logger</title>
 <link rel="stylesheet" href="style.css">
 </head>
@@ -18,6 +18,7 @@
     <span id="dirtyMark" class="dirty" title="Neuložené zmeny">●</span>
   </div>
   <div class="toolbar">
+    <button id="btnPhone" title="Pripojiť iPhone (⇧⌘I)">📱 iPhone</button>
     <button id="btnNew" title="Nový projekt (⌘N)">Nový</button>
     <button id="btnOpen" title="Otvoriť (⌘O)">Otvoriť</button>
     <button id="btnSave" title="Uložiť (⌘S)">Uložiť</button>
@@ -69,7 +70,7 @@
   <div id="addZone" class="add-zone" title="Kliknutím zapíšete aktuálny timecode">+ kliknite pre zápis timecode</div>
 </section>
 
-<footer class="status"><span id="status">Pripravené</span><span id="count"></span></footer>
+<footer class="status"><span id="status">Pripravené</span><span><span id="phoneCount"></span><span id="count"></span></span></footer>
 
 <div id="modal" class="modal hidden">
   <div class="modal-box">
@@ -81,6 +82,19 @@
       <button id="setTcCancel">Zrušiť</button>
       <button id="setTcOk" class="primary">Nastaviť</button>
     </div>
+  </div>
+</div>
+
+<div id="phoneModal" class="modal hidden">
+  <div class="modal-box phone-box">
+    <h3>📱 Pripojiť iPhone</h3>
+    <p>1. iPhone musí byť na <b>rovnakej Wi‑Fi</b> ako tento Mac (alebo Mac pripojte na osobný hotspot iPhonu).<br>
+       2. Naskenujte QR kód <b>fotoaparátom</b> iPhonu a otvorte odkaz v Safari.<br>
+       3. V Safari: <b>Zdieľať → Pridať na plochu</b> – aplikácia bude na ploche ako ikona.</p>
+    <div id="phoneBody"></div>
+    <p class="hint">Zápisy z iPhonu sa objavia v tabuľke s ikonou 📱. Ak iPhone stratí spojenie, poznámky si podrží a pošle ich po návrate do siete – nezatvárajte vtedy aplikáciu v telefóne.
+    Pri prvom spustení sa macOS môže spýtať, či povoliť prichádzajúce spojenia – kliknite <b>Povoliť</b>.</p>
+    <div class="modal-btns"><button id="phoneClose" class="primary">Hotovo</button></div>
   </div>
 </div>
 

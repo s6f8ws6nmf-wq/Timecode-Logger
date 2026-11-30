@@ -1,0 +1,147 @@
+// Local network server that lets an iPhone (Safari / home-screen web app) log timecodes
+// and notes into the running Mac app. No internet needed – only the same Wi-Fi / hotspot.
+'use strict';
+const http = require('http');
+const os = require('os');
+const fs = require('fs');
+const path = require('path');
+const crypto = require('crypto');
+
+const MOBILE_DIR = path.join(__dirname, 'mobile');
+const STATIC = {
+  '/m': ['index.html', 'text/html; charset=utf-8'],
+  '/m/': ['index.html', 'text/html; charset=utf-8'],
+  '/m/app.js': ['app.js', 'application/javascript; charset=utf-8'],
+  '/m/style.css': ['style.css', 'text/css; charset=utf-8'],
+  '/m/icon.png': ['icon.png', 'image/png'],
+  '/m/manifest.json': ['manifest.json', 'application/manifest+json']
+};
+
+function createPhoneServer({ tokenFile, onOps, onClients }) {
+  let token;
+  try { token = JSON.parse(fs.readFileSync(tokenFile, 'utf8')).token; } catch (_) {}
+  if (!token || !/^[a-f0-9]{16,}$/.test(token)) {
+    token = crypto.randomBytes(12).toString('hex');
+    try { fs.mkdirSync(path.dirname(tokenFile), { recursive: true }); fs.writeFileSync(tokenFile, JSON.stringify({ token })); } catch (_) {}
+  }
+
+  let state = { offsetMs: 0, labels: [], entries: [], project: '', sequence: '', day: '' };
+  const clients = new Set();
+  let port = null;
+
+  const tzOffsetMin = () => new Date().getTimezoneOffset();
+  const fullState = () => ({ ...state, tzOffsetMin: tzOffsetMin(), now: Date.now() });
+
+  function broadcast() {
+    const msg = `event: state\ndata: ${JSON.stringify(fullState())}\n\n`;
+    for (const res of clients) { try { res.write(msg); } catch (_) {} }
+  }
+  // keep connections alive through Wi-Fi power saving / proxies
+  setInterval(() => { for (const res of clients) { try { res.write(': ping\n\n'); } catch (_) {} } }, 15000).unref();
+
+  function authorized(req, url) {
+    return url.searchParams.get('t') === token || req.headers['x-token'] === token;
+  }
+  function json(res, code, obj) {
+    res.writeHead(code, { 'Content-Type': 'application/json; charset=utf-8', 'Cache-Control': 'no-store' });
+    res.end(JSON.stringify(obj));
+  }
+
+  const server = http.createServer((req, res) => {
+    let url;
+    try { url = new URL(req.url, 'http://x'); } catch (_) { res.writeHead(400); return res.end(); }
+    const p = url.pathname;
+
+    if (p === '/' ) { res.writeHead(302, { Location: '/m' + url.search }); return res.end(); }
+
+    if (STATIC[p] && req.method === 'GET') {
+      const [file, type] = STATIC[p];
+      fs.readFile(path.join(MOBILE_DIR, file), (err, buf) => {
+        if (err) { res.writeHead(404); return res.end(); }
+        res.writeHead(200, { 'Content-Type': type, 'Cache-Control': 'no-cache' });
+        res.end(buf);
+      });
+      return;
+    }
+
+    if (!p.startsWith('/api/')) { res.writeHead(404); return res.end('Not found'); }
+    if (!authorized(req, url)) return json(res, 403, { error: 'Neplatný kľúč – naskenujte QR kód z Macu znova.' });
+
+    if (p === '/api/time' && req.method === 'GET') return json(res, 200, { now: Date.now(), tzOffsetMin: tzOffsetMin() });
+    if (p === '/api/state' && req.method === 'GET') return json(res, 200, fullState());
+
+    if (p === '/api/events' && req.method === 'GET') {
+      res.writeHead(200, {
+        'Content-Type': 'text/event-stream; charset=utf-8',
+        'Cache-Control': 'no-store',
+        Connection: 'keep-alive',
+        'X-Accel-Buffering': 'no'
+      });
+      res.write('retry: 2000\n\n');
+      res.write(`event: state\ndata: ${JSON.stringify(fullState())}\n\n`);
+      clients.add(res);
+      onClients && onClients(clients.size);
+      req.on('close', () => { clients.delete(res); onClients && onClients(clients.size); });
+      return;
+    }
+
+    if (p === '/api/ops' && req.method === 'POST') {
+      let body = '';
+      req.on('data', (c) => { body += c; if (body.length > 1e6) req.destroy(); });
+      req.on('end', () => {
+        let ops;
+        try { ops = JSON.parse(body).ops; } catch (_) { return json(res, 400, { error: 'bad json' }); }
+        if (!Array.isArray(ops)) return json(res, 400, { error: 'ops missing' });
+        const clean = ops.filter((o) => o && typeof o.uid === 'string' && o.uid.length < 64 &&
+          (o.type === 'log' || o.type === 'update')).map((o) => ({
+          type: o.type,
+          uid: o.uid,
+          tc: typeof o.tc === 'string' ? o.tc.slice(0, 11) : undefined,
+          label: typeof o.label === 'string' ? o.label.slice(0, 40) : undefined,
+          note: typeof o.note === 'string' ? o.note.slice(0, 2000) : undefined
+        }));
+        onOps(clean);
+        json(res, 200, { ok: true, accepted: clean.map((o) => o.uid) });
+      });
+      return;
+    }
+    json(res, 404, { error: 'unknown' });
+  });
+
+  function listen(p, tries = 0) {
+    return new Promise((resolve) => {
+      server.once('error', (err) => {
+        if (err.code === 'EADDRINUSE' && tries < 15) resolve(listen(p + 1, tries + 1));
+        else resolve(null);
+      });
+      server.listen(p, '0.0.0.0', () => { port = p; resolve(p); });
+    });
+  }
+
+  function addresses() {
+    const out = [];
+    const ifs = os.networkInterfaces();
+    for (const [name, list] of Object.entries(ifs)) {
+      for (const a of list || []) {
+        if ((a.family === 'IPv4' || a.family === 4) && !a.internal && !a.address.startsWith('169.254.')) {
+          out.push({ name, address: a.address });
+        }
+      }
+    }
+    // Wi-Fi (en0) first, then hotspot / other interfaces
+    out.sort((x, y) => (x.name === 'en0' ? -1 : 0) - (y.name === 'en0' ? -1 : 0));
+    return out;
+  }
+
+  return {
+    start: () => listen(8765),
+    get port() { return port; },
+    get token() { return token; },
+    get clientCount() { return clients.size; },
+    setState(s) { state = { ...state, ...s }; broadcast(); },
+    urls() { return port ? addresses().map((a) => ({ ...a, url: `http://${a.address}:${port}/m?t=${token}` })) : []; },
+    stop() { try { server.close(); } catch (_) {} for (const r of clients) { try { r.end(); } catch (_) {} } }
+  };
+}
+
+module.exports = { createPhoneServer };

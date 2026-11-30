@@ -1,0 +1,38 @@
+name: TCLogger
+options:
+  bundleIdPrefix: sk.timecodelogger
+  deploymentTarget:
+    iOS: "16.0"
+targets:
+  TCLogger:
+    type: application
+    platform: iOS
+    sources:
+      - Sources
+      - Resources
+    settings:
+      base:
+        PRODUCT_BUNDLE_IDENTIFIER: sk.timecodelogger.companion
+        PRODUCT_NAME: TCLogger
+        MARKETING_VERSION: "1.0"
+        CURRENT_PROJECT_VERSION: "1"
+        TARGETED_DEVICE_FAMILY: "1"
+        ASSETCATALOG_COMPILER_APPICON_NAME: AppIcon
+        SWIFT_VERSION: "5.0"
+        CODE_SIGNING_ALLOWED: "NO"
+        CODE_SIGNING_REQUIRED: "NO"
+        CODE_SIGN_IDENTITY: ""
+    info:
+      path: Sources/Info.plist
+      properties:
+        CFBundleDisplayName: TC Logger
+        CFBundleShortVersionString: "$(MARKETING_VERSION)"
+        CFBundleVersion: "$(CURRENT_PROJECT_VERSION)"
+        UILaunchScreen: {}
+        UIRequiresFullScreen: true
+        UISupportedInterfaceOrientations: [UIInterfaceOrientationPortrait]
+        NSCameraUsageDescription: "Fotoaparát slúži na naskenovanie QR kódu z aplikácie Timecode Logger na Macu."
+        NSLocalNetworkUsageDescription: "TC Logger sa pripája k aplikácii Timecode Logger na Macu vo vašej lokálnej sieti."
+        NSAppTransportSecurity:
+          NSAllowsArbitraryLoads: true
+          NSAllowsLocalNetworking: true

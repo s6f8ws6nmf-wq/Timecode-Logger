@@ -1,0 +1,50 @@
+<!doctype html>
+<html lang="sk">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<meta name="apple-mobile-web-app-title" content="TC Logger">
+<meta name="theme-color" content="#111317">
+<link rel="apple-touch-icon" href="/m/icon.png">
+<link rel="manifest" href="/m/manifest.json">
+<link rel="stylesheet" href="/m/style.css">
+<title>TC Logger</title>
+</head>
+<body>
+<header class="bar">
+  <div id="names" class="names">Timecode Logger</div>
+  <div id="conn" class="conn off">Pripájam…</div>
+</header>
+
+<section class="tcbox">
+  <div class="tclabel">PAL 25 fps · <span id="syncInfo">synchronizujem čas…</span></div>
+  <div id="tc" class="tc">--:--:--:--</div>
+</section>
+
+<button id="logBtn" class="logbtn">ZAPÍSAŤ TC</button>
+<div id="quick" class="quick"></div>
+
+<section class="list">
+  <div class="listhead"><span>Zápisy</span><span id="count"></span></div>
+  <div id="rows"></div>
+</section>
+
+<div id="sheet" class="sheet hidden">
+  <div class="sheet-box">
+    <div class="sheet-head"><span id="sheetTc" class="sheet-tc"></span><span id="sheetState" class="sheet-state"></span></div>
+    <div id="sheetLabels" class="sheet-labels"></div>
+    <textarea id="sheetNote" rows="3" placeholder="Poznámka…"></textarea>
+    <div class="sheet-btns">
+      <button id="sheetCancel">Zrušiť</button>
+      <button id="sheetSave" class="primary">Uložiť</button>
+    </div>
+  </div>
+</div>
+
+<div id="fatal" class="fatal hidden"></div>
+<script src="/m/app.js"></script>
+</body>
+</html>

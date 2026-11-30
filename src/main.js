@@ -1,6 +1,10 @@
 const { app, BrowserWindow, ipcMain, dialog, Menu } = require('electron');
 const path = require('path');
 const fs = require('fs');
+const QRCode = require('qrcode');
+const { createPhoneServer } = require('./phone-server');
+
+let phone = null;
 
 let win = null;
 let forceClose = false;
@@ -39,7 +43,9 @@ function buildMenu() {
         { label: 'Zapísať timecode', accelerator: 'CmdOrCtrl+Enter', click: () => send('log') },
         { label: 'Nastaviť timecode…', accelerator: 'CmdOrCtrl+T', click: () => send('setTc') },
         { type: 'separator' },
-        { label: 'Synchronizovať na čas dňa', click: () => send('tod') }
+        { label: 'Synchronizovať na čas dňa', click: () => send('tod') },
+        { type: 'separator' },
+        { label: 'Pripojiť iPhone…', accelerator: 'CmdOrCtrl+Shift+I', click: () => send('phone') }
       ]
     },
     { role: 'windowMenu', label: 'Okno' }
@@ -162,11 +168,27 @@ ipcMain.handle('confirm', async (_e, { message, detail, buttons }) => {
   return r.response;
 });
 
-app.whenReady().then(() => {
+// ---- iPhone companion ----
+ipcMain.on('push-state', (_e, s) => { if (phone) phone.setState(s); });
+ipcMain.handle('phone-info', async () => {
+  if (!phone || !phone.port) return { ok: false };
+  const urls = phone.urls();
+  const qrs = await Promise.all(urls.map((u) => QRCode.toDataURL(u.url, { margin: 1, width: 320, errorCorrectionLevel: 'M' })));
+  return { ok: true, port: phone.port, urls: urls.map((u, i) => ({ ...u, qr: qrs[i] })), clients: phone.clientCount };
+});
+
+app.whenReady().then(async () => {
   app.setName('Timecode Logger');
   buildMenu();
   createWindow();
+  phone = createPhoneServer({
+    tokenFile: path.join(app.getPath('userData'), 'phone.json'),
+    onOps: (ops) => { if (win) win.webContents.send('remote-ops', ops); },
+    onClients: (n) => { if (win) win.webContents.send('phone-clients', n); }
+  });
+  const port = await phone.start();
+  if (!port) console.error('Phone server could not start');
   app.on('activate', () => { if (BrowserWindow.getAllWindows().length === 0) createWindow(); });
 });
 
-app.on('window-all-closed', () => { app.quit(); });
+app.on('window-all-closed', () => { if (phone) phone.stop(); app.quit(); });
