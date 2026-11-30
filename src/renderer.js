@@ -41,6 +41,7 @@ function msSinceMidnight() {
   return ((d.getHours() * 60 + d.getMinutes()) * 60 + d.getSeconds()) * 1000 + d.getMilliseconds();
 }
 function currentFrames() {
+  if (window.__pl && window.__pl.on) return window.__pl.frames();       // TC follows the video player
   const f = Math.floor((msSinceMidnight() + offsetMs) / FRAME_MS);
   return ((f % DAY_FRAMES) + DAY_FRAMES) % DAY_FRAMES;
 }
@@ -105,7 +106,8 @@ function setTcNow(frames) {
 }
 function updateSyncLabel() {
   const tag = document.getElementById('modeTag');
-  if (tag) tag.textContent = (typeof ltc !== 'undefined' && ltc.locked) ? 'LTC' : 'FREERUN';
+  if (tag) tag.textContent = window.__pl && window.__pl.on ? 'VIDEO' : (typeof ltc !== 'undefined' && ltc.locked) ? 'LTC' : 'FREERUN';
+  if (window.__pl && window.__pl.on) { $('syncMode').textContent = 'timecode z prehrávača'; return; }
   if (typeof ltc !== 'undefined') {
     if (ltc.locked) { $('syncMode').innerHTML = ico('lock') + 'TENTACLE LTC'; return; }
     if (ltc.lastLockAt) {
@@ -1069,7 +1071,8 @@ function applyRemoteOps(ops) {
         if (typeof op.note === 'string' && op.note && op.note !== existing.note) { existing.note = op.note; changed = true; }
         continue;
       }
-      const f = parseTc(op.tc);
+      // while the video player drives the timecode, the phone cannot know it → use the player position now
+      const f = pl.on ? currentFrames() : parseTc(op.tc);
       if (f === null) continue;
       const e = { id: nextId++, uid: op.uid, src: 'phone', by: op.by || '', tc: framesToTc(f), label: op.label || '', note: op.note || '' };
       // keep table in timecode order around the insertion point (offline notes may arrive late)
@@ -1809,6 +1812,163 @@ $('btnCompact').addEventListener('click', () => {
 new ResizeObserver(fitTc).observe(document.querySelector('.tc-wrap'));
 window.addEventListener('resize', fitTc);
 fitTc();
+
+// ---------- TC from a video played in the app (file from the Mac or an online link) ----------
+// The app timecode = start TC of the video + playback position (it stops when the video is paused).
+const pl = window.__pl = {
+  on: false, kind: '', startF: 0, yt: { t: 0, at: 0, playing: false, rate: 1 },
+  pos() {                                     // seconds
+    if (this.kind === 'yt') return this.yt.t + (this.yt.playing ? (performance.now() - this.yt.at) / 1000 * this.yt.rate : 0);
+    return $('plVideo').currentTime || 0;
+  },
+  frames() { const f = this.startF + Math.floor(this.pos() * RATE.real + 1e-4); return ((f % DAY_FRAMES) + DAY_FRAMES) % DAY_FRAMES; }
+};
+function plSetOn(on) {
+  pl.on = !!on && !!pl.kind && $('plUse').checked;
+  updateSyncLabel(); lastShown = '';
+}
+function plStartFromInput() {
+  const f = parseTc($('plStart').value);
+  $('plStart').classList.toggle('bad', f === null);
+  if (f !== null) { pl.startF = f; lastShown = ''; }
+}
+function plShow(kind) {
+  pl.kind = kind;
+  $('plVideo').classList.toggle('hidden', kind !== 'video');
+  $('plYt').classList.toggle('hidden', kind !== 'yt');
+  $('plEmpty').classList.toggle('hidden', !!kind);
+  plSetOn(true);
+}
+// start timecode stored in a QuickTime / MP4 "tmcd" track (cameras, Avid/Premiere/Resolve exports)
+async function readFileTimecode(file) {
+  const rd = async (o, n) => new DataView(await file.slice(o, o + n).arrayBuffer());
+  let off = 0, moov = null;
+  while (off + 8 <= file.size) {
+    const h = await rd(off, 16);
+    let size = h.getUint32(0), hdr = 8;
+    const type = String.fromCharCode(h.getUint8(4), h.getUint8(5), h.getUint8(6), h.getUint8(7));
+    if (size === 1) { size = Number(h.getBigUint64(8)); hdr = 16; } else if (size === 0) size = file.size - off;
+    if (size < 8) return null;
+    if (type === 'moov') { moov = { off, size }; break; }
+    off += size;
+  }
+  if (!moov || moov.size > 80e6) return null;
+  const buf = new DataView(await file.slice(moov.off, moov.off + moov.size).arrayBuffer());
+  const s4 = (p) => String.fromCharCode(buf.getUint8(p), buf.getUint8(p + 1), buf.getUint8(p + 2), buf.getUint8(p + 3));
+  const boxes = (start, end) => {
+    const out = []; let p = start;
+    while (p + 8 <= end) {
+      let size = buf.getUint32(p), hdr = 8;
+      if (size === 1) { size = Number(buf.getBigUint64(p + 8)); hdr = 16; } else if (size === 0) size = end - p;
+      if (size < 8 || p + size > end) break;
+      out.push({ type: s4(p + 4), start: p + hdr, end: p + size }); p += size;
+    }
+    return out;
+  };
+  const find = (list, t) => list.find((b) => b.type === t);
+  for (const trak of boxes(8, buf.byteLength).filter((b) => b.type === 'trak')) {
+    const mdia = find(boxes(trak.start, trak.end), 'mdia'); if (!mdia) continue;
+    const mb = boxes(mdia.start, mdia.end);
+    const hdlr = find(mb, 'hdlr'); if (!hdlr || s4(hdlr.start + 8) !== 'tmcd') continue;
+    const minf = find(mb, 'minf'); const stbl = minf && find(boxes(minf.start, minf.end), 'stbl'); if (!stbl) continue;
+    const sb = boxes(stbl.start, stbl.end);
+    const stsd = find(sb, 'stsd'); const co = find(sb, 'stco') || find(sb, 'co64'); if (!stsd || !co) continue;
+    const e = stsd.start + 8;                                  // first sample description
+    // entry: size, type, reserved[6], dataRefIndex[2], reserved[4], flags, timescale, frameDuration, numberOfFrames
+    const flags = buf.getUint32(e + 20), timescale = buf.getUint32(e + 24), frameDur = buf.getUint32(e + 28), nf = buf.getUint8(e + 32);
+    const chunk = co.type === 'stco' ? buf.getUint32(co.start + 8) : Number(buf.getBigUint64(co.start + 8));
+    const frame = (await rd(chunk, 4)).getUint32(0);
+    return { frame, nf, drop: !!(flags & 1), fps: frameDur ? timescale / frameDur : nf };
+  }
+  return null;
+}
+// frame count of the file's own timecode → label → frame number in the library's rate
+function fileTcToFrames(t) {
+  let f = t.frame;
+  if (t.drop && t.nf >= 30) {
+    const D = t.nf >= 60 ? 4 : 2, per10 = t.nf * 600 - 9 * D, perMin = t.nf * 60 - D, d = Math.floor(f / per10), m = f % per10;
+    f += 9 * D * d + (m > D ? D * Math.floor((m - D) / perMin) : 0);
+  }
+  const ff = f % t.nf, sec = Math.floor(f / t.nf);
+  return { label: `${pad(Math.floor(sec / 3600) % 24)}:${pad(Math.floor(sec / 60) % 60)}:${pad(sec % 60)}${t.drop ? ';' : ':'}${pad(ff)}`, frames: tcPartsToFrames(Math.floor(sec / 3600) % 24, Math.floor(sec / 60) % 60, sec % 60, Math.min(ff, FPS - 1)) };
+}
+async function plOpenFile(file) {
+  if (!file) return;
+  const v = $('plVideo');
+  if (v.src && v.src.startsWith('blob:')) URL.revokeObjectURL(v.src);
+  $('plYt').src = 'about:blank';
+  v.src = URL.createObjectURL(file);
+  plShow('video');
+  $('plInfo').textContent = file.name;
+  try {
+    const t = await readFileTimecode(file);
+    if (t) {
+      const c = fileTcToFrames(t);
+      $('plStart').value = framesToTc(c.frames); plStartFromInput();
+      const rateNote = Math.round(t.fps * 100) / 100 !== Math.round(RATE.real * 100) / 100 ? ` · ⚠ video má ${Math.round(t.fps * 1000) / 1000} fps, knižnica ${RATE.label}` : '';
+      $('plInfo').textContent = `TC zo súboru: ${c.label}${rateNote}`;
+      LOG('info', 'video', `súbor s TC ${c.label} (${t.fps} fps)`);
+    } else { $('plInfo').textContent = `${file.name} – bez timecodu v súbore, zadajte začiatok ručne`; }
+  } catch (err) { $('plInfo').textContent = 'Timecode zo súboru sa nedal prečítať – zadajte ho ručne.'; }
+  status('Timecode ide podľa prehrávača.');
+}
+function ytId(u) {
+  const m = /(?:youtube\.com\/(?:watch\?.*?v=|embed\/|shorts\/|live\/)|youtu\.be\/)([\w-]{11})/.exec(u);
+  return m ? m[1] : null;
+}
+function plOpenUrl(u) {
+  u = String(u || '').trim(); if (!u) return;
+  const id = ytId(u);
+  const v = $('plVideo');
+  if (id) {
+    v.pause(); v.removeAttribute('src'); v.load();
+    pl.yt = { t: 0, at: performance.now(), playing: false, rate: 1 };
+    $('plYt').src = `https://www.youtube.com/embed/${id}?enablejsapi=1&playsinline=1&rel=0`;
+    plShow('yt');
+    $('plInfo').textContent = 'YouTube – začiatok TC zadajte ručne';
+  } else {
+    $('plYt').src = 'about:blank';
+    v.src = u; plShow('video');
+    $('plInfo').textContent = 'Online video – začiatok TC zadajte ručne';
+  }
+  status('Timecode ide podľa prehrávača.');
+}
+// YouTube player state via its postMessage API (no external script needed)
+$('plYt').addEventListener('load', () => {
+  const w = $('plYt').contentWindow; if (!w || pl.kind !== 'yt') return;
+  const say = () => w.postMessage(JSON.stringify({ event: 'listening', id: 'tcl', channel: 'widget' }), '*');
+  say(); setTimeout(say, 500); setTimeout(say, 1500);
+});
+window.addEventListener('message', (e) => {
+  if (!/^https:\/\/www\.youtube(-nocookie)?\.com$/.test(e.origin) || pl.kind !== 'yt') return;
+  let d; try { d = typeof e.data === 'string' ? JSON.parse(e.data) : e.data; } catch (_) { return; }
+  const info = d && d.info; if (!info) return;
+  if (typeof info.currentTime === 'number') { pl.yt.t = info.currentTime; pl.yt.at = performance.now(); }
+  if (typeof info.playbackRate === 'number') pl.yt.rate = info.playbackRate;
+  if (typeof info.playerState === 'number') pl.yt.playing = info.playerState === 1;
+});
+$('btnPlayer').addEventListener('click', () => { $('player').classList.remove('hidden'); if (pl.kind) plSetOn(true); });
+$('plClose').addEventListener('click', () => { $('player').classList.add('hidden'); $('plVideo').pause(); plSetOn(false); status('Prehrávač zatvorený – timecode beží sám (freerun).'); });
+$('plFile').addEventListener('click', () => $('plInput').click());
+$('plInput').addEventListener('change', (e) => { plOpenFile(e.target.files[0]); e.target.value = ''; });
+$('plGo').addEventListener('click', () => plOpenUrl($('plUrl').value));
+$('plUrl').addEventListener('keydown', (e) => { if (e.key === 'Enter') plOpenUrl($('plUrl').value); });
+$('plStart').addEventListener('input', plStartFromInput);
+$('plUse').addEventListener('change', () => plSetOn(true));
+$('player').addEventListener('dragover', (e) => e.preventDefault());
+$('player').addEventListener('drop', (e) => { e.preventDefault(); const f = e.dataTransfer.files[0]; if (f) plOpenFile(f); });
+// drag the panel by its header
+(() => {
+  let d = null;
+  $('plHead').addEventListener('mousedown', (e) => { if (e.target.closest('button')) return; const r = $('player').getBoundingClientRect(); d = { x: e.clientX - r.left, y: e.clientY - r.top }; e.preventDefault(); });
+  window.addEventListener('mousemove', (e) => {
+    if (!d) return; const p = $('player');
+    p.style.left = Math.max(0, Math.min(window.innerWidth - 120, e.clientX - d.x)) + 'px';
+    p.style.top = Math.max(0, Math.min(window.innerHeight - 60, e.clientY - d.y)) + 'px';
+    p.style.right = 'auto'; p.style.bottom = 'auto';
+  });
+  window.addEventListener('mouseup', () => { d = null; });
+})();
 
 // ---------- TC sync from a camera (OCR of Tentacle Timebar / TC display) ----------
 const cam = { stream: null, busy: false, reads: [], lo: -Infinity, hi: Infinity, fr: [], running: false, canvas: document.createElement('canvas') };

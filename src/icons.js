@@ -29,6 +29,7 @@ const ICONS = {
   zero: '<path d="M4 12a8 8 0 1 0 2.4-5.7"/><path d="M4 4v4h4"/>',
   target: '<circle cx="12" cy="12" r="8.5"/><path d="M12 3.5v4"/><path d="M12 16.5v4"/><path d="M3.5 12h4"/><path d="M16.5 12h4"/>',
   chevron: '<path d="m7 10 5 5 5-5"/>',
+  film: '<rect x="3" y="4.5" width="18" height="15" rx="2"/><path d="M7 4.5v15"/><path d="M17 4.5v15"/><path d="M3 9h4"/><path d="M3 15h4"/><path d="M17 9h4"/><path d="M17 15h4"/>',
   doc: '<path d="M6.5 3h7l4 4v13.5a.5.5 0 0 1-.5.5H6.5a.5.5 0 0 1-.5-.5v-17A.5.5 0 0 1 6.5 3Z"/><path d="M13.5 3v4h4"/><path d="M9 12h6"/><path d="M9 16h6"/>'
 };
 function ico(name, cls) {

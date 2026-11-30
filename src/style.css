@@ -325,3 +325,23 @@ h2 > svg.ico, h3 > svg.ico{width:1em;height:1em;margin-right:.4em;opacity:.85}
 .libicon svg.ico{width:17px;height:17px;margin:0}
 .welcome-icon svg.ico{width:64px;height:64px;margin:0;stroke-width:1.2;opacity:.9}
 #netState svg.ico, #phoneCount svg.ico, #syncMode svg.ico{margin-right:.25em}
+
+/* ---- video player (TC from a file / online video) ---- */
+.player{position:fixed;right:16px;bottom:44px;width:440px;min-width:300px;min-height:260px;max-width:90vw;max-height:85vh;resize:both;overflow:auto;z-index:45;
+  background:var(--panel);border:1px solid var(--line);border-radius:12px;box-shadow:0 12px 40px rgba(0,0,0,.5);padding:10px;display:flex;flex-direction:column;gap:8px;box-sizing:border-box}
+.player.hidden{display:none}
+.player-head{display:flex;align-items:center;gap:8px;font-weight:700;font-size:13px;cursor:move;user-select:none}
+.player-head .grow{flex:1}
+.player-src{display:flex;gap:6px;align-items:center}
+.player-src input#plUrl{flex:1;min-width:0;font-size:13px;padding:5px 8px}
+.player-view{position:relative;flex:1;min-height:150px;background:#000;border-radius:8px;overflow:hidden}
+.player-view video,.player-view iframe{position:absolute;inset:0;width:100%;height:100%;border:0;background:#000}
+.player-view .hidden{display:none}
+.player-empty{position:absolute;inset:0;display:flex;align-items:center;justify-content:center;text-align:center;color:var(--muted);font-size:12px;padding:16px;line-height:1.5}
+.player-tc{display:flex;flex-wrap:wrap;gap:8px;align-items:center;font-size:12px}
+.player-tc input{width:110px;font-family:"SF Mono",Menlo,monospace;font-size:13px;padding:4px 6px}
+.player .set-check{margin:0}
+#plInput{display:none}
+.player{overflow-x:hidden}
+.player-src input#plUrl{flex:1 1 140px;width:auto}
+.player-tc label{display:flex;align-items:center;gap:6px;flex-wrap:wrap}

@@ -2,7 +2,7 @@
 <html lang="sk">
 <head>
 <meta charset="utf-8">
-<meta http-equiv="Content-Security-Policy" content="default-src 'self'; img-src 'self' data:; style-src 'self' 'unsafe-inline'; script-src 'self'">
+<meta http-equiv="Content-Security-Policy" content="default-src 'self'; img-src 'self' data: https:; media-src 'self' blob: https: http:; frame-src https://www.youtube.com https://www.youtube-nocookie.com; style-src 'self' 'unsafe-inline'; script-src 'self'">
 <title>Timecode Logger</title>
 <link rel="stylesheet" href="style.css">
 </head>
@@ -50,6 +50,7 @@
     </div>
     <div class="sync">
       <button id="btnCam" data-i="camera" title="Synchronizovať timecode z displeja Tentacle Timebar cez kameru Macu">Z kamery</button>
+      <button id="btnPlayer" data-i="film" title="Timecode z videa prehrávaného v aplikácii – súbor z počítača alebo online odkaz">Z videa</button>
       <button id="btnLtc" class="ltc-btn" title="Synchronizovať z Tentacle cez zvukový vstup (⌘L)"><span id="ltcDot" class="dot"></span> Tentacle (LTC)</button>
     </div>
   </div>
@@ -232,6 +233,23 @@
     <div class="set-row"><button id="setMore" class="small">Ďalšie nastavenia prepisu (Dante, kľúče, vstup)…</button></div>
     <div class="modal-btns"><button id="setCancel">Zrušiť</button><button id="setOk" class="primary">Uložiť</button></div>
   </div>
+</div>
+
+<div id="player" class="player hidden">
+  <div class="player-head" id="plHead"><span data-i="film">Timecode z videa</span><span class="grow"></span><button id="plClose" class="small" data-i="x" title="Zavrieť prehrávač – timecode znova beží sám (freerun)"></button></div>
+  <div class="player-src">
+    <button id="plFile" class="small" data-i="folder">Súbor…</button>
+    <input id="plUrl" placeholder="alebo odkaz na video (MP4, YouTube…)" spellcheck="false">
+    <button id="plGo" class="small">Načítať</button>
+    <input type="file" id="plInput" accept="video/*,.mov,.mp4,.m4v,.webm" class="hidden">
+  </div>
+  <div class="player-view"><video id="plVideo" controls playsinline></video><iframe id="plYt" class="hidden" allow="autoplay; encrypted-media; fullscreen" referrerpolicy="strict-origin-when-cross-origin"></iframe>
+    <div id="plEmpty" class="player-empty">Otvorte video súbor z počítača alebo vložte odkaz.<br>Timecode aplikácie potom ide podľa polohy prehrávača.</div></div>
+  <div class="player-tc">
+    <label>Začiatok videa (TC prvého snímku) <input id="plStart" value="00:00:00:00" spellcheck="false"></label>
+    <span id="plInfo" class="hint"></span>
+  </div>
+  <label class="set-check"><input type="checkbox" id="plUse" checked><span>Timecode aplikácie = poloha prehrávača</span></label>
 </div>
 
 <div id="formModal" class="modal hidden">

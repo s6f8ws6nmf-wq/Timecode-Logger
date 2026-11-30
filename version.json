@@ -1,6 +1,6 @@
 {
-  "version": "1.16.0",
-  "notes": "• Snímková frekvencia timecodu v Nastaveniach: 23,976 / 24 / 25 / 29,97 NDF aj DF / 30 / 48 / 50 / 59,94 NDF aj DF / 60 – platí pre celú knižnicu, exporty, web aj iPhone (TC Logger 1.6)\n• Aplikácia aj v angličtine (z 1.15.0)",
+  "version": "1.17.0",
+  "notes": "• Timecode z videa: tlačidlo „Z videa“ – otvorte súbor z počítača (MOV/MP4, TC sa načíta zo súboru) alebo online odkaz (MP4, YouTube); timecode aplikácie ide podľa prehrávača\n• Snímkové frekvencie 23,976–60 fps vrátane drop-frame (z 1.16.0)",
   "zip": {
     "x64": "https://media.githubusercontent.com/media/s6f8ws6nmf-wq/Timecode-Logger/main/download/Timecode-Logger-Intel.zip",
     "arm64": "https://media.githubusercontent.com/media/s6f8ws6nmf-wq/Timecode-Logger/main/download/Timecode-Logger-AppleSilicon.zip"

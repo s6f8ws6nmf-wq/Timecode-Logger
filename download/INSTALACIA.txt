@@ -223,3 +223,13 @@ SNÍMKOVÁ FREKVENCIA A JAZYK (od 1.16.0)
   telefón, web aj iPhone aplikácia (1.6) sa riadia frekvenciou z Macu.
 - Pri 23,976 / 29,97 NDF / 59,94 NDF beží timecode o 0,1 % pomalšie ako hodiny (rovnako ako kamera);
   "Čas dňa" ho zarovná s hodinami v okamihu stlačenia.
+
+TIMECODE Z VIDEA (od 1.17.0)
+- Tlačidlo "Z videa" vedľa "Z kamery" otvorí prehrávač. "Súbor…" (alebo pretiahnite video do okna)
+  otvorí video z počítača; timecode prvého snímku sa načíta zo súboru (MOV/MP4 s timecode stopou –
+  kamery, exporty z Avid/Premiere/Resolve). Ak súbor TC nemá, zadajte ho do poľa "Začiatok videa".
+- Online: vložte odkaz na MP4 alebo YouTube a dajte "Načítať"; začiatok TC zadajte ručne.
+- Kým je prehrávač otvorený, timecode aplikácie = začiatok videa + poloha prehrávača (pri pauze stojí),
+  takže ZAPÍSAŤ TC zapíše presne miesto vo videu. Zápisy z telefónu dostanú TC prehrávača pri príchode.
+- Prehrá to, čo vie prehrať Chrome: H.264/HEVC v MOV/MP4, WebM. ProRes ani MXF nie.
+- Zavretím prehrávača beží timecode znova sám (freerun).
