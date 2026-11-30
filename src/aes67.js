@@ -45,6 +45,7 @@ function parseSdp(text) {
 function createAes67({ onBlock, onStatus }) {
   const streams = new Map();      // key → { ...sdp, seen }
   let sap = null, rx = null, cur = null;
+  const sapSeen = { total: 0, sources: new Set() };
   let stats = { packets: 0, lastPacket: 0, bad: 0 };
 
   function startDiscovery() {
@@ -54,6 +55,7 @@ function createAes67({ onBlock, onStatus }) {
     sap.on('message', (msg, rinfo) => {
       // SAP header: V/A/R/T/E/C byte, auth len, msg id hash (2), origin (4 or 16), [auth], [payload type\0], payload
       if (msg.length < 8) return;
+      sapSeen.total++; sapSeen.sources.add(rinfo.address);
       const b0 = msg[0], deletion = (b0 >> 2) & 1, ipv6 = (b0 >> 4) & 1;
       let off = 4 + (ipv6 ? 16 : 4) + msg[1] * 4;
       let body = msg.slice(off).toString('utf8');
@@ -146,7 +148,56 @@ function createAes67({ onBlock, onStatus }) {
     return [];
   }
 
-  return { list, start, stop, addManual, findByIp, stats: () => ({ ...stats, running: !!rx, cfg: cur }) };
+  // ---- diagnostics for the connect dialog ----
+  function netInfo(ip) {
+    const toInt = (a) => a.split('.').reduce((n, x) => (n << 8) + Number(x), 0) >>> 0;
+    const out = [];
+    for (const [name, list] of Object.entries(os.networkInterfaces())) {
+      for (const a of list || []) {
+        if (!(a.family === 'IPv4' || a.family === 4) || a.internal) continue;
+        const same = ip ? ((toInt(a.address) & toInt(a.netmask)) >>> 0) === ((toInt(ip) & toInt(a.netmask)) >>> 0) : false;
+        out.push({ name, address: a.address, netmask: a.netmask, same });
+      }
+    }
+    return out;
+  }
+  // TCP probe: "refused" also proves the host is alive; timeout = not reachable (or silent)
+  function reach(ip) {
+    const tcp = require('net');
+    const one = (port) => new Promise((res) => {
+      const s = tcp.connect({ host: ip, port, timeout: 1500 });
+      const done = (v) => { try { s.destroy(); } catch (_) {} res(v); };
+      s.on('connect', () => done('yes'));
+      s.on('error', (e) => done(e.code === 'ECONNREFUSED' ? 'yes' : (e.code === 'EHOSTUNREACH' || e.code === 'ENETUNREACH' ? 'unreachable' : 'no')));
+      s.on('timeout', () => done('no'));
+    });
+    return Promise.all([80, 443, 8080].map(one)).then((r) => (r.includes('yes') ? 'yes' : r.includes('unreachable') ? 'unreachable' : 'no'));
+  }
+  function sapStats() { startDiscovery(); return { total: sapSeen.total, sources: [...sapSeen.sources] }; }
+  // listen to a stream for ms without disturbing the running receiver
+  function probe(cfg, ms = 2500) {
+    return new Promise((resolve) => {
+      const s = dgram.createSocket({ type: 'udp4', reuseAddr: true });
+      const bytes = cfg.encoding === 'L16' ? 2 : 3;
+      let packets = 0, peak = 0;
+      s.on('error', () => {});
+      s.on('message', (msg) => {
+        if (msg.length < 12 || (msg[0] >> 6) !== 2) return;
+        packets++;
+        const off = 12 + (msg[0] & 0x0f) * 4;
+        for (let p = off; p + bytes <= msg.length; p += bytes * 4) {
+          let v;
+          if (bytes === 3) { v = (msg[p] << 16) | (msg[p + 1] << 8) | msg[p + 2]; if (v & 0x800000) v -= 0x1000000; v /= 8388608; }
+          else v = msg.readInt16BE(p) / 32768;
+          if (Math.abs(v) > peak) peak = Math.abs(v);
+        }
+      });
+      s.bind(cfg.port, () => { joinAll(s, cfg.group); });
+      setTimeout(() => { try { s.close(); } catch (_) {} resolve({ packets, perSec: Math.round(packets / (ms / 1000)), peak }); }, ms);
+    });
+  }
+
+  return { list, start, stop, addManual, findByIp, netInfo, reach, sapStats, probe, stats: () => ({ ...stats, running: !!rx, cfg: cur }) };
 }
 
 module.exports = { createAes67, parseSdp };

@@ -198,36 +198,99 @@ $('src').addEventListener('change', (e) => { send({ type: 'aiPrefs', source: e.t
 $('engine').addEventListener('change', (e) => { send({ type: 'aiPrefs', engine: e.target.value }); showEngine(); });
 $('model').addEventListener('change', (e) => send({ type: 'aiPrefs', model: e.target.value }));
 $('aesRefresh').addEventListener('click', loadAes);
-// connect by the Dante device's IP address (or a multicast stream address)
+// connect by the Dante device's IP address – step by step with a progress bar and diagnosis
+const conn = { steps: [] };
+function cStart() {
+  $('conn').classList.remove('hidden'); $('csteps').innerHTML = ''; conn.steps = [];
+  $('cbarFill').className = ''; $('cbarFill').style.width = '0%'; $('devIpState').textContent = '';
+}
+function cProgress(pct, text) { $('cbarFill').style.width = pct + '%'; if (text) $('cstep').textContent = text; }
+function cStep(kind, title, detail) {   // kind: run | ok | warn | err
+  const li = document.createElement('li'); li.className = kind;
+  li.innerHTML = '<span class="i"></span><span><b></b> <span class="d"></span></span>';
+  li.querySelector('.i').textContent = { run: '⏳', ok: '✓', warn: '⚠', err: '✗' }[kind];
+  li.querySelector('b').textContent = title; li.querySelector('.d').textContent = detail || '';
+  $('csteps').appendChild(li); return li;
+}
+function cUpdate(li, kind, detail) { li.className = kind; li.querySelector('.i').textContent = { run: '⏳', ok: '✓', warn: '⚠', err: '✗' }[kind]; if (detail !== undefined) li.querySelector('.d').textContent = detail; }
+function cEnd(ok, text) { $('cbarFill').style.width = '100%'; $('cbarFill').className = ok ? 'ok' : 'err'; $('cstep').textContent = text; $('devIpGo').disabled = false; }
+
 async function connectIp() {
   const ip = $('devIp').value.trim();
-  const box = $('devIpState');
-  if (!/^\d{1,3}(\.\d{1,3}){3}$/.test(ip)) { box.className = 'ipstate err'; box.textContent = 'Zadajte IP adresu v tvare 192.168.1.50'; return; }
+  if (!/^\d{1,3}(\.\d{1,3}){3}$/.test(ip)) { $('devIpState').className = 'ipstate err'; $('devIpState').textContent = 'Zadajte IP adresu v tvare 192.168.1.50'; return; }
   try { localStorage.setItem('danteIp', ip); } catch (_) {}
+  $('devIpGo').disabled = true;
+  cStart();
   const first = Number(ip.split('.')[0]);
-  if (first >= 224 && first <= 239) {   // a multicast stream address typed directly
+  if (first >= 224 && first <= 239) {   // multicast stream address typed directly → skip device checks
+    cProgress(30, 'Nastavujem multicast stream…');
     await window.api.aes67Add({ group: ip, port: 5004, channels: 2, encoding: 'L24', rate: 48000, name: `Stream ${ip}` });
     await loadAes(); $('aesStream').value = `${ip}:5004`; $('aesStream').dispatchEvent(new Event('change'));
-    box.className = 'ipstate ok'; box.textContent = `Multicast ${ip}:5004 nastavený (L24, 48 kHz). Ak nepočuť zvuk, skontrolujte port a počet kanálov nižšie.`;
-    return;
+    return testAudio({ group: ip, port: 5004, encoding: 'L24' }, 60);
   }
-  box.className = 'ipstate'; box.textContent = `Hľadám AES67 streamy zo zariadenia ${ip}… (zariadenie ich ohlasuje každých pár sekúnd, môže to trvať do 30 s)`;
-  $('devIpGo').disabled = true;
-  const found = await window.api.aes67Find(ip);
-  $('devIpGo').disabled = false;
+
+  // 1) network of this Mac
+  cProgress(5, '1/4 Kontrolujem sieť Macu…');
+  const nets = await window.api.aes67Net(ip);
+  const same = nets.filter((n) => n.same);
+  if (!nets.length) {
+    cStep('err', 'Sieť Macu:', 'Mac nie je pripojený k žiadnej sieti. Zapojte sieťový kábel do switchu Dante siete.');
+    return cEnd(false, 'Nepripojené – Mac nemá sieť');
+  }
+  if (same.length) cStep('ok', 'Sieť Macu:', `${same[0].address} (${same[0].name}) je v rovnakej sieti ako ${ip}.`);
+  else cStep('warn', 'Sieť Macu:', `Mac má adresu ${nets.map((n) => n.address).join(', ')} – nie je v sieti zariadenia ${ip}. Pripojte Mac káblom do switchu Dante siete (alebo do rovnakej VLAN).`);
+
+  // 2) is the device there?
+  cProgress(15, '2/4 Overujem, či zariadenie odpovedá…');
+  const r = await window.api.aes67Reach(ip);
+  if (r === 'yes') cStep('ok', 'Zariadenie:', `${ip} odpovedá.`);
+  else if (r === 'unreachable') cStep('err', 'Zariadenie:', `${ip} je z tohto Macu nedostupné (iná sieť). Skontrolujte kábel a IP adresu.`);
+  else cStep('warn', 'Zariadenie:', `${ip} neodpovedá na test – to pri Dante zariadeniach nemusí byť chyba, pokračujem.`);
+
+  // 3) SAP announcements – up to 30 s with a moving bar
+  cProgress(25, '3/4 Hľadám AES67 stream zo zariadenia…');
+  const li = cStep('run', 'Ohlásenia streamov:', 'čakám na ohlásenie (zariadenia ho posielajú každých pár sekúnd)…');
+  const t0 = Date.now(); let found = [];
+  while (Date.now() - t0 < 30000) {
+    found = await window.api.aes67Find(ip, 1000);
+    if (found.length) break;
+    const sec = Math.round((Date.now() - t0) / 1000);
+    cProgress(25 + sec * 1.5, `3/4 Hľadám AES67 stream zo zariadenia… ${sec} / 30 s`);
+    const sap = await window.api.aes67Sap();
+    cUpdate(li, 'run', sap.total ? `do Macu prichádzajú ohlásenia z ${sap.sources.join(', ')}, zatiaľ nie z ${ip}…` : 'zatiaľ žiadne ohlásenie nedorazilo…');
+  }
   if (!found.length) {
-    box.className = 'ipstate err';
-    box.innerHTML = `Zo zariadenia <b>${ip}</b> neprichádza žiadny AES67 stream. Skontrolujte:<br>
-      1. Mac je v tej istej sieti ako Dante (kábel do switchu Dante siete / rovnaká VLAN).<br>
-      2. V Dante Controlleri: zariadenie → Device View → <b>AES67 Config: Enabled</b> (reštart zariadenia).<br>
-      3. V Dante Controlleri: <b>Create Multicast Flow</b> so zaškrtnutým <b>AES67</b> a kanálmi s mixom.`;
-    return;
+    const sap = await window.api.aes67Sap();
+    if (sap.total) {
+      cUpdate(li, 'err', `Mac vidí AES67 streamy z ${sap.sources.join(', ')}, ale nie z ${ip}. Na tomto zariadení chýba AES67 stream: v Dante Controlleri zapnite AES67 Config: Enabled (reštart) a vytvorte Multicast Flow so zaškrtnutým AES67. Alebo vyberte stream zo zoznamu nižšie.`);
+      await loadAes();
+    } else {
+      cUpdate(li, 'err', `Do Macu nedorazilo žiadne AES67 ohlásenie. Buď Mac nie je v Dante sieti, alebo na zariadení nie je zapnutý AES67 / vytvorený Multicast Flow (Dante Controller → Device View → AES67 Config → Enabled, potom Create Multicast Flow s AES67).`);
+    }
+    return cEnd(false, 'Nepripojené – stream sa nenašiel');
   }
   await loadAes();
   const best = found.slice().sort((a, b) => b.channels - a.channels)[0];
   $('aesStream').value = best.key; $('aesStream').dispatchEvent(new Event('change'));
-  box.className = 'ipstate ok';
-  box.textContent = `Pripojené: ${found.length === 1 ? 'stream' : found.length + ' streamy, vybraný'} „${best.name || best.group}“ (${best.channels} kan.). Vyberte kanál s mixom a spustite prepis.`;
+  cUpdate(li, 'ok', `nájdený „${best.name || best.group}“ – ${best.channels} kanálov, ${best.encoding}/${Math.round(best.rate / 1000)} kHz (${best.group}:${best.port}).`);
+  return testAudio(best, 70);
+}
+
+// 4) do audio packets really arrive?
+async function testAudio(s, startPct) {
+  cProgress(startPct, '4/4 Overujem, či prichádza zvuk…');
+  const li = cStep('run', 'Zvuk:', 'počúvam 3 sekundy…');
+  let tick = startPct; const iv = setInterval(() => { tick = Math.min(97, tick + 4); cProgress(tick); }, 300);
+  const p = await window.api.aes67Probe({ group: s.group, port: s.port, encoding: s.encoding }, 3000);
+  clearInterval(iv);
+  if (!p.packets) {
+    cUpdate(li, 'err', 'Stream je ohlásený, ale zvukové dáta do Macu neprichádzajú. Väčšinou ide o sieť: multicast blokuje switch alebo Wi‑Fi (IGMP snooping / iná VLAN). Pripojte Mac káblom priamo do switchu Dante siete.');
+    return cEnd(false, 'Nepripojené – neprichádzajú zvukové dáta');
+  }
+  const db = p.peak > 0 ? Math.round(20 * Math.log10(p.peak)) : -99;
+  if (p.peak < 0.001) cUpdate(li, 'warn', `dáta prichádzajú (${p.perSec} paketov/s), ale je ticho. Skontrolujte, či je na vybranom kanáli mix.`);
+  else cUpdate(li, 'ok', `prichádza ${p.perSec} paketov/s, úroveň ${db} dBFS.`);
+  cEnd(true, '✓ Pripojené k Dante – vyberte kanál s mixom a kliknite Hotovo → ▶ Spustiť');
 }
 $('devIpGo').addEventListener('click', connectIp);
 $('devIp').addEventListener('keydown', (e) => { if (e.key === 'Enter') { e.preventDefault(); connectIp(); } });

@@ -73,7 +73,18 @@ kbd{font:11px Menlo,monospace;border:1px solid var(--line);border-radius:4px;pad
 .box p{font-size:12px;color:var(--muted);line-height:1.45}
 .btns{display:flex;justify-content:flex-end;gap:8px;margin-top:10px}
 .primary{background:var(--blue);border-color:var(--blue)}
-.ipstate{font-size:12px;margin:-4px 0 8px 150px;color:var(--muted);line-height:1.45}
+.ipstate{font-size:12px;margin:-4px 0 8px 0;color:var(--muted);line-height:1.45}
+.conn{background:#0b0d11;border:1px solid var(--line);border-radius:8px;padding:10px 12px;margin:4px 0 10px}
+.conn.hidden{display:none}
+.cbar{height:10px;background:#000;border-radius:5px;overflow:hidden;border:1px solid var(--line)}
+.cbar div{height:100%;width:0;background:var(--blue);transition:width .3s}
+.cbar div.ok{background:var(--green)}.cbar div.err{background:#ff9f0a}
+.cstep{font-size:13px;margin:7px 0 4px;font-weight:600}
+.csteps{margin:0;padding-left:0;list-style:none;font-size:12px;line-height:1.55}
+.csteps li{display:flex;gap:8px}
+.csteps li .i{width:16px;flex:none;text-align:center}
+.csteps li .d{color:var(--muted)}
+.csteps li.ok .i{color:var(--green)}.csteps li.warn .i{color:#ffd60a}.csteps li.err .i{color:#ff6b5f}
 .ipstate.ok{color:var(--green)}.ipstate.err{color:#ff9f0a}
 </style>
 </head>
@@ -122,6 +133,11 @@ kbd{font:11px Menlo,monospace;border:1px solid var(--line);border-radius:4px;pad
     </div>
     <div id="srcAes" style="display:none">
       <div class="row"><span>IP adresa Dante zariadenia</span><input id="devIp" placeholder="napr. 192.168.1.50" inputmode="decimal"><button id="devIpGo" class="primary">Pripojiť</button></div>
+      <div id="conn" class="conn hidden">
+        <div class="cbar"><div id="cbarFill"></div></div>
+        <div id="cstep" class="cstep"></div>
+        <ol id="csteps" class="csteps"></ol>
+      </div>
       <div id="devIpState" class="ipstate"></div>
       <label class="row"><span>Stream</span><select id="aesStream"></select><button id="aesRefresh" title="Hľadať znova">↻</button></label>
       <label class="row"><span>Kanál streamu</span><select id="aesChan"></select></label>
