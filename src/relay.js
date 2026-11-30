@@ -26,7 +26,7 @@ function decrypt(keyBuf, b64) {
   return JSON.parse(Buffer.concat([d.update(ct), d.final()]).toString('utf8'));
 }
 
-function createRelay({ topic, keyB64, lastId, onOps, onStatus, onLastId }) {
+function createRelay({ topic, keyB64, lastId, onOps, onStatus, onLastId, onRequest }) {
   const key = Buffer.from(keyB64, 'base64');
   const base = new URL(RELAY_BASE);
   const lib = base.protocol === 'http:' ? http : https;
@@ -45,6 +45,22 @@ function createRelay({ topic, keyB64, lastId, onOps, onStatus, onLastId }) {
     since = m.id; onLastId && onLastId(m.id);
     let msg; try { msg = decrypt(key, m.message); } catch (_) { return; }   // not ours / tampered
     if (msg.from === 'phone' && msg.kind === 'ops' && Array.isArray(msg.ops)) onOps(msg.ops, 'relay');
+    // request/response (project browser). Old requests replayed after a restart are ignored.
+    if (msg.from === 'phone' && msg.kind === 'req' && onRequest && typeof msg.id === 'string' && typeof msg.path === 'string' &&
+        (!m.time || Math.abs(Date.now() / 1000 - m.time) < 90)) {
+      handleRequest(msg);
+    }
+  }
+
+  async function handleRequest(msg) {
+    let r;
+    try { r = await onRequest(msg.method === 'POST' ? 'POST' : 'GET', msg.path, msg.body || {}); } catch (err) { r = { code: 500, obj: { error: String(err) } }; }
+    // ntfy keeps messages under 4 KB inline – split bigger answers into parts
+    const text = Buffer.from(JSON.stringify(r.obj), 'utf8').toString('base64');   // data parts are base64 of UTF-8 JSON
+    const CH = 2000, parts = Math.max(1, Math.ceil(text.length / CH));
+    for (let i = 0; i < parts; i++) {
+      await publish({ from: 'mac', kind: 'res', id: msg.id.slice(0, 40), code: r.code, part: i, parts, data: text.slice(i * CH, (i + 1) * CH) });
+    }
   }
 
   function subscribe() {

@@ -17,7 +17,7 @@ const STATIC = {
   '/m/manifest.json': ['manifest.json', 'application/manifest+json']
 };
 
-function createPhoneServer({ tokenFile, onOps, onClients }) {
+function createPhoneServer({ tokenFile, onOps, onClients, projects }) {
   let cfg = {};
   try { cfg = JSON.parse(fs.readFileSync(tokenFile, 'utf8')) || {}; } catch (_) {}
   let changed = false;
@@ -112,8 +112,38 @@ function createPhoneServer({ tokenFile, onOps, onClients }) {
       });
       return;
     }
+    if (p.startsWith('/api/projects')) {
+      let body = '';
+      req.on('data', (c) => { body += c; if (body.length > 1e5) req.destroy(); });
+      req.on('end', async () => {
+        let b = {};
+        if (body) { try { b = JSON.parse(body); } catch (_) { return json(res, 400, { error: 'bad json' }); } }
+        const r = await projectsApi(req.method, p, b);
+        json(res, r.code, r.obj);
+      });
+      return;
+    }
     json(res, 404, { error: 'unknown' });
   });
+
+  // Project browser API – shared by HTTP and the encrypted internet relay.
+  async function projectsApi(method, p, b) {
+    if (!projects) return { code: 404, obj: { error: 'unknown' } };
+    const str = (v, n) => (typeof v === 'string' ? v.slice(0, n) : '');
+    try {
+      if (p === '/api/projects' && method === 'GET') return { code: 200, obj: await projects.list() };
+      const m = p.match(/^\/api\/projects\/([a-z0-9]{1,40})$/);
+      if (m && method === 'GET') {
+        const d = await projects.detail(m[1]);
+        return d ? { code: 200, obj: d } : { code: 404, obj: { error: 'Projekt sa nenašiel.' } };
+      }
+      if (p === '/api/projects/open' && method === 'POST') return { code: 200, obj: await projects.open(str(b.id, 40), str(b.by, 40)) };
+      if (p === '/api/projects/new' && method === 'POST') {
+        return { code: 200, obj: await projects.create({ project: str(b.project, 120), sequence: str(b.sequence, 120), day: str(b.day, 60) }, str(b.by, 40)) };
+      }
+    } catch (err) { return { code: 500, obj: { error: String(err && err.message || err) } }; }
+    return { code: 404, obj: { error: 'unknown' } };
+  }
 
   function listen(p, tries = 0) {
     return new Promise((resolve) => {
@@ -150,6 +180,7 @@ function createPhoneServer({ tokenFile, onOps, onClients }) {
     saveLastId(id) { cfg.lastId = id; clearTimeout(this._t); this._t = setTimeout(saveCfg, 2000); },
     addresses: () => (port ? addresses().map((a) => `${a.address}:${port}`) : []),
     get clientCount() { return clients.size; },
+    projectsApi,
     setState(s) { state = { ...state, ...s }; broadcast(); },
     urls() { return port ? addresses().map((a) => ({ ...a, url: `http://${a.address}:${port}/m?t=${token}#r=${cfg.topic}&k=${keyUrl}` })) : []; },
     stop() { try { server.close(); } catch (_) {} for (const r of clients) { try { r.end(); } catch (_) {} } }

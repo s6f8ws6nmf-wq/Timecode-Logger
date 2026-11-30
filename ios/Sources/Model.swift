@@ -169,8 +169,12 @@ final class Store: ObservableObject {
     private var relayTask: Task<Void, Never>?
     private var flushing = false
     private var timer: Timer?
+    // project browser: answers to requests sent over the internet relay, by request id
+    var relayParts: [String: [Int: String]] = [:]
+    var relayPartCount: [String: Int] = [:]
+    var relayCode: [String: Int] = [:]
 
-    private let quick: URLSession = {
+    let quick: URLSession = {
         let c = URLSessionConfiguration.ephemeral
         c.timeoutIntervalForRequest = 6; c.timeoutIntervalForResource = 10
         c.waitsForConnectivity = false
@@ -353,15 +357,18 @@ final class Store: ObservableObject {
     private func persistLocal() { save("myEntries", myEntries); save("queue", queue) }
 
     // MARK: export (TXT / Avid markers / CSV) – same formats as the Mac app
-    var exportBase: String {
+    var exportBase: String { Store.exportBase(sequence, day, project) }
+    static func exportBase(_ sequence: String, _ day: String, _ project: String) -> String {
         let parts = [sequence, day, project].map { $0.trimmingCharacters(in: .whitespaces) }.filter { !$0.isEmpty }
         let s = parts.isEmpty ? "TC Logger" : parts.joined(separator: "_")
         return s.replacingOccurrences(of: "/", with: "-").replacingOccurrences(of: ":", with: "-")
     }
-    func exportFile(_ kind: String) -> URL? {
-        let list = allEntries.sorted { TC.frames($0.tc) < TC.frames($1.tc) }
+    /// Export of the current project, or (project browser) of any project given by its entries and names.
+    func exportFile(_ kind: String, entries given: [Entry]? = nil, project pj: String? = nil, sequence sq: String? = nil, day dy: String? = nil) -> URL? {
+        let project = pj ?? self.project, sequence = sq ?? self.sequence, day = dy ?? self.day
+        let list = (given ?? allEntries).sorted { TC.frames($0.tc) < TC.frames($1.tc) }
         let clean = { (s: String) in s.replacingOccurrences(of: "\t", with: " ").replacingOccurrences(of: "\n", with: " ").trimmingCharacters(in: .whitespaces) }
-        var text = "", name = exportBase, ext = "txt"
+        var text = "", name = Store.exportBase(sequence, day, project), ext = "txt"
         switch kind {
         case "avid":
             let colors = ["red", "green", "blue", "cyan", "magenta", "yellow", "white", "black"]
@@ -423,7 +430,7 @@ final class Store: ObservableObject {
         if queue.contains(where: { $0.cid == c.id }) { Task { await flush() } }
     }
 
-    private func basesToTry(_ c: Connection) -> [String] {
+    func basesToTry(_ c: Connection) -> [String] {
         var h = c.bases
         if let a = activeHost { h.removeAll { $0 == a }; h.insert(a, at: 0) }
         return Array(h.prefix(4))
@@ -528,8 +535,16 @@ final class Store: ObservableObject {
                               (m["event"] as? String) == "message",
                               let id = m["id"] as? String, let body = m["message"] as? String else { continue }
                         lastRelayIds[c.id] = id; save("lastRelayIds", lastRelayIds)
-                        guard let plain = Box.open(body, keyB64: key),
-                              let s = try? JSONDecoder().decode(MacState.self, from: plain),
+                        guard let plain = Box.open(body, keyB64: key) else { continue }
+                        if let r = try? JSONDecoder().decode(RelayAnswer.self, from: plain), r.from == "mac", r.kind == "res" {
+                            var p = relayParts[r.id] ?? [:]
+                            p[r.part] = r.data
+                            relayParts[r.id] = p
+                            relayPartCount[r.id] = r.parts
+                            relayCode[r.id] = r.code
+                            continue
+                        }
+                        guard let s = try? JSONDecoder().decode(MacState.self, from: plain),
                               s.from == "mac", s.kind == "state" else { continue }
                         apply(small: s)
                         if let a = s.addrs, !a.isEmpty, let i = connections.firstIndex(where: { $0.id == c.id }) {

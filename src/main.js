@@ -1,6 +1,7 @@
 const { app, BrowserWindow, ipcMain, dialog, Menu, shell, net, systemPreferences, screen } = require('electron');
 const path = require('path');
 const fs = require('fs');
+const crypto = require('crypto');
 const QRCode = require('qrcode');
 const os = require('os');
 const { createLogger } = require('./logger');
@@ -12,6 +13,7 @@ const log = createLogger(app.getPath('logs'));
 process.on('uncaughtException', (e) => { log.error('main', 'uncaughtException: ' + (e && e.stack || e)); });
 process.on('unhandledRejection', (e) => { log.error('main', 'unhandledRejection: ' + (e && e.stack || e)); });
 const { createPhoneServer } = require('./phone-server');
+const { createProjects } = require('./projects');
 const { createRelay } = require('./relay');
 const { createAI } = require('./ai');
 const { createAes67 } = require('./aes67');
@@ -169,6 +171,7 @@ ipcMain.handle('save-project', async (_e, { data, filePath, saveAs, suggestedNam
     target = r.filePath;
   }
   fs.writeFileSync(target, JSON.stringify(data, null, 2), 'utf8');
+  if (projects) projects.remember(target, data);
   return { ok: true, filePath: target };
 });
 
@@ -181,6 +184,7 @@ ipcMain.handle('open-project', async () => {
   if (r.canceled || !r.filePaths.length) return { ok: false };
   try {
     const data = JSON.parse(fs.readFileSync(r.filePaths[0], 'utf8'));
+    if (projects) projects.remember(r.filePaths[0], data);
     return { ok: true, data, filePath: r.filePaths[0] };
   } catch (err) {
     dialog.showErrorBox('Chyba', 'Súbor sa nepodarilo načítať:\n' + err.message);
@@ -290,9 +294,64 @@ ipcMain.on('tw-cmd', (_e, cmd) => { if (win) win.webContents.send('tw-cmd', cmd)
 ipcMain.on('tw-state', (_e, st) => { if (tw) tw.webContents.send('tw-state', st); });
 ipcMain.on('open-tw', () => openTranscriptWindow());
 
+// ---- Project browser (phone) ----
+let projects = null;
+const remoteWaits = new Map();
+function askRenderer(msg) {
+  return new Promise((resolve) => {
+    if (!win) return resolve({ ok: false, error: 'Okno aplikácie nie je otvorené.' });
+    const reqId = crypto.randomBytes(6).toString('hex');
+    const t = setTimeout(() => { remoteWaits.delete(reqId); resolve({ ok: false, error: 'Mac neodpovedal.' }); }, 20000);
+    remoteWaits.set(reqId, ({ reqId: _id, ...r }) => { clearTimeout(t); resolve(r); });
+    win.webContents.send('remote-project', { ...msg, reqId });
+  });
+}
+ipcMain.on('remote-project-done', (_e, r) => { const f = r && remoteWaits.get(r.reqId); if (f) { remoteWaits.delete(r.reqId); f(r); } });
+ipcMain.handle('default-project-path', (_e, base) => projects.defaultPath(base));
+const liveEntries = () => (liveState.entries || []).map(({ uid, tc, label, note, src, by }) => ({ uid, tc, label, note, src, by }));
+const projectsForPhone = {
+  async list() {
+    const cur = liveState.filePath ? projects.idOf(liveState.filePath) : null;
+    const list = projects.all().map(({ path: _p, ...x }) => (x.id === cur ? { ...x, current: true, count: (liveState.entries || []).length } : x));
+    const out = { current: cur || 'current', projects: list };
+    if (!cur) {
+      out.projects.unshift({ id: 'current', name: liveState.project || 'Nový projekt', sequence: liveState.sequence || '', day: liveState.day || '',
+        modified: new Date().toISOString(), count: (liveState.entries || []).length, current: true, unsaved: true });
+    }
+    return out;
+  },
+  async detail(id) {
+    const curId = liveState.filePath ? projects.idOf(liveState.filePath) : 'current';
+    if (id === 'current' || id === curId) {
+      return { id: curId, name: liveState.project || '', sequence: liveState.sequence || '', day: liveState.day || '', current: true, entries: liveEntries() };
+    }
+    const p = projects.byId(id);
+    if (!p) return null;
+    const d = projects.read(p.path);
+    return { id, name: d.name || p.name, sequence: d.sequence || '', day: d.shootDay || '', current: false,
+      entries: (d.entries || []).map(({ uid, tc, label, note, src, by }, i) => ({ uid: uid || 'f' + i, tc: tc || '00:00:00:00', label: label || '', note: note || '', src: src || 'mac', by: by || '' })) };
+  },
+  async open(id, by) {
+    const p = projects.byId(id);
+    if (!p) return { ok: false, error: 'Projekt sa nenašiel.' };
+    let data; try { data = projects.read(p.path); } catch (err) { return { ok: false, error: 'Súbor sa nedá načítať.' }; }
+    log.info('projekt', `telefón (${by || '?'}) otvára projekt ${p.name}`);
+    return askRenderer({ action: 'open', filePath: p.path, data, by });
+  },
+  async create(fields, by) {
+    if (!fields.project && !fields.sequence) return { ok: false, error: 'Zadajte názov projektu.' };
+    log.info('projekt', `telefón (${by || '?'}) zakladá nový projekt`);
+    return askRenderer({ action: 'new', fields, by });
+  }
+};
+
 // ---- iPhone companion ----
+let liveState = {};
 ipcMain.on('push-state', (_e, s) => {
-  if (phone) phone.setState(s);
+  liveState = s;
+  // the phone gets a project id, never the local file path
+  const { filePath: fp, ...pub } = s;
+  if (phone) phone.setState({ ...pub, projectId: fp && projects ? projects.idOf(fp) : 'current' });
   if (relay && phone) {
     const { offsetMs, labels, project, sequence, day } = s;
     relay.publishState({ offsetMs, labels, project, sequence, day, tzOffsetMin: new Date().getTimezoneOffset(), addrs: phone.addresses() });
@@ -426,8 +485,10 @@ app.whenReady().then(async () => {
   if (twCfg().open) setTimeout(openTranscriptWindow, 800);
   ai = createAI({ file: path.join(app.getPath('userData'), 'ai.json') });
   lw = createLocalWhisper({ userData: app.getPath('userData'), resourcesPath: process.resourcesPath, devVendorDir: path.join(__dirname, '..', 'vendor', 'whisper'), fetchImpl: (u, o) => net.fetch(u, o), log });
+  projects = createProjects({ file: path.join(app.getPath('userData'), 'recent-projects.json'), docsDir: path.join(app.getPath('documents'), 'Timecode Logger'), log });
   phone = createPhoneServer({
     tokenFile: path.join(app.getPath('userData'), 'phone.json'),
+    projects: projectsForPhone,
     onOps: (ops) => { if (win) win.webContents.send('remote-ops', ops); },
     onClients: (n) => { log.info('phone', 'pripojené zariadenia: ' + n); if (win) win.webContents.send('phone-clients', n); }
   });
@@ -438,7 +499,8 @@ app.whenReady().then(async () => {
     topic: rc.topic, keyB64: rc.key, lastId: rc.lastId,
     onOps: (ops) => { if (win) win.webContents.send('remote-ops', ops); },
     onStatus: (st) => { relayStatus = st; log.info('relay', 'internet: ' + st); if (win) win.webContents.send('relay-status', st); },
-    onLastId: (id) => phone.saveLastId(id)
+    onLastId: (id) => phone.saveLastId(id),
+    onRequest: (method, p, body) => phone.projectsApi(method, p, body)
   });
   setTimeout(() => checkForUpdates(false), 8000);
   setInterval(() => checkForUpdates(false), 6 * 3600 * 1000);

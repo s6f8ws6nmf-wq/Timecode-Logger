@@ -149,6 +149,7 @@ struct MainView: View {
     @State private var editing: EditTarget?
     @State private var flashID = UUID()
     @State private var showConnections = false
+    @State private var showProjects = false
     @State private var toDelete: Entry?
     @State private var shareURL: ShareItem?
     @State private var askName = false
@@ -187,6 +188,7 @@ struct MainView: View {
         .background(Color.bg.ignoresSafeArea())
         .sheet(item: $editing) { t in EditSheet(target: t).environmentObject(store) }
         .sheet(isPresented: $showConnections) { ConnectionsView().environmentObject(store) }
+        .sheet(isPresented: $showProjects) { ProjectsView().environmentObject(store) }
         .sheet(item: $shareURL) { item in ShareSheet(items: [item.url]) }
         .alert("Vaše meno", isPresented: $askName) {
             TextField("napr. Peter", text: $nameDraft)
@@ -200,7 +202,7 @@ struct MainView: View {
 
     private var header: some View {
         HStack(spacing: 6) {
-            Button { showConnections = true } label: {
+            Button { showProjects = true } label: {
                 HStack(spacing: 4) {
                     Text([store.sequence, store.day, store.project].filter { !$0.isEmpty }.joined(separator: " · ").ifEmpty(store.active?.name ?? "TC Logger"))
                         .font(.subheadline.bold()).lineLimit(1)
@@ -220,7 +222,8 @@ struct MainView: View {
                     Button("Avid markery (TXT)") { share("avid") }
                     Button("Tabuľka (CSV / Excel)") { share("csv") }
                 } label: { Label("Exportovať…", systemImage: "square.and.arrow.up") }
-                Button { showConnections = true } label: { Label("Pripojenia a projekty…", systemImage: "link") }
+                Button { showProjects = true } label: { Label("Projekty na Macu…", systemImage: "folder") }
+                Button { showConnections = true } label: { Label("Pripojenia…", systemImage: "link") }
                 Button { nameDraft = store.myName; askName = true } label: { Label(store.myName.isEmpty ? "Moje meno…" : "Meno: \(store.myName)", systemImage: "person") }
                 Toggle("Obrazovka nezhasína", isOn: $store.keepAwake)
                 Button("Vymazať odoslané zo zoznamu") { store.clearHistory() }

@@ -449,7 +449,10 @@ async function openProject() {
   if (!(await confirmDiscard())) return;
   const r = await window.api.openProject();
   if (!r.ok) return;
-  const d = r.data || {};
+  applyProjectData(r.data || {}, r.filePath);
+  status('Otvorené: ' + filePath);
+}
+function applyProjectData(d, path) {
   entries = (d.entries || []).map((e) => ({ id: nextId++, uid: e.uid || newUid(), src: e.src, by: e.by || '', tc: framesToTc(parseTc(e.tc) ?? 0), label: e.label || '', note: e.note || '' }));
   $('projectName').value = d.name || 'Projekt';
   $('sequenceName').value = d.sequence || ''; $('shootDay').value = d.shootDay || '';
@@ -457,9 +460,44 @@ async function openProject() {
   suggestions = (d.suggestions || []).filter((s) => parseTc(s.tc) !== null).map((s) => ({ id: aiNextId++, f: parseTc(s.tc), tc: s.tc, kind: s.kind || 'iné', note: s.note || '', state: s.state || 'new' }));
   renderTranscript(); renderSuggestions();
   created = d.created || new Date().toISOString();
-  filePath = r.filePath;
-  render(); setDirty(false); status('Otvorené: ' + filePath);
+  filePath = path || null;
+  render(); setDirty(false);
 }
+
+// ---------- Project switching from the phone (project browser) ----------
+// The current project is always saved first – to its file, or (if it was never saved and has
+// entries) to ~/Documents/Timecode Logger – so nothing is lost when someone switches remotely.
+async function autosaveCurrent() {
+  document.activeElement && document.activeElement.blur();
+  if (!filePath && !entries.length) return true;
+  if (!filePath) filePath = await window.api.defaultProjectPath(exportBase());
+  else if (!dirty) return true;
+  const r = await window.api.saveProject({ data: projectData(), filePath, saveAs: false, suggestedName: exportBase() });
+  if (r.ok) { filePath = r.filePath; setDirty(false); LOG('info', 'projekt', 'automaticky uložený pred prepnutím: ' + filePath); }
+  return !!r.ok;
+}
+async function handleRemoteProject(m) {
+  const done = (r) => window.api.remoteProjectDone({ reqId: m.reqId, ...r });
+  try {
+    if (!(await autosaveCurrent())) return done({ ok: false, error: 'Aktuálny projekt sa nepodarilo uložiť.' });
+    const who = m.by ? `📱 ${m.by}` : '📱 Telefón';
+    if (m.action === 'open') {
+      applyProjectData(m.data || {}, m.filePath);
+      status(`${who} otvoril projekt: ${projectName()}`);
+    } else if (m.action === 'new') {
+      const f = m.fields || {};
+      applyProjectData({ name: f.project || 'Nový projekt', sequence: f.sequence || '', shootDay: f.day || '' }, null);
+      filePath = await window.api.defaultProjectPath(exportBase());
+      const r = await window.api.saveProject({ data: projectData(), filePath, saveAs: false, suggestedName: exportBase() });
+      if (!r.ok) return done({ ok: false, error: 'Nový projekt sa nepodarilo uložiť.' });
+      filePath = r.filePath; setDirty(false);
+      status(`${who} založil nový projekt: ${exportBase()}`);
+    }
+    pushState();
+    done({ ok: true, name: projectName(), sequence: sequenceName(), day: shootDay() });
+  } catch (err) { done({ ok: false, error: String(err && err.message || err) }); }
+}
+if (window.api && window.api.onRemoteProject) window.api.onRemoteProject(handleRemoteProject);
 
 // ---------- Set TC modal ----------
 function openSetTc() {
@@ -585,7 +623,7 @@ function pushState() {
   pushTimer = setTimeout(() => {
     window.api.pushState({
       offsetMs, labels: labels.slice(),
-      project: $('projectName').value.trim(), sequence: sequenceName(), day: shootDay(),
+      project: $('projectName').value.trim(), sequence: sequenceName(), day: shootDay(), filePath: filePath || null,
       entries: entries.map(({ uid, tc, label, note, src, by }) => ({ uid, tc, label: label || '', note: note || '', src: src || 'mac', by: by || '' }))
     });
   }, 80);
