@@ -1,0 +1,88 @@
+name: whisper.cpp – offline prepis pre macOS
+
+on:
+  push:
+    branches: [main]
+    paths: ['.github/workflows/whisper.yml']
+  workflow_dispatch: {}
+
+permissions:
+  contents: write
+
+env:
+  WHISPER_TAG: v1.9.6
+
+jobs:
+  build:
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - arch: x64
+            runner: macos-15-intel
+            flags: -DGGML_METAL=OFF -DGGML_NATIVE=OFF -DGGML_AVX=ON -DGGML_AVX2=ON -DGGML_FMA=ON -DGGML_F16C=ON -DCMAKE_OSX_ARCHITECTURES=x86_64
+          - arch: arm64
+            runner: macos-15
+            flags: -DGGML_METAL=ON -DGGML_METAL_EMBED_LIBRARY=ON -DGGML_NATIVE=OFF -DCMAKE_OSX_ARCHITECTURES=arm64
+    runs-on: ${{ matrix.runner }}
+    steps:
+      - name: Build whisper-server (${{ matrix.arch }})
+        run: |
+          git clone --depth 1 --branch "$WHISPER_TAG" https://github.com/ggml-org/whisper.cpp wcpp
+          cd wcpp
+          cmake -B build -DCMAKE_BUILD_TYPE=Release -DBUILD_SHARED_LIBS=OFF -DWHISPER_BUILD_EXAMPLES=ON \
+            -DWHISPER_BUILD_TESTS=OFF -DWHISPER_SDL2=OFF -DCMAKE_OSX_DEPLOYMENT_TARGET=11.0 ${{ matrix.flags }}
+          cmake --build build -j 4 --config Release --target whisper-server
+          ls -la build/bin
+          cp build/bin/whisper-server ../whisper-server-${{ matrix.arch }}
+          cd ..
+          strip whisper-server-${{ matrix.arch }} || true
+          otool -L whisper-server-${{ matrix.arch }}
+          otool -l whisper-server-${{ matrix.arch }} | grep -A4 LC_BUILD_VERSION | head -6
+          lipo -info whisper-server-${{ matrix.arch }}
+
+      - name: Real test – Slovak speech through the server exactly like the app calls it
+        run: |
+          curl -sL -o model.bin https://huggingface.co/ggerganov/whisper.cpp/resolve/main/ggml-base-q5_1.bin
+          ls -la model.bin
+          VOICE=$(say -v '?' | awk '/sk_SK/{print $1; exit}')
+          echo "Slovak voice: ${VOICE:-none}"
+          if [ -n "$VOICE" ]; then say -v "$VOICE" -o t.aiff "Dobrý deň, vitajte v hoteli Severka. Toto je najhoršia izba, akú som kedy videl.";
+          else say -o t.aiff "Good morning and welcome to the hotel. This is the worst room I have ever seen."; fi
+          afconvert -f WAVE -d LEI16@16000 -c 1 t.aiff t.wav
+          ./whisper-server-${{ matrix.arch }} --model model.bin --host 127.0.0.1 --port 8091 --threads 4 > server.log 2>&1 &
+          for i in $(seq 1 60); do curl -s http://127.0.0.1:8091/ >/dev/null && break; sleep 1; done
+          START=$(date +%s)
+          curl -s http://127.0.0.1:8091/inference -F file=@t.wav -F language=sk -F response_format=verbose_json -F temperature=0 -F "prompt=HOTEL SK" | tee out.json
+          echo; echo "seconds: $(( $(date +%s) - START ))"
+          python3 -c "import json;d=json.load(open('out.json'));print('SEGMENTS',[(s['start'],s['end'],s['text']) for s in d['segments']])"
+          tail -5 server.log
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: whisper-server-${{ matrix.arch }}
+          path: whisper-server-${{ matrix.arch }}
+
+  publish:
+    needs: build
+    runs-on: ubuntu-latest
+    env:
+      GIT_LFS_SKIP_SMUDGE: "1"
+    steps:
+      - uses: actions/checkout@v4
+        with: { lfs: false }
+      - uses: actions/download-artifact@v4
+        with: { path: art }
+      - name: Commit binaries to vendor/whisper
+        run: |
+          mkdir -p vendor/whisper
+          cp art/whisper-server-x64/whisper-server-x64 vendor/whisper/ 2>/dev/null || true
+          cp art/whisper-server-arm64/whisper-server-arm64 vendor/whisper/ 2>/dev/null || true
+          chmod +x vendor/whisper/* || true
+          ls -la vendor/whisper
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add vendor/whisper
+          git commit -m "whisper.cpp ${WHISPER_TAG} server binaries (macOS x64/arm64)" || exit 0
+          git pull --rebase origin main
+          git push origin HEAD:main
