@@ -43,6 +43,7 @@ function saveOffset() {
   try { localStorage.setItem('tcOffsetMs', String(offsetMs)); } catch (_) {}
   updateSyncLabel();
   pushState();
+  if (typeof twPush === 'function') twPush();
 }
 function setTcNow(frames) {
   offsetMs = frames * FRAME_MS - msSinceMidnight();
@@ -143,6 +144,7 @@ function setDirty(v) {
   const name = projectName();
   document.title = (v ? '• ' : '') + name + ' — Timecode Logger';
   pushState();
+  twPush();
 }
 function projectName() { return $('projectName').value.trim() || 'Bez názvu'; }
 function status(msg) { $('status').textContent = msg; }
@@ -169,7 +171,7 @@ function render(newId) {
   if (keep) {
     const el = document.querySelector(`tr[data-id="${keep.id}"] input.${keep.cls}`);
     if (el) {
-      el.value = keep.value;
+      if (keep.cls === 'tcin') el.value = keep.value;   // note/label are saved on every keystroke – data is current
       el.focus();
       try { el.setSelectionRange(keep.s, keep.e); } catch (_) {}
     }
@@ -185,6 +187,7 @@ function renderTable(newId) {
 
     const tdN = document.createElement('td'); tdN.className = 'c-n'; tdN.textContent = i + 1;
     if (e.src === 'phone') { tdN.classList.add('from-phone'); tdN.title = 'Zapísané z iPhonu'; }
+    if (e.src === 'ai') { tdN.classList.add('from-ai'); tdN.title = 'Návrh AI'; }
 
     const tdTc = document.createElement('td'); tdTc.className = 'c-tc';
     const tcIn = document.createElement('input');
@@ -238,11 +241,12 @@ function renderTable(newId) {
   $('count').textContent = `${entries.length} ${entries.length === 1 ? 'záznam' : (entries.length >= 2 && entries.length <= 4 ? 'záznamy' : 'záznamov')}`;
 }
 
-function logTc(label, srcBtn) {
+function logTc(label, srcBtn, fromOtherWindow) {
   const tc = framesToTc(currentFrames());   // capture immediately
   if (typeof label !== 'string') label = '';
   const e = { id: nextId++, uid: newUid(), tc, label, note: '' };
   entries.push(e);
+  activeUid = e.uid;
   setDirty(true);
   render(e.id);
   const btn = srcBtn || $('btnLog');
@@ -250,7 +254,7 @@ function logTc(label, srcBtn) {
   const row = document.querySelector(`tr[data-id="${e.id}"]`);
   if (row) {
     row.scrollIntoView({ block: 'nearest' });
-    row.querySelector('input.note').focus();
+    if (!fromOtherWindow) row.querySelector('input.note').focus();
   }
   status(`Zapísaný timecode ${tc}` + (label ? ` · ${label}` : ''));
 }
@@ -259,6 +263,8 @@ function logTc(label, srcBtn) {
 function projectData() {
   return {
     app: 'TimecodeLogger', version: 1, fps: FPS,
+    transcript: transcript.map(({ tc, text }) => ({ tc, text })),
+    suggestions: suggestions.map(({ tc, kind, note, state }) => ({ tc, kind, note, state })),
     name: projectName(), sequence: sequenceName(), shootDay: shootDay(), created, modified: new Date().toISOString(),
     entries: entries.map(({ uid, tc, label, note, src }) => ({ uid, tc, label: label || '', note, ...(src ? { src } : {}) }))
   };
@@ -426,11 +432,13 @@ async function confirmDiscard() {
   if (r === 0) return await save(false, false);
   return true;
 }
+
 async function newProject() {
   if (!(await confirmDiscard())) return;
   entries = []; filePath = null; created = new Date().toISOString();
   $('projectName').value = 'Nový projekt';
   $('sequenceName').value = ''; $('shootDay').value = '';
+  transcript = []; suggestions = []; renderTranscript(); renderSuggestions();
   render(); setDirty(false); status('Nový projekt.');
 }
 async function openProject() {
@@ -441,6 +449,9 @@ async function openProject() {
   entries = (d.entries || []).map((e) => ({ id: nextId++, uid: e.uid || newUid(), src: e.src, tc: framesToTc(parseTc(e.tc) ?? 0), label: e.label || '', note: e.note || '' }));
   $('projectName').value = d.name || 'Projekt';
   $('sequenceName').value = d.sequence || ''; $('shootDay').value = d.shootDay || '';
+  transcript = (d.transcript || []).filter((t) => parseTc(t.tc) !== null).map((t) => ({ id: aiNextId++, f: parseTc(t.tc), tc: t.tc, text: t.text || '' }));
+  suggestions = (d.suggestions || []).filter((s) => parseTc(s.tc) !== null).map((s) => ({ id: aiNextId++, f: parseTc(s.tc), tc: s.tc, kind: s.kind || 'iné', note: s.note || '', state: s.state || 'new' }));
+  renderTranscript(); renderSuggestions();
   created = d.created || new Date().toISOString();
   filePath = r.filePath;
   render(); setDirty(false); status('Otvorené: ' + filePath);
@@ -471,6 +482,7 @@ function modalOpen() { return !$('modal').classList.contains('hidden'); }
 document.addEventListener('keydown', (ev) => {
   if (!$('phoneModal').classList.contains('hidden')) { if (ev.key === 'Escape') closePhone(); return; }
   if (!$('ltcModal').classList.contains('hidden')) { if (ev.key === 'Escape') closeLtc(); return; }
+  if (!$('aiModal').classList.contains('hidden')) { if (ev.key === 'Escape') closeAiSettings(); return; }
   if (modalOpen()) {
     if (ev.key === 'Escape') closeSetTc();
     if (ev.key === 'Enter') { ev.preventDefault(); applySetTc(); }
@@ -514,6 +526,7 @@ $('btnMarkers').addEventListener('click', async () => {
   const r = $('btnMarkers').getBoundingClientRect();
   const choice = await window.api.markerMenu({ x: r.left, y: r.bottom + 4 });
   if (choice === 'txt') exportTxt();
+  if (choice === 'transcript') exportTranscript();
   if (choice === 'avid') exportAvid();
   if (choice === 'premiere') exportPremiere();
   if (choice === 'resolve') exportResolve();
@@ -537,11 +550,13 @@ document.querySelectorAll('[data-nudge-f]').forEach((b) => b.addEventListener('c
 }));
 
 window.api.onMenu((cmd) => {
+  if (cmd && typeof cmd === 'object') { if (cmd.status) status(cmd.status); return; }
   if (modalOpen() && cmd !== 'setTc') return;
   ({
     new: newProject, open: openProject, save: () => save(false), saveAs: () => save(true),
     export: exportTxt, exportAvid, exportPremiere, exportResolve, log: () => logTc(), setTc: openSetTc,
     phone: openPhone,
+    ai: () => window.api.openTranscriptWindow(),
     ltc: openLtc,
     tod: () => { offsetMs = 0; saveOffset(); status('Synchronizované na systémový čas dňa.'); }
   }[cmd] || (() => {}))();
@@ -803,6 +818,352 @@ $('ltcAuto').checked = !!ltcPrefs.auto;
 $('ltcAuto').addEventListener('change', (e) => { ltcPrefs.auto = e.target.checked; saveLtcPrefs(); });
 if (navigator.mediaDevices) navigator.mediaDevices.addEventListener('devicechange', () => { if (!$('ltcModal').classList.contains('hidden')) listInputs(); });
 if (ltcPrefs.auto) setTimeout(() => startLtc(), 600);
+
+// ---------- AI: speech-to-text of the programme mix + suggested log entries ----------
+const aiPrefs = (() => { try { return JSON.parse(localStorage.getItem('aiPrefs') || '{}'); } catch (_) { return {}; } })();
+function saveAiPrefs() { try { localStorage.setItem('aiPrefs', JSON.stringify(aiPrefs)); } catch (_) {} }
+let transcript = [];    // { id, f, tc, text, isNew, logged }
+let suggestions = [];   // { id, f, tc, kind, note, state: 'new'|'accepted'|'dismissed' }
+let aiNextId = 1;
+const aiS = { ctx: null, node: null, stream: null, running: false, chunk: [], chunkStart: 0, chunkLen: 0,
+  speech: 0, silence: 0, noise: 0.01, queue: [], busy: 0, suggestBusy: false, lastSuggestAt: 0, newLines: 0, lastErr: '' };
+
+function framesAtEpoch(epoch) {
+  const d = new Date(epoch);
+  const ms = ((d.getHours() * 60 + d.getMinutes()) * 60 + d.getSeconds()) * 1000 + d.getMilliseconds();
+  const f = Math.floor((ms + offsetMs) / FRAME_MS);
+  return ((f % DAY_FRAMES) + DAY_FRAMES) % DAY_FRAMES;
+}
+function setAiState(text, cls) {
+  $('aiState').textContent = text; $('aiState').title = text;
+  $('aiDot').className = 'dot ' + (cls || '');
+  aiS.stateText = text; aiS.stateCls = cls || '';
+  twPush();
+  $('aiStartStop').textContent = aiS.running ? 'Zastaviť' : 'Spustiť';
+  $('aiStartStop').classList.toggle('primary', !aiS.running);
+  $('aiToggle').textContent = aiS.running ? 'Zastaviť počúvanie' : 'Spustiť počúvanie';
+}
+
+async function aiListInputs() {
+  const sel = $('aiDevice');
+  let devs = [];
+  try { devs = (await navigator.mediaDevices.enumerateDevices()).filter((d) => d.kind === 'audioinput'); } catch (_) {}
+  sel.innerHTML = '';
+  devs.forEach((d, i) => {
+    const o = document.createElement('option'); o.value = d.deviceId; o.textContent = d.label || `Vstup ${i + 1}`;
+    if (d.deviceId === aiPrefs.deviceId) o.selected = true; sel.appendChild(o);
+  });
+  if (!devs.length) { const o = document.createElement('option'); o.textContent = 'Žiadny zvukový vstup'; sel.appendChild(o); }
+}
+
+let aiKeyState = { openai: false, anthropic: false, usage: '' };
+async function aiRefreshStatus() {
+  const st = window.api.aiStatus ? await window.api.aiStatus() : null;
+  if (!st) return null;
+  aiKeyState = { openai: st.hasOpenAI, anthropic: st.hasAnthropic, usage: '' };
+  $('aiKeyOpenAIState').textContent = st.hasOpenAI ? 'uložený ✓' : '';
+  $('aiKeyAnthropicState').textContent = st.hasAnthropic ? 'uložený ✓' : '';
+  const u = st.usage;
+  $('aiUsage').textContent = u ? ` Táto relácia: prepis ${Math.round(u.audioSeconds / 60)} min, návrhy ${u.claudeCalls}× (${Math.round((u.inTokens + u.outTokens) / 1000)} tis. tokenov).` : '';
+  aiKeyState.usage = $('aiUsage').textContent.trim();
+  return st;
+}
+
+async function aiStart() {
+  aiStop(true);
+  const st = await aiRefreshStatus();
+  if (!st || !st.hasOpenAI) { setAiState('Chýba OpenAI kľúč – otvorte ⚙', 'err'); openAiSettings(); return; }
+  if (window.api.micAccess && !(await window.api.micAccess())) { setAiState('macOS nepovolil prístup k zvukovému vstupu', 'err'); return; }
+  try {
+    aiS.stream = await navigator.mediaDevices.getUserMedia({ audio: {
+      deviceId: aiPrefs.deviceId ? { exact: aiPrefs.deviceId } : undefined,
+      echoCancellation: false, noiseSuppression: false, autoGainControl: false, channelCount: { ideal: 2 } } });
+  } catch (_) {
+    try { aiS.stream = await navigator.mediaDevices.getUserMedia({ audio: { echoCancellation: false, noiseSuppression: false, autoGainControl: false } }); }
+    catch (e2) { setAiState('Zvukový vstup sa nedá otvoriť: ' + e2.message, 'err'); return; }
+  }
+  aiListInputs();
+  aiS.ctx = new AudioContext({ latencyHint: 'interactive' });
+  await aiS.ctx.audioWorklet.addModule('capture-worklet.js');
+  aiS.node = new AudioWorkletNode(aiS.ctx, 'tc-capture', { numberOfInputs: 1, numberOfOutputs: 0, processorOptions: { channel: aiPrefs.channel || 'mix' } });
+  aiS.node.port.onmessage = (ev) => aiOnBlock(ev.data);
+  aiS.ctx.createMediaStreamSource(aiS.stream).connect(aiS.node);
+  aiS.running = true; aiS.chunk = []; aiS.chunkLen = 0; aiS.speech = 0; aiS.silence = 0;
+  setAiState(st.hasAnthropic ? 'Počúvam… (prepis + návrhy)' : 'Počúvam… (len prepis – chýba Anthropic kľúč)', 'locked');
+  $('btnAi').classList.add('on');
+}
+function aiStop(silent) {
+  if (aiS.running && aiS.chunkLen) aiCut();           // send what was said last
+  if (aiS.stream) aiS.stream.getTracks().forEach((t) => t.stop());
+  if (aiS.ctx) aiS.ctx.close().catch(() => {});
+  aiS.stream = aiS.ctx = aiS.node = null; aiS.running = false;
+  $('btnAi').classList.remove('on');
+  $('aiMeter').style.width = '0%';
+  if (!silent) setAiState('AI zastavené', '');
+}
+
+// cut the stream into ~6–20 s chunks at pauses in speech
+function aiOnBlock(m) {
+  if (!aiS.ctx) return;
+  const db = 20 * Math.log10(Math.max(m.rms * 1.414, 1e-6));
+  const lvl = Math.max(0, Math.min(100, (db + 60) / 60 * 100));
+  $('aiMeter').style.width = lvl + '%';
+  if (window.api.twState && (!aiS.lvlAt || Date.now() - aiS.lvlAt > 200)) { aiS.lvlAt = Date.now(); window.api.twState({ levelOnly: true, level: lvl }); }
+  if (!aiS.chunkLen) {
+    const ts = aiS.ctx.getOutputTimestamp();
+    aiS.chunkStart = performance.timeOrigin + ts.performanceTime + (m.time - ts.contextTime) * 1000;
+  }
+  aiS.chunk.push(m.samples); aiS.chunkLen += m.samples.length;
+  aiS.noise = m.rms < aiS.noise ? aiS.noise * 0.9 + m.rms * 0.1 : aiS.noise * 0.999 + m.rms * 0.001;
+  const speaking = m.rms > Math.max(0.008, aiS.noise * 2.5);
+  if (speaking) { aiS.speech += 100; aiS.silence = 0; } else aiS.silence += 100;
+  const dur = aiS.chunkLen / 16;   // ms
+  if ((dur >= 4000 && aiS.silence >= 300) || dur >= 12000) aiCut();
+  else if (!aiS.speech && dur >= 3000) { aiS.chunk = []; aiS.chunkLen = 0; }   // drop leading silence
+}
+function aiCut() {
+  const parts = aiS.chunk, len = aiS.chunkLen, startEpoch = aiS.chunkStart, speech = aiS.speech;
+  aiS.chunk = []; aiS.chunkLen = 0; aiS.speech = 0; aiS.silence = 0;
+  if (speech < 800) return;                            // nothing said – avoid hallucinated text
+  const pcm = new Float32Array(len); let o = 0;
+  for (const p of parts) { pcm.set(p, o); o += p.length; }
+  aiS.queue.push({ wav: encodeWav16k(pcm), startF: framesAtEpoch(startEpoch), tries: 0 });
+  aiPump();
+}
+function encodeWav16k(pcm) {
+  const buf = new ArrayBuffer(44 + pcm.length * 2), v = new DataView(buf);
+  const w = (o, s) => { for (let i = 0; i < s.length; i++) v.setUint8(o + i, s.charCodeAt(i)); };
+  w(0, 'RIFF'); v.setUint32(4, 36 + pcm.length * 2, true); w(8, 'WAVE'); w(12, 'fmt ');
+  v.setUint32(16, 16, true); v.setUint16(20, 1, true); v.setUint16(22, 1, true); v.setUint32(24, 16000, true);
+  v.setUint32(28, 32000, true); v.setUint16(32, 2, true); v.setUint16(34, 16, true); w(36, 'data'); v.setUint32(40, pcm.length * 2, true);
+  for (let i = 0; i < pcm.length; i++) v.setInt16(44 + i * 2, Math.max(-1, Math.min(1, pcm[i])) * 32767, true);
+  return buf;
+}
+async function aiPump() {
+  while (aiS.queue.length && aiS.busy < 2) {
+    const job = aiS.queue.shift(); aiS.busy++;
+    const prompt = [projectName(), sequenceName(), ...transcript.slice(-4).map((t) => t.text)].filter(Boolean).join(' ');
+    window.api.aiTranscribe({ wav: job.wav, prompt, language: 'sk' }).then((r) => {
+      aiS.busy--;
+      if (!r.ok) {
+        aiS.lastErr = r.error; setAiState(r.error, 'err');
+        if (r.retry && job.tries < 3) { job.tries++; setTimeout(() => { aiS.queue.unshift(job); aiPump(); }, 5000 * job.tries); }
+      } else {
+        if (aiS.running) setAiState('Počúvam…', 'locked');
+        aiAddTranscript(job.startF, r.segments);
+      }
+      aiPump();
+    });
+  }
+}
+function aiAddTranscript(startF, segs) {
+  for (const s of segs) {
+    const f = startF + Math.round(s.start * FPS);
+    transcript.push({ id: aiNextId++, f, tc: framesToTc(f), text: s.text, isNew: true });
+    aiS.newLines++;
+  }
+  transcript.sort((a, b) => a.f - b.f);
+  if (transcript.length > 5000) transcript = transcript.slice(-5000);
+  if (segs.length) { setDirty(true); renderTranscript(); }
+}
+
+// ask Claude for suggestions every ~45 s of new speech
+setInterval(async () => {
+  if (aiS.suggestBusy || !aiS.newLines) return;
+  if (Date.now() - aiS.lastSuggestAt < 45000 && aiS.newLines < 10) return;
+  const st = await window.api.aiStatus(); if (!st || !st.hasAnthropic) return;
+  aiS.suggestBusy = true; aiS.lastSuggestAt = Date.now(); aiS.newLines = 0;
+  const last = transcript.length ? transcript[transcript.length - 1].f : 0;
+  const win = transcript.filter((t) => t.f >= last - 5 * 60 * FPS);
+  const fromF = win.length ? win[0].f : 0;
+  const already = [
+    ...entries.filter((e) => (parseTc(e.tc) ?? 0) >= fromF && e.note).map((e) => ({ tc: e.tc, note: e.note })),
+    ...suggestions.filter((s) => s.f >= fromF).map((s) => ({ tc: s.tc, note: s.note }))
+  ];
+  const r = await window.api.aiSuggest({
+    transcript: win.map((t) => ({ tc: t.tc, text: t.text, isNew: t.isNew })), already,
+    context: { project: projectName(), sequence: sequenceName(), day: shootDay(), labels },
+    focus: aiPrefs.focus || ''
+  });
+  win.forEach((t) => { t.isNew = false; });
+  aiS.suggestBusy = false;
+  if (!r.ok) { setAiState(r.error, 'err'); if (r.retry) aiS.newLines = Math.max(aiS.newLines, 1); return; }
+  let added = 0;
+  for (const s of r.suggestions) {
+    const f = parseTc(s.tc); if (f === null) continue;
+    if (suggestions.some((x) => Math.abs(x.f - f) < 3 * FPS && x.kind === s.kind)) continue;
+    suggestions.push({ id: aiNextId++, f, tc: framesToTc(f), kind: s.kind, note: s.note.trim(), state: 'new' }); added++;
+  }
+  if (added) { setDirty(true); renderSuggestions(); status(`✨ AI navrhuje ${added} ${added === 1 ? 'zápis' : added < 5 ? 'zápisy' : 'zápisov'}`); }
+  if (aiS.running) setAiState('Počúvam…', 'locked');
+}, 5000);
+
+function insertEntry(e) {
+  const f = parseTc(e.tc) ?? 0;
+  let idx = entries.length;
+  while (idx > 0 && (parseTc(entries[idx - 1].tc) ?? 0) > f) idx--;
+  entries.splice(idx, 0, e);
+}
+function acceptSuggestion(s, edit) {
+  const e = { id: nextId++, uid: newUid(), src: 'ai', tc: s.tc, label: '', note: s.note };
+  insertEntry(e); s.state = 'accepted'; activeUid = e.uid;
+  setDirty(true); render(e.id); renderSuggestions();
+  const row = document.querySelector(`tr[data-id="${e.id}"]`);
+  if (row) { row.scrollIntoView({ block: 'nearest' }); if (edit) { const n = row.querySelector('input.note'); n.focus(); n.select(); } }
+  status(`✨ Zapísaný návrh ${s.tc} – ${s.note}`);
+}
+function renderSuggestions() {
+  const box = $('sugList');
+  const list = suggestions.filter((s) => s.state !== 'dismissed').sort((a, b) => b.f - a.f);
+  const fresh = list.filter((s) => s.state === 'new').length;
+  twPush();
+  $('sugCount').textContent = fresh ? String(fresh) : '';
+  box.innerHTML = '';
+  if (!list.length) { box.innerHTML = '<div class="ai-empty">Návrhy zápisov sa objavia tu, keď AI počúva programový zvuk.</div>'; return; }
+  for (const s of list.slice(0, 200)) {
+    const d = document.createElement('div'); d.className = 'sug ' + s.state;
+    const top = document.createElement('div'); top.className = 'sug-top';
+    const tc = document.createElement('span'); tc.className = 'sug-tc'; tc.textContent = s.tc;
+    const k = document.createElement('span'); k.className = 'sug-kind'; k.textContent = s.kind;
+    top.append(tc, k);
+    const n = document.createElement('div'); n.className = 'sug-note'; n.textContent = s.note;
+    d.append(top, n);
+    if (s.state === 'new') {
+      const b = document.createElement('div'); b.className = 'sug-btns';
+      const ok = document.createElement('button'); ok.className = 'ok'; ok.textContent = '✓ Zapísať';
+      ok.addEventListener('click', () => acceptSuggestion(s, false));
+      const ed = document.createElement('button'); ed.textContent = '✎ Upraviť';
+      ed.addEventListener('click', () => acceptSuggestion(s, true));
+      const no = document.createElement('button'); no.textContent = '✕';  no.title = 'Zahodiť';
+      no.addEventListener('click', () => { s.state = 'dismissed'; setDirty(true); renderSuggestions(); });
+      b.append(ok, ed, no); d.append(b);
+    }
+    box.appendChild(d);
+  }
+}
+function renderTranscript() {
+  const box = $('trList');
+  const atBottom = box.scrollTop + box.clientHeight >= box.scrollHeight - 30;
+  box.innerHTML = '';
+  if (!transcript.length) { box.innerHTML = '<div class="ai-empty">Prepis reči s timecodmi. Kliknutím na vetu ju zapíšete do tabuľky.</div>'; return; }
+  for (const t of transcript.slice(-600)) {
+    const d = document.createElement('div'); d.className = 'tr' + (t.logged ? ' logged' : '');
+    const a = document.createElement('span'); a.className = 't'; a.textContent = t.tc;
+    const b = document.createElement('span'); b.textContent = t.text;
+    d.append(a, b); d.title = 'Kliknutím zapíšete do tabuľky';
+    d.addEventListener('click', () => {
+      const e = { id: nextId++, uid: newUid(), src: 'ai', tc: t.tc, label: '', note: t.text };
+      insertEntry(e); t.logged = true; activeUid = e.uid; setDirty(true); render(e.id); renderTranscript();
+      status(`Zapísaná veta z prepisu ${t.tc}`);
+    });
+    box.appendChild(d);
+  }
+  if (atBottom) box.scrollTop = box.scrollHeight;
+  twPush();
+}
+function buildTranscriptTxt() {
+  return [`Prepis: ${projectName()}${sequenceName() ? ' / ' + sequenceName() : ''}${shootDay() ? ' / ' + shootDay() : ''}`,
+    'Timecode: PAL 25 fps (automatický prepis – môže obsahovať chyby)', '-'.repeat(60),
+    ...transcript.map((t) => `[${t.tc}] ${t.text}`)].join('\n') + '\n';
+}
+async function exportTranscript() {
+  if (!transcript.length) { status('Prepis je prázdny.'); return; }
+  const r = await window.api.exportTxt({ text: buildTranscriptTxt(), suggestedName: exportBase() + '_PREPIS', title: 'Exportovať prepis' });
+  if (r.ok) status('Prepis exportovaný: ' + r.filePath);
+}
+
+async function openAiSettings() {
+  $('aiModal').classList.remove('hidden');
+  $('aiChannel').value = aiPrefs.channel || 'mix';
+  $('aiFocus').value = aiPrefs.focus || '';
+  $('aiKeyOpenAI').value = ''; $('aiKeyAnthropic').value = '';
+  aiListInputs(); aiRefreshStatus();
+}
+function closeAiSettings() { $('aiModal').classList.add('hidden'); }
+$('btnAi').addEventListener('click', () => window.api.openTranscriptWindow());
+$('aiStartStop').addEventListener('click', () => (aiS.running ? aiStop() : aiStart()));
+$('aiToggle').addEventListener('click', () => (aiS.running ? aiStop() : aiStart()));
+$('aiSettingsBtn').addEventListener('click', openAiSettings);
+$('aiClose').addEventListener('click', closeAiSettings);
+$('aiModal').addEventListener('mousedown', (e) => { if (e.target.id === 'aiModal') closeAiSettings(); });
+$('aiSaveKeys').addEventListener('click', async () => {
+  const k = {};
+  if ($('aiKeyOpenAI').value.trim()) k.openai = $('aiKeyOpenAI').value.trim();
+  if ($('aiKeyAnthropic').value.trim()) k.anthropic = $('aiKeyAnthropic').value.trim();
+  await window.api.aiSetKeys(k);
+  $('aiKeyOpenAI').value = ''; $('aiKeyAnthropic').value = '';
+  await aiRefreshStatus(); status('API kľúče uložené.');
+});
+$('aiDevice').addEventListener('change', (e) => { aiPrefs.deviceId = e.target.value; saveAiPrefs(); if (aiS.running) aiStart(); });
+$('aiChannel').addEventListener('change', (e) => { aiPrefs.channel = e.target.value; saveAiPrefs(); if (aiS.node) aiS.node.port.postMessage({ channel: e.target.value }); });
+$('aiFocus').addEventListener('input', (e) => { aiPrefs.focus = e.target.value; saveAiPrefs(); });
+$('tabSug').addEventListener('click', () => { $('tabSug').classList.add('on'); $('tabTr').classList.remove('on'); $('sugList').classList.remove('hidden'); $('trList').classList.add('hidden'); });
+$('tabTr').addEventListener('click', () => { $('tabTr').classList.add('on'); $('tabSug').classList.remove('on'); $('trList').classList.remove('hidden'); $('sugList').classList.add('hidden'); renderTranscript(); });
+
+// ---------- live transcript window (separate window, talks to this one through the main process) ----------
+let activeUid = null;
+let twTimer = null;
+function twPush() {
+  if (!window.api || !window.api.twState) return;
+  if (twTimer) return;                    // throttle: at most every 80 ms, never starved by audio updates
+  twTimer = setTimeout(() => {
+    twTimer = null;
+    const act = entries.find((e) => e.uid === activeUid) || null;
+    window.api.twState({
+      offsetMs, labels: labels.slice(),
+      names: [sequenceName(), shootDay(), $('projectName').value.trim()].filter(Boolean).join(' · '),
+      ai: { running: aiS.running, text: aiS.stateText || 'AI vypnuté', cls: aiS.stateCls || '' },
+      transcript: transcript.slice(-500).map((t) => ({ f: t.f, tc: t.tc, text: t.text })),
+      active: act ? { uid: act.uid, tc: act.tc, label: act.label || '', note: act.note || '' } : null,
+      recent: entries.slice(-8).reverse().map((e) => ({ uid: e.uid, tc: e.tc, label: e.label || '', note: e.note || '' })),
+      suggestions: suggestions.filter((s) => s.state !== 'dismissed').slice(-150).map(({ id, tc, f, kind, note, state }) => ({ id, tc, f, kind, note, state })),
+      keys: aiKeyState, prefs: { deviceId: aiPrefs.deviceId || '', channel: aiPrefs.channel || 'mix', focus: aiPrefs.focus || '' }
+    });
+  }, 80);
+}
+if (window.api && window.api.onTwCmd) window.api.onTwCmd((c) => {
+  if (!c) return;
+  if (c.type === 'hello') aiRefreshStatus().then(twPush);
+  if (c.type === 'log') { logTc(typeof c.label === 'string' ? c.label : '', null, true); }
+  if (c.type === 'activate') { activeUid = c.uid; twPush(); }
+  if (c.type === 'logAt' && parseTc(c.tc) !== null) {
+    const e = { id: nextId++, uid: newUid(), src: 'ai', tc: framesToTc(parseTc(c.tc)), label: '', note: c.note || '' };
+    insertEntry(e); activeUid = e.uid; setDirty(true); render(e.id); status(`Zapísaná veta z prepisu ${e.tc}`);
+  }
+  if (c.type === 'setNote' || c.type === 'setTc') {
+    const e = entries.find((x) => x.uid === c.uid); if (!e) return;
+    if (c.type === 'setNote') e.note = c.mode === 'append' && e.note ? `${e.note} ${c.note}` : c.note;
+    if (c.type === 'setTc' && parseTc(c.tc) !== null) e.tc = framesToTc(parseTc(c.tc));
+    if (typeof c.label === 'string') e.label = c.label;
+    setDirty(true); render(); status(`Poznámka z okna prepisu: ${e.tc} – ${e.note}`);
+  }
+  if (c.type === 'aiStart') aiStart();
+  if (c.type === 'aiStop') aiStop();
+  if (c.type === 'aiPrefs') {
+    const devChanged = typeof c.deviceId === 'string' && c.deviceId !== aiPrefs.deviceId;
+    ['deviceId', 'channel', 'focus'].forEach((k) => { if (typeof c[k] === 'string') aiPrefs[k] = c[k]; });
+    saveAiPrefs();
+    if (aiS.node && c.channel) aiS.node.port.postMessage({ channel: aiPrefs.channel });
+    if (devChanged && aiS.running) aiStart();
+    twPush();
+  }
+  if (c.type === 'aiKeys') window.api.aiSetKeys({ openai: c.openai, anthropic: c.anthropic }).then(() => aiRefreshStatus()).then(() => { status('API kľúče uložené.'); twPush(); });
+  if (c.type === 'aiRefresh') aiRefreshStatus().then(twPush);
+  const sg = suggestions.find((x) => x.id === c.id);
+  if (c.type === 'sugAccept' && sg) acceptSuggestion(sg, false);
+  if (c.type === 'sugDismiss' && sg) { sg.state = 'dismissed'; setDirty(true); renderSuggestions(); }
+  if (c.type === 'sugToNote' && sg) {
+    const e = entries.find((x) => x.uid === activeUid);
+    if (e) { e.note = c.mode === 'append' && e.note ? `${e.note} ${sg.note}` : sg.note; sg.state = 'accepted'; setDirty(true); render(); renderSuggestions(); }
+  }
+});
+$('aiTwBtn').addEventListener('click', () => window.api.openTranscriptWindow());
+document.addEventListener('focusin', (ev) => {   // clicking a row in the table makes it the active entry
+  const tr = ev.target.closest && ev.target.closest('tr[data-id]');
+  if (tr) { const e = entries.find((x) => String(x.id) === tr.dataset.id); if (e && e.uid !== activeUid) { activeUid = e.uid; twPush(); } }
+});
+
+
 
 window.__isDirty = () => dirty;
 window.__saveForClose = () => save(false, false);

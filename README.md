@@ -6,6 +6,8 @@ Aplikácia pre macOS (Big Sur 11 a novší) na skriptovanie televízneho vysiela
 - Synchronizácia z Tentacle cez zvukový vstup (LTC)
 - iPhone aplikácia TC Logger (`download/TCLogger.ipa`) – Wi‑Fi aj internet (šifrované, ntfy.sh)
 - Kontrola aktualizácií
+- Živý prepis reči v samostatnom okne + návrhy zápisov od AI (Claude), prepis cez OpenAI Whisper
+- Automatická aktualizácia
 - Freerun timecode PAL 25 fps (predvolene podľa času dňa), stále viditeľný
 - Zápis aktuálneho TC do tabuľky (tlačidlo, medzerník, ⌘↩ alebo klik do tabuľky) + poznámka
 - Ručná úprava timecodu v tabuľke a ručná synchronizácia (Nastaviť TC, ±1 fr/s/min/h)

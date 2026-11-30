@@ -4,6 +4,9 @@ const fs = require('fs');
 const QRCode = require('qrcode');
 const { createPhoneServer } = require('./phone-server');
 const { createRelay } = require('./relay');
+const { createAI } = require('./ai');
+
+let ai = null;
 
 let relay = null;
 let relayStatus = 'offline';
@@ -11,6 +14,7 @@ let relayStatus = 'offline';
 let phone = null;
 
 let win = null;
+let tw = null;   // live transcript window
 let forceClose = false;
 
 function send(cmd) { if (win) win.webContents.send('menu', cmd); }
@@ -60,6 +64,8 @@ function buildMenu() {
         { type: 'separator' },
         { label: 'Synchronizovať na čas dňa', click: () => send('tod') },
         { label: 'Tentacle / LTC vstup…', accelerator: 'CmdOrCtrl+L', click: () => send('ltc') },
+        { label: 'AI prepis a návrhy…', accelerator: 'CmdOrCtrl+Shift+A', click: () => send('ai') },
+        { label: 'Okno Živý prepis', accelerator: 'CmdOrCtrl+Shift+T', click: () => openTranscriptWindow() },
         { type: 'separator' },
         { label: 'Pripojiť iPhone…', accelerator: 'CmdOrCtrl+Shift+I', click: () => send('phone') }
       ]
@@ -156,6 +162,7 @@ ipcMain.handle('marker-menu', (_e, { x, y }) => new Promise((resolve) => {
   let picked = null;
   const m = Menu.buildFromTemplate([
     { label: 'Poznámky – textový súbor (.txt)', click: () => { picked = 'txt'; } },
+    { label: 'Prepis reči s timecodmi (.txt)', click: () => { picked = 'transcript'; } },
     { type: 'separator' },
     { label: 'Markery: Avid Media Composer (.txt)', click: () => { picked = 'avid'; } },
     { label: 'Markery: Adobe Premiere Pro (.xml)', click: () => { picked = 'premiere'; } },
@@ -184,6 +191,36 @@ ipcMain.handle('confirm', async (_e, { message, detail, buttons }) => {
   return r.response;
 });
 
+// ---- live transcript window ----
+const twFile = () => path.join(app.getPath('userData'), 'transcript-window.json');
+function twCfg() { try { return JSON.parse(fs.readFileSync(twFile(), 'utf8')) || {}; } catch (_) { return {}; } }
+function saveTwCfg(patch) { try { fs.writeFileSync(twFile(), JSON.stringify({ ...twCfg(), ...patch })); } catch (_) {} }
+function openTranscriptWindow() {
+  if (tw) { tw.show(); tw.focus(); return; }
+  const c = twCfg();
+  const b = c.bounds || {};
+  tw = new BrowserWindow({
+    x: b.x, y: b.y, width: b.width || 820, height: b.height || 820, minWidth: 520, minHeight: 420,
+    title: 'Živý prepis – Timecode Logger', backgroundColor: '#0d0f13',
+    alwaysOnTop: c.onTop !== false,
+    webPreferences: { preload: path.join(__dirname, 'preload.js'), contextIsolation: true, nodeIntegration: false }
+  });
+  if (c.onTop !== false) tw.setAlwaysOnTop(true, 'floating');
+  tw.loadFile(path.join(__dirname, 'transcript.html'));
+  const keep = () => { if (tw && !tw.isMinimized()) saveTwCfg({ bounds: tw.getBounds() }); };
+  tw.on('resize', keep); tw.on('move', keep);
+  tw.on('close', () => { if (!quitting) saveTwCfg({ open: false }); });
+  tw.on('closed', () => { tw = null; });
+  saveTwCfg({ open: true });
+}
+let quitting = false;
+app.on('before-quit', () => { quitting = true; });
+ipcMain.handle('tw-ontop', (_e, on) => { if (tw) tw.setAlwaysOnTop(!!on, 'floating'); saveTwCfg({ onTop: !!on }); return !!on; });
+ipcMain.handle('tw-cfg', () => twCfg());
+ipcMain.on('tw-cmd', (_e, cmd) => { if (win) win.webContents.send('tw-cmd', cmd); if (cmd && cmd.type === 'focusMain' && win) win.focus(); });
+ipcMain.on('tw-state', (_e, st) => { if (tw) tw.webContents.send('tw-state', st); });
+ipcMain.on('open-tw', () => openTranscriptWindow());
+
 // ---- iPhone companion ----
 ipcMain.on('push-state', (_e, s) => {
   if (phone) phone.setState(s);
@@ -193,6 +230,10 @@ ipcMain.on('push-state', (_e, s) => {
   }
 });
 ipcMain.handle('relay-status', () => relayStatus);
+ipcMain.handle('ai-status', () => (ai ? ai.status() : null));
+ipcMain.handle('ai-set-keys', (_e, keys) => { if (ai) ai.setKeys(keys || {}); return ai ? ai.status() : null; });
+ipcMain.handle('ai-transcribe', (_e, args) => (ai ? ai.transcribe(args) : { ok: false, error: 'AI nie je pripravené' }));
+ipcMain.handle('ai-suggest', (_e, args) => (ai ? ai.suggest(args) : { ok: false, error: 'AI nie je pripravené' }));
 ipcMain.handle('mic-access', async () => {
   if (process.platform !== 'darwin') return true;
   try { return await systemPreferences.askForMediaAccess('microphone'); } catch (_) { return false; }
@@ -208,6 +249,8 @@ app.whenReady().then(async () => {
   app.setName('Timecode Logger');
   buildMenu();
   createWindow();
+  if (twCfg().open) setTimeout(openTranscriptWindow, 800);
+  ai = createAI({ file: path.join(app.getPath('userData'), 'ai.json') });
   phone = createPhoneServer({
     tokenFile: path.join(app.getPath('userData'), 'phone.json'),
     onOps: (ops) => { if (win) win.webContents.send('remote-ops', ops); },
@@ -238,7 +281,9 @@ function newer(a, b) {   // is version a newer than b
   return false;
 }
 let updateShown = false;
+let updating = false;
 async function checkForUpdates(manual) {
+  if (updating) return;
   let info;
   try {
     const r = await net.fetch(UPDATE_URL + '?t=' + Date.now(), { cache: 'no-store' });
@@ -255,13 +300,95 @@ async function checkForUpdates(manual) {
   }
   if (updateShown && !manual) return;
   updateShown = true;
+  const zipUrl = info.zip && info.zip[process.arch === 'arm64' ? 'arm64' : 'x64'];
   const r = await dialog.showMessageBox(win, {
     type: 'info',
-    buttons: ['Stiahnuť novú verziu', 'Neskôr'],
+    buttons: zipUrl ? ['Aktualizovať teraz', 'Neskôr'] : ['Stiahnuť novú verziu', 'Neskôr'],
     defaultId: 0, cancelId: 1,
     message: `Je dostupná nová verzia ${info.version}`,
     detail: `Máte verziu ${current}.` + (info.notes ? `\n\nNovinky:\n${info.notes}` : '') +
-      '\n\nPo stiahnutí otvorte DMG, aplikáciu ukončite a novú pretiahnite do Aplikácií (nahradiť).'
+      (zipUrl ? '\n\nAplikácia sa sama stiahne, nainštaluje a znova spustí (asi 100 MB).' : '')
   });
-  if (r.response === 0) shell.openExternal(DMG_URL(process.arch));
+  if (r.response !== 0) return;
+  if (!zipUrl) { shell.openExternal(DMG_URL(process.arch)); return; }
+  installUpdate(info, zipUrl).catch((err) => {
+    updating = false; if (win) win.setProgressBar(-1);
+    dialog.showMessageBox(win, { type: 'warning', buttons: ['Stiahnuť DMG', 'Zrušiť'], defaultId: 0, cancelId: 1,
+      message: 'Automatická aktualizácia sa nepodarila.', detail: String(err.message || err) + '\n\nMôžete si stiahnuť DMG a nainštalovať ho ručne.' })
+      .then((x) => { if (x.response === 0) shell.openExternal(DMG_URL(process.arch)); });
+  });
+}
+
+function sendStatus(text) { if (win) win.webContents.send('menu', { status: text }); }
+
+async function installUpdate(info, zipUrl) {
+  const { execFile, spawn } = require('child_process');
+  const run = (cmd, args) => new Promise((res, rej) => execFile(cmd, args, (e, so, se) => (e ? rej(new Error(se || e.message)) : res(so))));
+  const appPath = path.resolve(app.getPath('exe'), '..', '..', '..');
+  if (process.platform !== 'darwin' || !appPath.endsWith('.app')) throw new Error('Aplikácia nebeží z balíka .app.');
+  if (appPath.startsWith('/Volumes/')) throw new Error('Aplikácia beží priamo z DMG. Najprv ju presuňte do priečinka Aplikácie.');
+  try { fs.accessSync(path.dirname(appPath), fs.constants.W_OK); } catch (_) { throw new Error(`Nemám oprávnenie zapisovať do ${path.dirname(appPath)}.`); }
+
+  // unsaved work first
+  const dirty = await win.webContents.executeJavaScript('window.__isDirty && window.__isDirty()').catch(() => false);
+  if (dirty) {
+    const a = await dialog.showMessageBox(win, { type: 'warning', buttons: ['Uložiť a aktualizovať', 'Zrušiť'], defaultId: 0, cancelId: 1,
+      message: 'Projekt má neuložené zmeny.', detail: 'Pred aktualizáciou ho uložte.' });
+    if (a.response !== 0) return;
+    const ok = await win.webContents.executeJavaScript('window.__saveForClose()').catch(() => false);
+    if (!ok) return;
+  }
+
+  updating = true;
+  const work = fs.mkdtempSync(path.join(app.getPath('temp'), 'tcl-update-'));
+  const zipFile = path.join(work, 'update.zip');
+  const res = await net.fetch(zipUrl + (zipUrl.includes('?') ? '&' : '?') + 'v=' + encodeURIComponent(info.version));
+  if (!res.ok || !res.body) throw new Error('Sťahovanie zlyhalo (HTTP ' + res.status + ').');
+  const total = Number(res.headers.get('content-length')) || 0;
+  const out = fs.createWriteStream(zipFile);
+  let got = 0, lastPct = -1;
+  const reader = res.body.getReader();
+  for (;;) {
+    const { done, value } = await reader.read();
+    if (done) break;
+    got += value.length;
+    if (!out.write(Buffer.from(value))) await new Promise((r) => out.once('drain', r));
+    if (total) {
+      const pct = Math.floor(got / total * 100);
+      if (pct !== lastPct) { lastPct = pct; win.setProgressBar(got / total); sendStatus(`⬇︎ Sťahujem aktualizáciu ${info.version}… ${pct} %`); }
+    }
+  }
+  await new Promise((r) => out.end(r));
+  if (total && got < total) throw new Error('Sťahovanie sa prerušilo.');
+  sendStatus('Rozbaľujem aktualizáciu…');
+  const dest = path.join(work, 'new');
+  fs.mkdirSync(dest);
+  try { await run('/usr/bin/ditto', ['-x', '-k', zipFile, dest]); }
+  catch (_) { await run('/usr/bin/unzip', ['-q', '-o', zipFile, '-d', dest]); }
+  const newApp = path.join(dest, 'Timecode Logger.app');
+  if (!fs.existsSync(path.join(newApp, 'Contents', 'MacOS', 'Timecode Logger'))) throw new Error('Stiahnutý balík je neúplný.');
+  await run('/usr/bin/xattr', ['-cr', newApp]).catch(() => {});
+  win.setProgressBar(-1);
+
+  // replace the app after we quit, then start the new one
+  const script = path.join(work, 'install.sh');
+  const q = (p) => "'" + p.replace(/'/g, "'\\''") + "'";
+  fs.writeFileSync(script, [
+    '#!/bin/sh',
+    `while kill -0 ${process.pid} 2>/dev/null; do sleep 0.3; done`,
+    `rm -rf ${q(appPath + '.old')}`,
+    `if mv ${q(appPath)} ${q(appPath + '.old')} && mv ${q(newApp)} ${q(appPath)}; then`,
+    `  rm -rf ${q(appPath + '.old')}`,
+    'else',
+    `  [ -d ${q(appPath)} ] || mv ${q(appPath + '.old')} ${q(appPath)}`,
+    'fi',
+    `open ${q(appPath)}`,
+    `rm -rf ${q(work)}`
+  ].join('\n') + '\n', { mode: 0o755 });
+  await dialog.showMessageBox(win, { type: 'info', buttons: ['Reštartovať'], message: `Verzia ${info.version} je pripravená.`, detail: 'Aplikácia sa teraz zavrie a o chvíľu sa spustí nová verzia.' });
+  spawn('/bin/sh', [script], { detached: true, stdio: 'ignore' }).unref();
+  forceClose = true;
+  if (relay) relay.stop();
+  if (phone) phone.stop();
+  app.quit();
 }

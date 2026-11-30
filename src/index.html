@@ -18,6 +18,7 @@
     <span id="dirtyMark" class="dirty" title="Neuložené zmeny">●</span>
   </div>
   <div class="toolbar">
+    <button id="btnAi" title="Otvoriť okno Živý prepis (⇧⌘T)">🎙 Živý prepis</button>
     <button id="btnPhone" title="Pripojiť iPhone (⇧⌘I)">📱 iPhone</button>
     <button id="btnNew" title="Nový projekt (⌘N)">Nový</button>
     <button id="btnOpen" title="Otvoriť (⌘O)">Otvoriť</button>
@@ -62,6 +63,7 @@
   <div id="quick" class="quick"></div>
 </section>
 
+<div class="work">
 <section class="table-wrap" id="tableWrap">
   <table class="log">
     <thead>
@@ -72,6 +74,23 @@
   <div id="empty" class="empty">Kliknite sem, stlačte <b>medzerník</b> alebo tlačidlo <b>ZAPÍSAŤ TC</b> –<br>zapíše sa aktuálny timecode a môžete písať poznámku.</div>
   <div id="addZone" class="add-zone" title="Kliknutím zapíšete aktuálny timecode">+ kliknite pre zápis timecode</div>
 </section>
+
+<aside id="aiPanel" class="ai-panel hidden" style="display:none">
+  <div class="ai-head">
+    <span id="aiDot" class="dot"></span><span id="aiState" class="ai-state">AI vypnuté</span>
+    <span class="grow"></span>
+    <button id="aiStartStop" class="small primary">Spustiť</button>
+    <button id="aiTwBtn" class="small" title="Otvoriť samostatné okno so živým prepisom (⇧⌘T)">⧉ Okno</button>
+    <button id="aiSettingsBtn" class="small" title="Nastavenia AI">⚙</button>
+  </div>
+  <div class="ai-tabs">
+    <button id="tabSug" class="on">Návrhy <span id="sugCount" class="badge"></span></button>
+    <button id="tabTr">Prepis</button>
+  </div>
+  <div id="sugList" class="ai-list"><div class="ai-empty">Návrhy zápisov sa objavia tu, keď AI počúva programový zvuk.</div></div>
+  <div id="trList" class="ai-list hidden"><div class="ai-empty">Prepis reči s timecodmi. Kliknutím na vetu ju zapíšete do tabuľky.</div></div>
+</aside>
+</div>
 
 <footer class="status"><span id="status">Pripravené</span><span><span id="phoneCount"></span><span id="netState"></span><span id="count"></span></span></footer>
 
@@ -101,6 +120,28 @@
     <div class="modal-btns">
       <button id="ltcToggle">Spustiť čítanie</button>
       <button id="ltcClose" class="primary">Hotovo</button>
+    </div>
+  </div>
+</div>
+
+<div id="aiModal" class="modal hidden">
+  <div class="modal-box ai-box">
+    <h3>🎙 AI prepis a návrhy zápisov</h3>
+    <p>Programový mix z pultu pripojte do zvukového vstupu Macu. AI priebežne prepisuje reč (OpenAI Whisper) a Claude z prepisu navrhuje zápisy s timecodom. Návrh prijmete jedným klikom.</p>
+    <label class="ltc-row"><span>Zvukový vstup</span><select id="aiDevice"></select></label>
+    <label class="ltc-row"><span>Kanál</span><select id="aiChannel">
+      <option value="mix">Oba kanály (mix)</option><option value="L">Len ľavý</option><option value="R">Len pravý</option></select></label>
+    <div class="ltc-row"><span>Úroveň signálu</span><div class="meter"><div id="aiMeter"></div></div></div>
+    <label class="ltc-row"><span>OpenAI API kľúč</span><input id="aiKeyOpenAI" type="password" placeholder="sk-…" autocomplete="off"><small id="aiKeyOpenAIState"></small></label>
+    <label class="ltc-row"><span>Anthropic API kľúč</span><input id="aiKeyAnthropic" type="password" placeholder="sk-ant-…" autocomplete="off"><small id="aiKeyAnthropicState"></small></label>
+    <label class="ltc-col"><span>Na čo sa zamerať (nepovinné)</span>
+      <textarea id="aiFocus" rows="2" placeholder="napr. ceny jedál, výroky Jara Kubaľu, každá zmena miestnosti…"></textarea></label>
+    <p class="hint">Kľúče sa ukladajú šifrovane v kľúčenke macOS. Zvuk sa posiela do OpenAI a prepis do Anthropic – zvážte to pri dôverných nahrávkach.
+      <span id="aiUsage"></span></p>
+    <div class="modal-btns">
+      <button id="aiSaveKeys">Uložiť kľúče</button>
+      <button id="aiToggle">Spustiť počúvanie</button>
+      <button id="aiClose" class="primary">Hotovo</button>
     </div>
   </div>
 </div>

@@ -40,7 +40,8 @@ button.primary{background:#0a84ff;border-color:#0a84ff}
 .sync{display:flex;gap:6px}
 .sync button{flex:1;padding:6px 4px;font-size:12px}
 
-.table-wrap{flex:1;overflow:auto;position:relative}
+.work{flex:1;display:flex;min-height:0}
+.table-wrap{flex:1;overflow:auto;position:relative;min-width:0}
 table.log{width:100%;border-collapse:collapse}
 thead th{position:sticky;top:0;background:var(--panel2);text-align:left;font-weight:600;color:var(--muted);
   font-size:11px;letter-spacing:.08em;text-transform:uppercase;padding:8px 10px;border-bottom:1px solid var(--line);z-index:1}
@@ -142,3 +143,39 @@ td.from-phone::after{content:' 📱';font-size:11px}
 .ltc-read span{font:600 30px "SF Mono",Menlo,monospace;color:var(--tc)}
 .ltc-read small{color:var(--muted);text-align:right;max-width:260px}
 .ltc-check{display:flex;gap:8px;align-items:center;font-size:13px;color:var(--text)}
+
+#btnAi.on{border-color:#bf5af2;color:#d29bff}
+.ai-panel{width:390px;flex:none;display:flex;flex-direction:column;border-left:1px solid var(--line);background:var(--panel);min-height:0}
+.ai-panel.hidden{display:none}
+.ai-head{display:flex;align-items:center;gap:8px;padding:8px 10px;border-bottom:1px solid var(--line)}
+.ai-state{font-size:12px;color:var(--muted);white-space:nowrap;overflow:hidden;text-overflow:ellipsis;max-width:200px}
+.grow{flex:1}
+.ai-tabs{display:flex;border-bottom:1px solid var(--line)}
+.ai-tabs button{flex:1;border:none;border-radius:0;background:transparent;color:var(--muted);padding:8px;font-weight:600}
+.ai-tabs button.on{color:var(--text);box-shadow:inset 0 -2px 0 #bf5af2}
+.badge{background:#bf5af2;color:#fff;border-radius:9px;padding:0 6px;font-size:11px;margin-left:4px}
+.badge:empty{display:none}
+.ai-list{flex:1;overflow:auto;padding:8px}
+.ai-list.hidden{display:none}
+.ai-empty{color:var(--muted);font-size:12px;text-align:center;padding:30px 14px;line-height:1.5}
+.sug{background:var(--panel2);border:1px solid var(--line);border-radius:8px;padding:8px 10px;margin-bottom:6px}
+.sug.new{border-color:#bf5af2;animation:newrow 1.2s}
+.sug.accepted{opacity:.45}
+.sug-top{display:flex;align-items:center;gap:8px}
+.sug-tc{font:600 13px "SF Mono",Menlo,monospace;color:var(--tc)}
+.sug-kind{font-size:10px;text-transform:uppercase;letter-spacing:.06em;color:#d29bff;border:1px solid #6e3f8f;border-radius:4px;padding:0 5px}
+.sug-note{margin:5px 0 6px;font-size:14px;line-height:1.35;user-select:text}
+.sug-btns{display:flex;gap:6px}
+.sug-btns button{padding:3px 10px;font-size:12px}
+.sug-btns .ok{background:#30d158;border-color:#30d158;color:#000;font-weight:700}
+.tr{display:flex;gap:8px;padding:5px 6px;border-radius:6px;cursor:pointer;font-size:13px;line-height:1.35}
+.tr:hover{background:var(--panel2)}
+.tr .t{font:12px "SF Mono",Menlo,monospace;color:var(--tc);flex:none;padding-top:1px}
+.tr.logged .t::after{content:' ✓';color:#30d158}
+.ai-box{width:560px}
+.ai-box .ltc-row input{flex:1;background:var(--bg);color:var(--text);border:1px solid var(--line);border-radius:6px;padding:5px;font:13px Menlo,monospace}
+.ai-box .ltc-row small{width:70px;font-size:11px;color:#30d158}
+.ltc-col{display:flex;flex-direction:column;gap:4px;margin:10px 0}
+.ltc-col span{color:var(--muted);font-size:12px}
+.ltc-col textarea{background:var(--bg);color:var(--text);border:1px solid var(--line);border-radius:6px;padding:6px;font:13px -apple-system,sans-serif;resize:vertical}
+td.from-ai::after{content:' ✨';font-size:11px}

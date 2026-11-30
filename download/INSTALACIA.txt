@@ -55,3 +55,20 @@ IPHONE – aplikácia TC Logger (download/TCLogger.ipa)
 AKTUALIZÁCIE
 - Aplikácia sama skontroluje novú verziu pri spustení (menu Timecode Logger >
   Skontrolovať aktualizácie…) a ponúkne stiahnutie.
+
+AI – ŽIVÝ PREPIS A NÁVRHY ZÁPISOV (od verzie 1.5.0)
+- Programový mix z pultu pripojte do jacku Macu (vstup na úrovni mikrofónu – výstup z pultu
+  stiahnite nízko, MacBook 2014 potrebuje 4-pólovú TRRS redukciu) alebo do USB zvukovej karty.
+- Tlačidlo "🎙 AI" > ⚙: vyberte zvukový vstup a vložte API kľúče:
+    OpenAI (prepis reči – platform.openai.com > API keys)
+    Anthropic (návrhy zápisov – console.anthropic.com > API Keys)
+  Kľúče sa ukladajú šifrovane v kľúčenke macOS.
+- "⧉ Okno" (Shift+Cmd+T) otvorí samostatné okno ŽIVÝ PREPIS:
+    medzerník / ZAPÍSAŤ TC = zapíše timecode,
+    klik na vetu = vloží ju do poznámky, Shift+klik = pripojí ju, alebo poznámku napíšte.
+- Prepis prichádza s oneskorením niekoľkých sekúnd (posiela sa po vetách).
+- Poplatky: prepis OpenAI sa účtuje za minútu zvuku, návrhy Claude za tokeny (spotrebu vidíte v ⚙).
+
+AUTOMATICKÁ AKTUALIZÁCIA (od verzie 1.5.0)
+- Pri novej verzii kliknite "Aktualizovať teraz" – aplikácia sa sama stiahne, nainštaluje a reštartuje.
+  (Aplikácia musí byť v priečinku Aplikácie, nie spustená z DMG.)
