@@ -251,6 +251,38 @@ document.querySelectorAll('.nudges button').forEach((b) => b.addEventListener('c
 }));
 $('sheet').addEventListener('click', (ev) => { if (ev.target.id === 'sheet') $('sheetSave').click(); });
 
+// ---------- export (same formats as the Mac app) ----------
+function exportFile(kind) {
+  const list = viewEntries().slice().sort((a, b) => tcToFrames(a.tc) - tcToFrames(b.tc));
+  const clean = (s) => String(s || '').replace(/[\t\r\n]+/g, ' ').trim();
+  const base = [state.sequence, state.day, state.project].filter(Boolean).join('_').replace(/[\/\\:*?"<>|]/g, '-') || 'TC Logger';
+  let text, name = base, type = 'text/plain';
+  if (kind === 'avid') {
+    const colors = ['red', 'green', 'blue', 'cyan', 'magenta', 'yellow', 'white', 'black'];
+    text = list.map((e) => {
+      const i = (state.labels || []).findIndex((l) => l.toLowerCase() === (e.label || '').toLowerCase());
+      const comment = [clean(e.label), clean(e.note)].filter(Boolean).join(' - ') || e.tc;
+      return ['TCLogger', e.tc, 'V1', i >= 0 ? colors[i % colors.length] : 'red', comment, '1'].join('\t');
+    }).join('\n') + '\n';
+    name += '_AVID.txt';
+  } else if (kind === 'csv') {
+    const q = (s) => '"' + String(s || '').replace(/"/g, '""') + '"';
+    text = '﻿Timecode;Štítok;Poznámka;Zapísal\n' + list.map((e) => [q(e.tc), q(e.label), q(e.note), q(e.by)].join(';')).join('\n') + '\n';
+    name += '.csv'; type = 'text/csv';
+  } else {
+    const w = Math.max(0, ...list.map((e) => (e.label || '').length));
+    text = [`Projekt: ${state.project || ''}`, ...(state.sequence ? [`Sekvencia: ${state.sequence}`] : []), ...(state.day ? [`Výrobný deň: ${state.day}`] : []),
+      'Timecode: PAL 25 fps', `Počet záznamov: ${list.length}`, '-'.repeat(60),
+      ...list.map((e, i) => [String(i + 1).padStart(3, '0'), e.tc, ...(w ? [(e.label || '').padEnd(w)] : []), clean(e.note)].join('  ').trimEnd())].join('\n') + '\n';
+    name += '.txt';
+  }
+  const file = new File([text], name, { type });
+  if (navigator.canShare && navigator.canShare({ files: [file] })) { navigator.share({ files: [file], title: name }).catch(() => {}); return; }
+  const a = document.createElement('a'); a.href = URL.createObjectURL(file); a.download = name; document.body.appendChild(a); a.click();
+  setTimeout(() => { URL.revokeObjectURL(a.href); a.remove(); }, 1000);
+}
+document.querySelectorAll('.exp button').forEach((b) => b.addEventListener('click', () => exportFile(b.dataset.x)));
+
 // ---------- UI ----------
 function renderQuick() {
   const box = $('quick'); box.innerHTML = '';

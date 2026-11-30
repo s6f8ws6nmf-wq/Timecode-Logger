@@ -1,6 +1,6 @@
 {
-  "version": "1.9.0",
-  "notes": "• 🌐 Zdieľať: odkaz na živý log pre kohokoľvek – otvorí ho v telefóne alebo počítači, vidí zápisy a môže dopisovať (odkiaľkoľvek cez internet)\n• Pri zápisoch je vidno meno, kto zapísal",
+  "version": "1.9.1",
+  "notes": "• Export (TXT, Avid markery, CSV) aj vo webovej verzii pre telefón / zdieľaný odkaz\n• Podpora iPhone aplikácie TC Logger 1.2 (viac pripojení a projektov, mená)",
   "zip": {
     "x64": "https://media.githubusercontent.com/media/s6f8ws6nmf-wq/Timecode-Logger/main/download/Timecode-Logger-Intel.zip",
     "arm64": "https://media.githubusercontent.com/media/s6f8ws6nmf-wq/Timecode-Logger/main/download/Timecode-Logger-AppleSilicon.zip"
