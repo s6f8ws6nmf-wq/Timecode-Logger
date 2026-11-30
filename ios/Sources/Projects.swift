@@ -32,7 +32,7 @@ struct BrowserError: LocalizedError {
 
 enum Fmt {
     static func entries(_ n: Int) -> String { plural(n, "zápis", "zápisy", "zápisov") }
-    static func plural(_ n: Int, _ a: String, _ b: String, _ c: String) -> String { "\(n) " + (n == 1 ? a : (n >= 2 && n <= 4 ? b : c)) }
+    static func plural(_ n: Int, _ a: String, _ b: String, _ c: String) -> String { Lang.en ? "\(n) " + L(n == 1 ? a : c) : "\(n) " + (n == 1 ? a : (n >= 2 && n <= 4 ? b : c)) }
     /// "2026-12-01" → "1.12.2026"
     static func day(_ iso: String?) -> String {
         let p = (iso ?? "").split(separator: "-").compactMap { Int($0) }
@@ -57,7 +57,7 @@ enum Fmt {
 
 extension Store {
     func macAPI<T: Decodable>(_ method: String, _ path: String, body: [String: String]? = nil) async throws -> T {
-        guard let c = active else { throw BrowserError(message: "Nie ste pripojený k žiadnemu Macu.") }
+        guard let c = active else { throw BrowserError(message: L("Nie ste pripojený k žiadnemu Macu.")) }
         var bodyData: Data?
         if let b = body { bodyData = try? JSONEncoder().encode(b) }
         if lanOnline || c.topic == nil {
@@ -67,7 +67,7 @@ extension Store {
             let r = try await relayRequest(method, path, bodyData, c)
             return try decodeAnswer(r.0, code: r.1)
         }
-        throw BrowserError(message: "Mac je nedostupný. Je aplikácia na Macu spustená?")
+        throw BrowserError(message: L("Mac je nedostupný. Je aplikácia na Macu spustená?"))
     }
 
     private func direct(_ method: String, _ path: String, _ bodyData: Data?, _ c: Connection) async -> (Data, Int)? {
@@ -85,21 +85,21 @@ extension Store {
 
     private func relayRequest(_ method: String, _ path: String, _ bodyData: Data?, _ c: Connection) async throws -> (Data, Int) {
         guard let topic = c.topic, let key = c.key, let url = URL(string: "\(Store.relayBase)/\(topic)") else {
-            throw BrowserError(message: "Mac je nedostupný.")
+            throw BrowserError(message: L("Mac je nedostupný."))
         }
-        guard relayOnline else { throw BrowserError(message: "Bez spojenia s Macom – ani Wi‑Fi, ani internet.") }
+        guard relayOnline else { throw BrowserError(message: L("Bez spojenia s Macom – ani Wi‑Fi, ani internet.")) }
         let id = "q" + String(Int.random(in: 1..<2_000_000_000), radix: 36)
         var msg: [String: Any] = ["from": "phone", "kind": "req", "id": id, "method": method, "path": path]
         if let b = bodyData, let o = try? JSONSerialization.jsonObject(with: b) { msg["body"] = o }
         guard let plain = try? JSONSerialization.data(withJSONObject: msg), let sealed = Box.seal(plain, keyB64: key) else {
-            throw BrowserError(message: "Požiadavku sa nepodarilo pripraviť.")
+            throw BrowserError(message: L("Požiadavku sa nepodarilo pripraviť."))
         }
         var r = URLRequest(url: url)
         r.httpMethod = "POST"
         r.httpBody = Data(sealed.utf8)
         r.setValue("text/plain", forHTTPHeaderField: "Content-Type")
         guard let res = try? await quick.data(for: r), (res.1 as? HTTPURLResponse)?.statusCode == 200 else {
-            throw BrowserError(message: "Požiadavku sa nepodarilo odoslať cez internet.")
+            throw BrowserError(message: L("Požiadavku sa nepodarilo odoslať cez internet."))
         }
         for _ in 0..<150 {                                   // up to 30 s
             try await Task.sleep(nanoseconds: 200_000_000)
@@ -107,22 +107,22 @@ extension Store {
             let b64 = (0..<total).compactMap { parts[$0] }.joined()
             let code = relayCode[id] ?? 200
             relayParts[id] = nil; relayPartCount[id] = nil; relayCode[id] = nil
-            guard let d = Data(base64Encoded: b64) else { throw BrowserError(message: "Poškodená odpoveď z Macu.") }
+            guard let d = Data(base64Encoded: b64) else { throw BrowserError(message: L("Poškodená odpoveď z Macu.")) }
             return (d, code)
         }
-        throw BrowserError(message: "Mac neodpovedá. Je aplikácia na Macu spustená a aktualizovaná (1.12 alebo novšia)?")
+        throw BrowserError(message: L("Mac neodpovedá. Je aplikácia na Macu spustená a aktualizovaná (1.12 alebo novšia)?"))
     }
 
     private func decodeAnswer<T: Decodable>(_ data: Data, code: Int) throws -> T {
         if code != 200 {
             let msg = (try? JSONDecoder().decode(ErrorBody.self, from: data))?.error ?? "Chyba \(code)"
             if code == 404 && msg == "unknown" {
-                throw BrowserError(message: "Knižnica potrebuje novšiu aplikáciu na Macu (1.12 alebo novšiu). Aktualizujte ju na Macu.")
+                throw BrowserError(message: L("Knižnica potrebuje novšiu aplikáciu na Macu (1.12 alebo novšiu). Aktualizujte ju na Macu."))
             }
             throw BrowserError(message: msg)
         }
         do { return try JSONDecoder().decode(T.self, from: data) } catch {
-            throw BrowserError(message: "Neočakávaná odpoveď z Macu – aktualizujte aplikáciu na Macu.")
+            throw BrowserError(message: L("Neočakávaná odpoveď z Macu – aktualizujte aplikáciu na Macu."))
         }
     }
 }
@@ -156,9 +156,9 @@ struct ProjectsView: View {
         NavigationStack(path: $path) {
             List {
                 errorSection
-                Section(header: Text("Sekvencie")) {
+                Section(header: Text(LK("Sekvencie"))) {
                     if loading && tree == nil {
-                        HStack(spacing: 10) { ProgressView(); Text("Načítavam knižnicu z Macu…").foregroundColor(.secondary) }
+                        HStack(spacing: 10) { ProgressView(); Text(LK("Načítavam knižnicu z Macu…")).foregroundColor(.secondary) }
                     }
                     ForEach(tree?.sequences ?? []) { q in
                         NavigationLink(value: LibRoute.sequence(q.id)) {
@@ -168,14 +168,14 @@ struct ProjectsView: View {
                     }
                 }
                 Section {
-                    Button { newItem = .sequence } label: { Label("Nová sekvencia", systemImage: "plus.circle.fill") }.disabled(tree == nil)
-                    Button { showConnections = true } label: { Label("Iný Mac alebo odkaz…", systemImage: "link") }
+                    Button { newItem = .sequence } label: { Label(LK("Nová sekvencia"), systemImage: "plus.circle.fill") }.disabled(tree == nil)
+                    Button { showConnections = true } label: { Label(LK("Iný Mac alebo odkaz…"), systemImage: "link") }
                 }
             }
             .refreshable { await load() }
-            .navigationTitle(tree.map { "📚 " + $0.name } ?? "Knižnica")
+            .navigationTitle(tree.map { $0.name } ?? L("Knižnica"))
             .navigationBarTitleDisplayMode(.inline)
-            .toolbar { ToolbarItem(placement: .confirmationAction) { Button("Hotovo") { dismiss() } } }
+            .toolbar { ToolbarItem(placement: .confirmationAction) { Button(LK("Hotovo")) { dismiss() } } }
             .navigationDestination(for: LibRoute.self) { r in destination(r) }
         }
         .sheet(item: $newItem) { item in
@@ -201,7 +201,7 @@ struct ProjectsView: View {
             if let q = tree?.sequences.first(where: { $0.id == id }) {
                 List {
                     errorSection
-                    Section(header: Text("Výrobné dni"), footer: Text("Ťuknutím na deň ho otvoríte – prepne sa aj Mac a zápisy pôjdu tam. Ikonou 📄 si pozriete zápisy dňa a môžete ich exportovať.")) {
+                    Section(header: Text(LK("Výrobné dni")), footer: Text(LK("Ťuknutím na deň ho otvoríte – prepne sa aj Mac a zápisy pôjdu tam. Ikonou dokumentu si pozriete zápisy dňa a môžete ich exportovať."))) {
                         ForEach(q.days) { d in
                             HStack {
                                 Button { Task { await openOnMac(q, d) } } label: {
@@ -220,19 +220,19 @@ struct ProjectsView: View {
                         }
                     }
                     Section {
-                        Button { newItem = .day(q) } label: { Label("Nový výrobný deň", systemImage: "plus.circle.fill") }
+                        Button { newItem = .day(q) } label: { Label(LK("Nový výrobný deň"), systemImage: "plus.circle.fill") }
                         Menu {
-                            Button("Poznámky (TXT)") { Task { await exportSequence(q, "txt") } }
-                            Button("Avid markery (TXT)") { Task { await exportSequence(q, "avid") } }
-                            Button("Tabuľka (CSV / Excel)") { Task { await exportSequence(q, "csv") } }
-                        } label: { Label("Exportovať celú sekvenciu (súbor za každý deň)", systemImage: "square.and.arrow.up.on.square") }
+                            Button(LK("Poznámky (TXT)")) { Task { await exportSequence(q, "txt") } }
+                            Button(LK("Avid markery (TXT)")) { Task { await exportSequence(q, "avid") } }
+                            Button(LK("Tabuľka (CSV / Excel)")) { Task { await exportSequence(q, "csv") } }
+                        } label: { Label(LK("Exportovať celú sekvenciu (súbor za každý deň)"), systemImage: "square.and.arrow.up.on.square") }
                     }
                 }
                 .refreshable { await load() }
                 .navigationTitle(q.name)
                 .navigationBarTitleDisplayMode(.inline)
             } else {
-                Text("Sekvencia sa nenašla.").foregroundColor(.secondary)
+                Text(LK("Sekvencia sa nenašla.")).foregroundColor(.secondary)
             }
         case .day(let seqId, let d):
             DayDetailView(seqId: seqId, day: d, isCurrent: d.id == tree?.current.day, onSwitched: { dismiss() })
@@ -258,7 +258,7 @@ struct ProjectsView: View {
         do {
             let r: ActionResult = try await store.macAPI("POST", "/api/open", body: ["seq": q.id, "day": d.id, "by": store.myName])
             if r.ok { UINotificationFeedbackGenerator().notificationOccurred(.success); dismiss() }
-            else { error = r.error ?? "Deň sa nepodarilo otvoriť." }
+            else { error = r.error ?? L("Deň sa nepodarilo otvoriť.") }
         } catch {
             self.error = error.localizedDescription
         }
@@ -274,7 +274,7 @@ struct ProjectsView: View {
                 if r.entries.isEmpty { continue }
                 if let u = store.exportFile(kind, entries: r.entries, project: r.library, sequence: r.sequence, day: r.label, date: r.date ?? "") { urls.append(u) }
             }
-            if urls.isEmpty { error = "Žiadne zápisy na export." } else { shareItems = ShareItems(urls: urls) }
+            if urls.isEmpty { error = L("Žiadne zápisy na export.") } else { shareItems = ShareItems(urls: urls) }
         } catch {
             self.error = error.localizedDescription
         }
@@ -293,7 +293,7 @@ struct Row2: View {
             }
             Spacer()
             if current {
-                Text("NA MACU").font(.caption2.bold())
+                Text(LK("NA MACU")).font(.caption2.bold())
                     .padding(.horizontal, 7).padding(.vertical, 3)
                     .background(Color.green.opacity(0.2)).foregroundColor(.green)
                     .clipShape(Capsule())
@@ -318,26 +318,26 @@ struct DayDetailView: View {
             if let e = error { Section { Text(e).foregroundColor(.orange).font(.footnote) } }
             Section(header: Text(detail.map { "\($0.sequence) › \($0.label) · \(Fmt.day($0.date))" } ?? day.label)) {
                 if isCurrent {
-                    Label("Tento deň je otvorený na Macu", systemImage: "checkmark.circle.fill").foregroundColor(.green)
+                    Label(LK("Tento deň je otvorený na Macu"), systemImage: "checkmark.circle.fill").foregroundColor(.green)
                 } else {
                     Button { Task { await openOnMac() } } label: {
-                        HStack { Label("Otvoriť na Macu", systemImage: "laptopcomputer"); if busy { Spacer(); ProgressView() } }
+                        HStack { Label(LK("Otvoriť na Macu"), systemImage: "laptopcomputer"); if busy { Spacer(); ProgressView() } }
                     }
                     .disabled(busy)
                 }
                 Menu {
-                    Button("Poznámky (TXT)") { share("txt") }
-                    Button("Avid markery (TXT)") { share("avid") }
-                    Button("Tabuľka (CSV / Excel)") { share("csv") }
-                } label: { Label("Exportovať tento deň…", systemImage: "square.and.arrow.up") }
+                    Button(LK("Poznámky (TXT)")) { share("txt") }
+                    Button(LK("Avid markery (TXT)")) { share("avid") }
+                    Button(LK("Tabuľka (CSV / Excel)")) { share("csv") }
+                } label: { Label(LK("Exportovať tento deň…"), systemImage: "square.and.arrow.up") }
                 .disabled(detail == nil)
             }
-            Section(header: Text(detail.map { "Zápisy · \(Fmt.entries($0.entries.count))" } ?? "Zápisy")) {
+            Section(header: Text(detail.map { L("Zápisy") + " · \(Fmt.entries($0.entries.count))" } ?? L("Zápisy"))) {
                 if detail == nil && error == nil {
-                    HStack(spacing: 10) { ProgressView(); Text("Načítavam…").foregroundColor(.secondary) }
+                    HStack(spacing: 10) { ProgressView(); Text(LK("Načítavam…")).foregroundColor(.secondary) }
                 }
                 if let d = detail {
-                    if d.entries.isEmpty { Text("Žiadne zápisy.").foregroundColor(.secondary) }
+                    if d.entries.isEmpty { Text(LK("Žiadne zápisy.")).foregroundColor(.secondary) }
                     ForEach(Array(d.entries.sorted { TC.frames($0.tc) < TC.frames($1.tc) }.enumerated()), id: \.offset) { _, e in
                         VStack(alignment: .leading, spacing: 3) {
                             HStack {
@@ -346,7 +346,7 @@ struct DayDetailView: View {
                                 Text(e.label).font(.subheadline.bold()).foregroundColor(.tag)
                             }
                             if !e.note.isEmpty { Text(e.note).font(.body) }
-                            if let by = e.by, !by.isEmpty { Text("📱 " + by).font(.caption2).foregroundColor(.secondary) }
+                            if let by = e.by, !by.isEmpty { Label(by, systemImage: "iphone").font(.caption2).foregroundColor(.secondary) }
                         }
                         .padding(.vertical, 2)
                     }
@@ -383,7 +383,7 @@ struct DayDetailView: View {
         do {
             let r: ActionResult = try await store.macAPI("POST", "/api/open", body: ["seq": seqId, "day": day.id, "by": store.myName])
             if r.ok { UINotificationFeedbackGenerator().notificationOccurred(.success); onSwitched() }
-            else { error = r.error ?? "Deň sa nepodarilo otvoriť." }
+            else { error = r.error ?? L("Deň sa nepodarilo otvoriť.") }
         } catch {
             self.error = error.localizedDescription
         }
@@ -406,23 +406,23 @@ struct NewItemView: View {
     var body: some View {
         NavigationView {
             Form {
-                Section(footer: Text(isDay ? "Mac sa prepne na nový deň a zápisy pôjdu tam." : "Sekvencia = jedna výroba. Vytvorí sa s prvým výrobným dňom a Mac sa na ňu prepne.")) {
+                Section(footer: Text(L(isDay ? "Mac sa prepne na nový deň a zápisy pôjdu tam." : "Sekvencia = jedna výroba. Vytvorí sa s prvým výrobným dňom a Mac sa na ňu prepne."))) {
                     if isDay {
-                        TextField("Názov dňa (napr. Deň 2)", text: $label)
+                        TextField(LK("Názov dňa (napr. Deň 2)"), text: $label)
                     } else {
-                        TextField("Názov sekvencie (napr. HOTEL SK – Epizóda 3)", text: $name)
+                        TextField(LK("Názov sekvencie (napr. HOTEL SK – Epizóda 3)"), text: $name)
                     }
-                    DatePicker(isDay ? "Dátum" : "Dátum prvého dňa", selection: $date, displayedComponents: .date)
+                    DatePicker(L(isDay ? "Dátum" : "Dátum prvého dňa"), selection: $date, displayedComponents: .date)
                 }
                 if let e = error { Section { Text(e).foregroundColor(.orange).font(.footnote) } }
             }
-            .navigationTitle(isDay ? "Nový výrobný deň" : "Nová sekvencia")
+            .navigationTitle(L(isDay ? "Nový výrobný deň" : "Nová sekvencia"))
             .navigationBarTitleDisplayMode(.inline)
             .toolbar {
-                ToolbarItem(placement: .cancellationAction) { Button("Zrušiť") { dismiss() } }
+                ToolbarItem(placement: .cancellationAction) { Button(LK("Zrušiť")) { dismiss() } }
                 ToolbarItem(placement: .confirmationAction) {
                     if busy { ProgressView() } else {
-                        Button("Vytvoriť") { Task { await create() } }
+                        Button(LK("Vytvoriť")) { Task { await create() } }
                             .bold()
                             .disabled(isDay ? false : name.trimmingCharacters(in: .whitespaces).isEmpty)
                     }
@@ -450,7 +450,7 @@ struct NewItemView: View {
                 dismiss()
                 onCreated()
             } else {
-                error = r.error ?? "Nepodarilo sa vytvoriť."
+                error = r.error ?? L("Nepodarilo sa vytvoriť.")
             }
         } catch {
             self.error = error.localizedDescription

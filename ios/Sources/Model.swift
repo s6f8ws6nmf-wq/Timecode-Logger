@@ -78,7 +78,7 @@ struct Connection: Codable, Identifiable, Equatable {
             if let kd = Data(base64Encoded: kk), kd.count == 32 { key = kk }
         }
         let relay = (r != nil && key != nil)
-        let name = scheme == "https" ? "🌐 Zdieľaný odkaz" : "💻 Mac \(host)"
+        let name = scheme == "https" ? "Zdieľaný odkaz" : "Mac \(host)"
         return Connection(id: relay ? r! : "\(host)|\(token)", name: name, bases: [base], token: token,
                           topic: relay ? r : nil, key: relay ? key : nil)
     }
@@ -186,6 +186,7 @@ final class Store: ObservableObject {
     @Published var relayOnline = false               // encrypted internet relay (QR pairing)
     @Published var syncText = "čas z hodín iPhonu"
     @Published var myName: String = "" { didSet { save("myName", myName) } }
+    @Published var lang: String = (Lang.en ? "en" : "sk") { didSet { Lang.en = lang == "en"; UserDefaults.standard.set(lang, forKey: "tcl.lang") } }
     @Published var keepAwake = true { didSet { UIApplication.shared.isIdleTimerDisabled = keepAwake; save("keepAwake", keepAwake) } }
 
     var active: Connection? { connections.first { $0.id == activeId } }
@@ -220,7 +221,7 @@ final class Store: ObservableObject {
         connections = load("connections") ?? []
         activeId = load("activeId")
         if connections.isEmpty, let old: LegacyPairing = load("pairing") {          // migrate 1.0/1.1
-            let c = Connection(id: old.topic, name: "💻 Mac", bases: old.hosts.map { "http://\($0)" }, token: old.token, topic: old.topic, key: old.key)
+            let c = Connection(id: old.topic, name: "Mac", bases: old.hosts.map { "http://\($0)" }, token: old.token, topic: old.topic, key: old.key)
             connections = [c]; activeId = c.id
         }
         if active == nil { activeId = connections.first?.id }
@@ -264,7 +265,7 @@ final class Store: ObservableObject {
         clockDelta = s?.clockDelta ?? 0
         macEntries = []
         activeHost = nil
-        syncText = "čas z hodín iPhonu"
+        syncText = L("čas z hodín iPhonu")
     }
     private func saveConnectionState() {
         guard let id = activeId else { return }
@@ -547,7 +548,7 @@ final class Store: ObservableObject {
         }
         if let b = best {
             clockDelta = b.delta; tzOffsetMin = b.tz; saveConnectionState()
-            syncText = "zosynchronizované s Macom (±\(max(1, Int(b.rtt / 2))) ms)"
+            syncText = L("zosynchronizované s Macom") + " (±\(max(1, Int(b.rtt / 2))) ms)"
         }
     }
 

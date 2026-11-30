@@ -12,6 +12,7 @@ struct TCLoggerApp: App {
             Group {
                 if store.connections.isEmpty { PairView() } else { MainView() }
             }
+            .id(store.lang)            // rebuild all texts when the language changes
             .environmentObject(store)
             .preferredColorScheme(.dark)
         }
@@ -42,25 +43,25 @@ struct PairView: View {
     var body: some View {
         ScrollView {
             VStack(alignment: .leading, spacing: 18) {
-                Text("TC Logger").font(.largeTitle.bold())
-                Text("Spoločník k aplikácii Timecode Logger na Macu. Zapisujte timecode a poznámky z iPhonu – na Wi‑Fi priamo, inak cez internet.")
+                Text(LK("TC Logger")).font(.largeTitle.bold())
+                Text(LK("Spoločník k aplikácii Timecode Logger na Macu. Zapisujte timecode a poznámky z iPhonu – na Wi‑Fi priamo, inak cez internet."))
                     .foregroundColor(.secondary)
                 VStack(alignment: .leading, spacing: 8) {
-                    Label("Na Macu kliknite na **📱 iPhone**.", systemImage: "1.circle.fill")
-                    Label("Ťuknite nižšie a naskenujte QR kód.", systemImage: "2.circle.fill")
-                    Label("Pri prvom pripojení povoľte **Lokálnu sieť**.", systemImage: "3.circle.fill")
+                    Label(LK("Na Macu kliknite na **iPhone**."), systemImage: "1.circle.fill")
+                    Label(LK("Ťuknite nižšie a naskenujte QR kód."), systemImage: "2.circle.fill")
+                    Label(LK("Pri prvom pripojení povoľte **Lokálnu sieť**."), systemImage: "3.circle.fill")
                 }.font(.body)
                 Button { scanning = true } label: {
-                    Label("Spárovať s Macom (QR kód)", systemImage: "qrcode.viewfinder")
+                    Label(LK("Spárovať s Macom (QR kód)"), systemImage: "qrcode.viewfinder")
                         .font(.title3.bold()).frame(maxWidth: .infinity, minHeight: 60)
                 }
                 .buttonStyle(.borderedProminent).tint(.blue)
 
                 Divider()
-                Text("Alebo vložte odkaz z Macu – aj odkaz 🌐 Zdieľať (funguje odkiaľkoľvek):").font(.footnote).foregroundColor(.secondary)
-                TextField("http://… alebo https://….trycloudflare.com/m?t=…", text: $pasted, axis: .vertical)
+                Text(LK("Alebo vložte odkaz z Macu – aj odkaz Zdieľať (funguje odkiaľkoľvek):")).font(.footnote).foregroundColor(.secondary)
+                TextField(LK("http://… alebo https://….trycloudflare.com/m?t=…"), text: $pasted, axis: .vertical)
                     .textFieldStyle(.roundedBorder).autocorrectionDisabled().textInputAutocapitalization(.never)
-                Button("Pripojiť z odkazu") { pair(pasted) }.disabled(pasted.isEmpty)
+                Button(LK("Pripojiť z odkazu")) { pair(pasted) }.disabled(pasted.isEmpty)
                     .onAppear { if let s = UIPasteboard.general.string, Connection.parse(s) != nil { pasted = s } }
                 if let e = error { Text(e).foregroundColor(.orange).font(.footnote) }
             }
@@ -74,7 +75,7 @@ struct PairView: View {
 
     private func pair(_ text: String) {
         if store.add(text) { error = nil; onDone?() }
-        else { error = "Toto nie je QR kód ani odkaz z aplikácie Timecode Logger." }
+        else { error = L("Toto nie je QR kód ani odkaz z aplikácie Timecode Logger.") }
     }
 }
 
@@ -86,14 +87,14 @@ struct ScannerSheet: View {
         NavigationView {
             ZStack {
                 if denied {
-                    Text("Povoľte fotoaparát v Nastaveniach → TC Logger.").padding()
+                    Text(LK("Povoľte fotoaparát v Nastaveniach → TC Logger.")).padding()
                 } else {
                     QRScanner(onCode: onCode).ignoresSafeArea()
                     RoundedRectangle(cornerRadius: 20).stroke(Color.tcGreen, lineWidth: 3).frame(width: 250, height: 250)
                 }
             }
-            .navigationTitle("Naskenujte QR z Macu").navigationBarTitleDisplayMode(.inline)
-            .toolbar { ToolbarItem(placement: .cancellationAction) { Button("Zrušiť") { dismiss() } } }
+            .navigationTitle(LK("Naskenujte QR z Macu")).navigationBarTitleDisplayMode(.inline)
+            .toolbar { ToolbarItem(placement: .cancellationAction) { Button(LK("Zrušiť")) { dismiss() } } }
         }
         .onAppear {
             AVCaptureDevice.requestAccess(for: .video) { ok in DispatchQueue.main.async { denied = !ok } }
@@ -150,6 +151,7 @@ struct MainView: View {
     @State private var flashID = UUID()
     @State private var showConnections = false
     @State private var showProjects = false
+    @State private var showSettings = false
     @State private var toDelete: Entry?
     @State private var shareURL: ShareItem?
     @State private var askName = false
@@ -165,7 +167,7 @@ struct MainView: View {
                 let uid = store.log(label: "")
                 editing = EditTarget(id: uid, isNew: true)
             } label: {
-                Text("ZAPÍSAŤ TC").font(.system(size: 26, weight: .heavy)).frame(maxWidth: .infinity, minHeight: 74)
+                Text(LK("ZAPÍSAŤ TC")).font(.system(size: 26, weight: .heavy)).frame(maxWidth: .infinity, minHeight: 74)
             }
             .buttonStyle(BigButton(color: .rec))
 
@@ -189,15 +191,16 @@ struct MainView: View {
         .sheet(item: $editing) { t in EditSheet(target: t).environmentObject(store) }
         .sheet(isPresented: $showConnections) { ConnectionsView().environmentObject(store) }
         .sheet(isPresented: $showProjects) { ProjectsView().environmentObject(store) }
+        .sheet(isPresented: $showSettings) { SettingsView().environmentObject(store) }
         .sheet(item: $shareURL) { item in ShareSheet(items: [item.url]) }
-        .alert("Vaše meno", isPresented: $askName) {
-            TextField("napr. Peter", text: $nameDraft)
-            Button("Uložiť") { store.myName = nameDraft.trimmingCharacters(in: .whitespaces) }
-            Button("Zrušiť", role: .cancel) {}
-        } message: { Text("Uvidia ho ostatní pri vašich zápisoch.") }
-        .confirmationDialog(toDelete.map { "Vymazať zápis \($0.tc)?" } ?? "", isPresented: Binding(get: { toDelete != nil }, set: { if !$0 { toDelete = nil } }), titleVisibility: .visible) {
-            Button("Vymazať", role: .destructive) { if let e = toDelete { store.delete(uid: e.uid) }; toDelete = nil }
-        } message: { Text("Zápis sa vymaže aj na Macu.") }
+        .alert(LK("Vaše meno"), isPresented: $askName) {
+            TextField(LK("napr. Peter"), text: $nameDraft)
+            Button(LK("Uložiť")) { store.myName = nameDraft.trimmingCharacters(in: .whitespaces) }
+            Button(LK("Zrušiť"), role: .cancel) {}
+        } message: { Text(LK("Uvidia ho ostatní pri vašich zápisoch.")) }
+        .confirmationDialog(toDelete.map { L("Vymazať zápis") + " \($0.tc)?" } ?? "", isPresented: Binding(get: { toDelete != nil }, set: { if !$0 { toDelete = nil } }), titleVisibility: .visible) {
+            Button(LK("Vymazať"), role: .destructive) { if let e = toDelete { store.delete(uid: e.uid) }; toDelete = nil }
+        } message: { Text(LK("Zápis sa vymaže aj na Macu.")) }
     }
 
     private var header: some View {
@@ -218,15 +221,14 @@ struct MainView: View {
             }
             Menu {
                 Menu {
-                    Button("Poznámky (TXT)") { share("txt") }
-                    Button("Avid markery (TXT)") { share("avid") }
-                    Button("Tabuľka (CSV / Excel)") { share("csv") }
-                } label: { Label("Exportovať…", systemImage: "square.and.arrow.up") }
-                Button { showProjects = true } label: { Label("Knižnica (sekvencie a dni)…", systemImage: "books.vertical") }
-                Button { showConnections = true } label: { Label("Pripojenia…", systemImage: "link") }
-                Button { nameDraft = store.myName; askName = true } label: { Label(store.myName.isEmpty ? "Moje meno…" : "Meno: \(store.myName)", systemImage: "person") }
-                Toggle("Obrazovka nezhasína", isOn: $store.keepAwake)
-                Button("Vymazať odoslané zo zoznamu") { store.clearHistory() }
+                    Button(LK("Poznámky (TXT)")) { share("txt") }
+                    Button(LK("Avid markery (TXT)")) { share("avid") }
+                    Button(LK("Tabuľka (CSV / Excel)")) { share("csv") }
+                } label: { Label(LK("Exportovať…"), systemImage: "square.and.arrow.up") }
+                Button { showProjects = true } label: { Label(LK("Knižnica (sekvencie a dni)…"), systemImage: "books.vertical") }
+                Button { showConnections = true } label: { Label(LK("Pripojenia…"), systemImage: "link") }
+                Button { showSettings = true } label: { Label(LK("Nastavenia (meno, jazyk)…"), systemImage: "gearshape") }
+                Button(LK("Vymazať odoslané zo zoznamu")) { store.clearHistory() }
             } label: { Image(systemName: "ellipsis.circle").font(.title3) }
         }
         .padding(.top, 4)
@@ -247,10 +249,10 @@ struct MainView: View {
 
     private var tcBox: some View {
         VStack(spacing: 0) {
-            Text("\(TC.label) · \(store.syncText)").font(.caption2).foregroundColor(.secondary).textCase(.uppercase).lineLimit(1)
+            Text(LK("\(TC.label) · \(store.syncText)")).font(.caption2).foregroundColor(.secondary).textCase(.uppercase).lineLimit(1)
             TimelineView(.periodic(from: .now, by: 0.02)) { _ in
                 Text(TC.string(store.currentFrames()))
-                    .font(.system(size: 64, weight: .bold, design: .monospaced))
+                    .font(.system(size: 40, weight: .bold, design: .monospaced))
                     .minimumScaleFactor(0.4).lineLimit(1)
                     .foregroundColor(.tcGreen)
                     .shadow(color: .tcGreen.opacity(0.35), radius: 10)
@@ -267,26 +269,26 @@ struct MainView: View {
         let items = store.allEntries
         return VStack(alignment: .leading, spacing: 6) {
             HStack {
-                Text("ZÁPISY").font(.caption.bold()).foregroundColor(.secondary)
+                Text(LK("ZÁPISY")).font(.caption.bold()).foregroundColor(.secondary)
                 Spacer()
                 if !store.queue.isEmpty {
-                    Text("⏳ čaká na odoslanie: \(store.queue.count)").font(.caption.bold()).foregroundColor(.orange)
+                    Label(L("čaká na odoslanie:") + " \(store.queue.count)", systemImage: "clock").font(.caption.bold()).foregroundColor(.orange)
                 } else {
-                    Text("\(items.count)").font(.caption).foregroundColor(.secondary)
+                    Text(LK("\(items.count)")).font(.caption).foregroundColor(.secondary)
                 }
             }
             ScrollView {
                 LazyVStack(spacing: 6) {
                     if items.isEmpty {
-                        Text("Zatiaľ žiadne zápisy. Ťuknite na ZAPÍSAŤ TC alebo na tlačidlo kamery.")
+                        Text(LK("Zatiaľ žiadne zápisy. Ťuknite na ZAPÍSAŤ TC alebo na tlačidlo kamery."))
                             .font(.footnote).foregroundColor(.secondary).multilineTextAlignment(.center).padding(24)
                     }
                     ForEach(items.prefix(400)) { e in
                         Button { editing = EditTarget(id: e.uid, isNew: false) } label: { Row(e: e) }
                             .buttonStyle(.plain)
                             .contextMenu {
-                                Button { editing = EditTarget(id: e.uid, isNew: false) } label: { Label("Upraviť", systemImage: "pencil") }
-                                Button(role: .destructive) { toDelete = e } label: { Label("Vymazať", systemImage: "trash") }
+                                Button { editing = EditTarget(id: e.uid, isNew: false) } label: { Label(LK("Upraviť"), systemImage: "pencil") }
+                                Button(role: .destructive) { toDelete = e } label: { Label(LK("Vymazať"), systemImage: "trash") }
                             }
                     }
                 }
@@ -306,22 +308,22 @@ struct Row: View {
                 Spacer()
                 Text(e.label).font(.subheadline.bold()).foregroundColor(.tag)
             }
-            Text(e.note.isEmpty ? "ťuknite pre poznámku" : e.note)
+            Text(e.note.isEmpty ? L("ťuknite pre poznámku") : e.note)
                 .font(.body).foregroundColor(e.note.isEmpty ? .secondary : .primary).italic(e.note.isEmpty)
                 .frame(maxWidth: .infinity, alignment: .leading)
-            if let s = status { Text(s).font(.caption2).foregroundColor(e.delivery == "pending" ? .orange : .secondary) }
+            if let s = status { Label(L(s.1), systemImage: s.0).font(.caption2).foregroundColor(e.delivery == "pending" ? .orange : .secondary) }
         }
         .padding(.horizontal, 12).padding(.vertical, 9)
         .background(Color.panel)
         .clipShape(RoundedRectangle(cornerRadius: 12))
         .overlay(RoundedRectangle(cornerRadius: 12).stroke(e.delivery == "pending" ? Color.orange : .clear, style: StrokeStyle(lineWidth: 1, dash: [4])))
     }
-    private var status: String? {
+    private var status: (String, String)? {
         switch e.delivery {
-        case "pending": return "⏳ čaká na odoslanie do Macu"
-        case "wifi": return "📱 odoslané cez Wi‑Fi"
-        case "internet": return "🌐 odoslané cez internet"
-        default: return e.src == "phone" ? "📱 " + ((e.by ?? "").isEmpty ? "z telefónu" : e.by!) : nil
+        case "pending": return ("clock", "čaká na odoslanie do Macu")
+        case "wifi": return ("wifi", "odoslané cez Wi‑Fi")
+        case "internet": return ("globe", "odoslané cez internet")
+        default: return e.src == "phone" ? ("iphone", (e.by ?? "").isEmpty ? "z telefónu" : e.by!) : nil
         }
     }
 }
@@ -356,7 +358,7 @@ struct EditSheet: View {
         NavigationView {
             VStack(alignment: .leading, spacing: 14) {
                 VStack(spacing: 6) {
-                    TextField("HH:MM:SS:FF", text: $tcText)
+                    TextField(LK("HH:MM:SS:FF"), text: $tcText)
                         .font(.system(size: 30, weight: .bold, design: .monospaced))
                         .foregroundColor(TC.parse(tcText) == nil ? .rec : .tcGreen)
                         .multilineTextAlignment(.center)
@@ -386,7 +388,7 @@ struct EditSheet: View {
                         }
                     }
                 }
-                TextField("Poznámka…", text: $note, axis: .vertical)
+                TextField(LK("Poznámka…"), text: $note, axis: .vertical)
                     .lineLimit(3...8)
                     .font(.title3)
                     .padding(12)
@@ -397,20 +399,20 @@ struct EditSheet: View {
                     .onSubmit(saveAndClose)
                 Spacer()
                 Button(role: .destructive) { askDelete = true } label: {
-                    Label("Vymazať zápis", systemImage: "trash").frame(maxWidth: .infinity, minHeight: 44)
+                    Label(LK("Vymazať zápis"), systemImage: "trash").frame(maxWidth: .infinity, minHeight: 44)
                 }
                 .buttonStyle(.bordered).tint(.red)
             }
             .padding()
             .background(Color.bg.ignoresSafeArea())
-            .confirmationDialog("Vymazať tento zápis?", isPresented: $askDelete, titleVisibility: .visible) {
-                Button("Vymazať", role: .destructive) { store.delete(uid: target.id); dismiss() }
-            } message: { Text("Zápis sa vymaže aj na Macu.") }
-            .navigationTitle(target.isNew ? "Nový zápis" : "Upraviť zápis")
+            .confirmationDialog(LK("Vymazať tento zápis?"), isPresented: $askDelete, titleVisibility: .visible) {
+                Button(LK("Vymazať"), role: .destructive) { store.delete(uid: target.id); dismiss() }
+            } message: { Text(LK("Zápis sa vymaže aj na Macu.")) }
+            .navigationTitle(L(target.isNew ? "Nový zápis" : "Upraviť zápis"))
             .navigationBarTitleDisplayMode(.inline)
             .toolbar {
-                ToolbarItem(placement: .cancellationAction) { Button("Zavrieť") { dismiss() } }
-                ToolbarItem(placement: .confirmationAction) { Button("Uložiť", action: saveAndClose).bold() }
+                ToolbarItem(placement: .cancellationAction) { Button(LK("Zavrieť")) { dismiss() } }
+                ToolbarItem(placement: .confirmationAction) { Button(LK("Uložiť"), action: saveAndClose).bold() }
             }
         }
         .onAppear {
@@ -456,7 +458,7 @@ struct ConnectionsView: View {
     var body: some View {
         NavigationView {
             List {
-                Section(footer: Text("Ťuknutím prepnete. Potiahnutím doľava odstránite. Zápisy sa ukladajú zvlášť pre každý projekt.")) {
+                Section(footer: Text(LK("Ťuknutím prepnete. Potiahnutím doľava odstránite. Zápisy sa ukladajú zvlášť pre každý projekt."))) {
                     ForEach(store.connections) { c in
                         Button {
                             store.switchTo(c.id); dismiss()
@@ -464,7 +466,7 @@ struct ConnectionsView: View {
                             HStack {
                                 VStack(alignment: .leading, spacing: 3) {
                                     Text(c.project.isEmpty ? c.name : c.project).font(.body.bold()).foregroundColor(.white)
-                                    Text(c.isLink ? "🌐 odkaz · funguje odkiaľkoľvek" : "💻 Mac · Wi‑Fi aj internet").font(.caption).foregroundColor(.secondary)
+                                    Label(L(c.isLink ? "odkaz · funguje odkiaľkoľvek" : "Mac · Wi‑Fi aj internet"), systemImage: c.isLink ? "globe" : "laptopcomputer").font(.caption).foregroundColor(.secondary)
                                 }
                                 Spacer()
                                 if c.id == store.activeId { Image(systemName: "checkmark.circle.fill").foregroundColor(.green) }
@@ -474,13 +476,56 @@ struct ConnectionsView: View {
                     .onDelete { idx in idx.map { store.connections[$0].id }.forEach { store.remove($0) } }
                 }
                 Section {
-                    Button { adding = true } label: { Label("Pridať – QR kód alebo odkaz", systemImage: "plus.circle.fill") }
+                    Button { adding = true } label: { Label(LK("Pridať – QR kód alebo odkaz"), systemImage: "plus.circle.fill") }
                 }
             }
-            .navigationTitle("Pripojenia")
+            .navigationTitle(LK("Pripojenia"))
             .navigationBarTitleDisplayMode(.inline)
-            .toolbar { ToolbarItem(placement: .confirmationAction) { Button("Hotovo") { dismiss() } } }
+            .toolbar { ToolbarItem(placement: .confirmationAction) { Button(LK("Hotovo")) { dismiss() } } }
             .sheet(isPresented: $adding) { PairView(onDone: { adding = false; dismiss() }).environmentObject(store) }
+        }
+        .preferredColorScheme(.dark)
+    }
+}
+
+// MARK: - Settings (name, language, screen)
+
+struct SettingsView: View {
+    @EnvironmentObject var store: Store
+    @Environment(\.dismiss) private var dismiss
+    @State private var name = ""
+    @State private var lang = "sk"
+
+    var body: some View {
+        NavigationView {
+            Form {
+                Section(footer: Text(LK("Vaše meno uvidia ostatní pri vašich zápisoch."))) {
+                    TextField(LK("Meno"), text: $name).textInputAutocapitalization(.words)
+                }
+                Section {
+                    Picker(LK("Jazyk"), selection: $lang) {
+                        Text("Slovenčina").tag("sk")
+                        Text("English").tag("en")
+                    }
+                    Toggle(LK("Obrazovka nezhasína"), isOn: $store.keepAwake)
+                }
+                Section(footer: Text(LK("Timecode prichádza z Macu (snímková frekvencia knižnice)."))) {
+                    HStack { Text("Timecode"); Spacer(); Text(TC.label).foregroundColor(.secondary) }
+                }
+            }
+            .navigationTitle(LK("Nastavenia"))
+            .navigationBarTitleDisplayMode(.inline)
+            .toolbar {
+                ToolbarItem(placement: .cancellationAction) { Button(LK("Zrušiť")) { dismiss() } }
+                ToolbarItem(placement: .confirmationAction) {
+                    Button(LK("Uložiť")) {
+                        store.myName = name.trimmingCharacters(in: .whitespaces)
+                        store.lang = lang
+                        dismiss()
+                    }.bold()
+                }
+            }
+            .onAppear { name = store.myName; lang = store.lang }
         }
         .preferredColorScheme(.dark)
     }
