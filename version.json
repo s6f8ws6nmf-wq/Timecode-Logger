@@ -1,6 +1,6 @@
 {
-  "version": "1.17.2",
-  "notes": "• Živý prepis už nič nezapisuje sám – zápis vznikne až kliknutím na vetu (s jej timecodom); ⌥+klik vloží vetu do poznámky vybraného zápisu\n• Menší timecode a nižší panel – viac miesta pre log\n• Tlačidlo Import (TXT, CSV, Avid, EDL)",
+  "version": "1.17.3",
+  "notes": "• Ukazovateľ úrovne zvuku v stĺpci Živý prepis – vidíte, koľko zvuku ide do počítača\n• Živý prepis beží samostatne a nič nezapisuje sám – zápis vznikne až kliknutím na vetu\n• Web pre telefón: monochromatické ikony, menší timecode, nastavenia (meno, jazyk SK/EN)",
   "zip": {
     "x64": "https://media.githubusercontent.com/media/s6f8ws6nmf-wq/Timecode-Logger/main/download/Timecode-Logger-Intel.zip",
     "arm64": "https://media.githubusercontent.com/media/s6f8ws6nmf-wq/Timecode-Logger/main/download/Timecode-Logger-AppleSilicon.zip"

@@ -1452,6 +1452,7 @@ function aiStop(silent) {
   if (aiS.ctx) aiS.ctx.close().catch(() => {});
   aiS.stream = aiS.ctx = aiS.node = null; aiS.running = false;
   $('aiMeter').style.width = '0%';
+  $('colMeter').style.width = '0%'; $('colDb').textContent = 'vypnuté'; $('colDb').classList.remove('low');
   if (!silent) setAiState('AI zastavené', '');
 }
 
@@ -1461,6 +1462,13 @@ function aiOnBlock(m) {
   const db = 20 * Math.log10(Math.max(m.rms * 1.414, 1e-6));
   const lvl = Math.max(0, Math.min(100, (db + 60) / 60 * 100));
   $('aiMeter').style.width = lvl + '%';
+  if (!aiS.colAt || Date.now() - aiS.colAt > 60) {        // level meter in the transcript column
+    aiS.colAt = Date.now();
+    $('colMeter').style.width = lvl + '%';
+    $('colMeter').style.background = db > -3 ? '#ff453a' : db > -12 ? '#ffd60a' : '#30d158';
+    $('colDb').textContent = db <= -59 ? 'ticho' : Math.round(db) + ' dB';
+    $('colDb').classList.toggle('low', db < -45);
+  }
   if (window.api.twState && (!aiS.lvlAt || Date.now() - aiS.lvlAt > 200)) { aiS.lvlAt = Date.now(); window.api.twState({ levelOnly: true, level: lvl }); }
   if (!aiS.chunkLen) {
     if (typeof m.epoch === 'number') aiS.chunkStart = m.epoch;

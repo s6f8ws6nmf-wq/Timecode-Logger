@@ -4,9 +4,10 @@
 'use strict';
 (function () {
   const { tr } = window.I18N_DICT;
-  let lang = (window.api && window.api.lang) || 'sk';
+  // Mac windows get the language from the app; the phone web page keeps its own choice
+  let lang = (window.api && window.api.lang) || (() => { try { return localStorage.getItem('tcl_lang') || 'sk'; } catch (_) { return 'sk'; } })();
   // user content is never translated: timecode, transcript, names, notes, labels
-  const SKIP = '#tc, #trList, #lines, #libName, #seqSel, #daySel, #tbody, #quick button > span, #quick .qlabel, #sugs .sug-note, #note, #colNote, #names, textarea, script, style, .tr-line, .set-labels, #shareLink, #status .user';
+  const SKIP = '#rows .rnote, #rows .rlab, #rows .rtc, #projBody .rnote, #projBody .rlab, #sheetNote, #sheetLabels, #tc, #trList, #lines, #libName, #seqSel, #daySel, #tbody, #quick button > span, #quick .qlabel, #sugs .sug-note, #note, #colNote, #names, textarea, script, style, .tr-line, .set-labels, #shareLink, #status .user';
   const textRec = new WeakMap();   // text node → { sk, en }
   const attrRec = new WeakMap();   // element → { title: {sk, en}, placeholder: {...} }
   const ATTRS = ['title', 'placeholder'];
@@ -64,6 +65,7 @@
 
   function setLang(l) {
     lang = l === 'en' ? 'en' : 'sk';
+    if (!window.api) { try { localStorage.setItem('tcl_lang', lang); } catch (_) {} }
     document.documentElement.lang = lang;
     if (lang === 'sk') {          // restore the Slovak originals
       for (const n of seen) {

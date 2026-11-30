@@ -123,11 +123,24 @@ function enqueue(op) { queue.push(op); saveQueue(); renderList(); flush(); }
 let myName = store.get('tcl_name', '');
 function askName(force) {
   if (myName && !force) return myName;
-  const n = prompt('Vaše meno (uvidia ho ostatní pri vašich zápisoch):', myName || '');
+  const n = prompt(T('Vaše meno (uvidia ho ostatní pri vašich zápisoch):'), myName || '');
   if (n !== null) { myName = n.trim().slice(0, 30); store.set('tcl_name', myName); renderWho(); }
   return myName;
 }
-function renderWho() { $('who').textContent = '👤 ' + (myName || 'meno'); }
+function renderWho() { $('who').innerHTML = ico('person') + '<span class="ico-t"></span>'; $('who').lastChild.textContent = myName || T('meno'); }
+const T = (s) => (window.I18N ? I18N.t(s) : s);
+// settings: name + language
+function openSettings() {
+  $('setName').value = myName || '';
+  $('setLang').value = (window.I18N && I18N.lang) || 'sk';
+  $('setSheet').classList.remove('hidden');
+}
+$('setCancel').addEventListener('click', () => $('setSheet').classList.add('hidden'));
+$('setSave').addEventListener('click', () => {
+  myName = $('setName').value.trim().slice(0, 30); store.set('tcl_name', myName);
+  if (window.I18N) I18N.setLang($('setLang').value);
+  $('setSheet').classList.add('hidden'); renderWho(); renderList(); renderNames(); updateConn();
+});
 function logNow(label, btn) {
   const tc = framesToTc(currentFrames());          // capture before anything else
   if (!myName) askName();
@@ -207,11 +220,11 @@ function renderList() {
     const a = document.createElement('div'); a.className = 'rtc'; a.textContent = e.tc;
     const b = document.createElement('div'); b.className = 'rlab'; b.textContent = e.label || '';
     const c = document.createElement('div'); c.className = 'rnote' + (e.note ? '' : ' empty'); c.textContent = e.note || 'ťuknite pre poznámku';
-    const ed = document.createElement('span'); ed.className = 'redit'; ed.textContent = '✎'; b.prepend(ed);
+    const ed = document.createElement('span'); ed.className = 'redit'; ed.innerHTML = ico('pencil'); b.prepend(ed);
     row.append(a, b, c);
     if (e.pending || e.src === 'phone') {
       const d = document.createElement('div'); d.className = 'rsrc';
-      d.textContent = e.pending ? '⏳ čaká na odoslanie do Macu' : ('📱 ' + (e.by || 'z telefónu'));
+      d.innerHTML = ico(e.pending ? 'clock' : 'phone'); d.append(e.pending ? 'čaká na odoslanie do Macu' : (e.by || 'z telefónu'));
       row.append(d);
     }
     row.addEventListener('click', () => openSheet(e.uid, false));
@@ -227,7 +240,7 @@ function openSheet(u, isNew) {
   if (!e) return;
   sheetUid = u; sheetLabel = e.label || '';
   $('sheetTc').value = e.tc; $('sheetTc').classList.remove('bad');
-  $('sheetState').textContent = isNew ? 'nový zápis' : (e.src === 'phone' ? '📱 z iPhonu' : '💻 z Macu');
+  $('sheetState').innerHTML = isNew ? '' : ico(e.src === 'phone' ? 'phone' : 'laptop'); $('sheetState').append(isNew ? 'nový zápis' : (e.src === 'phone' ? 'z iPhonu' : 'z Macu'));
   const lb = $('sheetLabels'); lb.innerHTML = '';
   const opts = ['', ...(state.labels || [])];
   if (sheetLabel && !opts.includes(sheetLabel)) opts.push(sheetLabel);
@@ -258,7 +271,7 @@ $('sheetCancel').addEventListener('click', closeSheet);
 $('sheetDelete').addEventListener('click', () => {
   if (!sheetUid) return;
   const e = viewEntries().find((x) => x.uid === sheetUid) || {};
-  if (!confirm(`Vymazať zápis ${e.tc || ''}?` + (e.src === 'phone' ? '' : '\nZmaže sa aj na Macu.'))) return;
+  if (!confirm(T(`Vymazať zápis ${e.tc || ''}?`) + (e.src === 'phone' ? '' : '\n' + T('Zmaže sa aj na Macu.')))) return;
   deleteEntry(sheetUid); closeSheet();
 });
 $('sheetTc').addEventListener('input', (ev) => ev.target.classList.toggle('bad', parseTcIn(ev.target.value) === null));
@@ -329,7 +342,7 @@ function updateConn() {
 }
 function showFatal() {
   const f = $('fatal');
-  f.innerHTML = '<b>Neplatný alebo starý odkaz.</b><br><br>V aplikácii Timecode Logger na Macu kliknite na <b>📱 iPhone</b> a naskenujte QR kód znova.';
+  f.innerHTML = '<b>Neplatný alebo starý odkaz.</b><br><br>V aplikácii Timecode Logger na Macu kliknite na <b>iPhone</b> a naskenujte QR kód znova.';
   f.classList.remove('hidden');
 }
 $('logBtn').addEventListener('click', () => logNow('', $('logBtn')));
@@ -409,7 +422,7 @@ async function exportSequence(kind, btn) {
       const r = await papi(`/api/day/${pSeq.id}/${d.id}`);
       if (r.entries.length) files.push(buildExport(kind, r.entries, dayMeta(d)));
     }
-    if (!files.length) alert('Žiadne zápisy na export.'); else shareFiles(files);
+    if (!files.length) alert(T('Žiadne zápisy na export.')); else shareFiles(files);
   } catch (err) { alert(err.message); }
   btn.textContent = was; btn.disabled = false;
 }
@@ -424,7 +437,7 @@ async function pDay(d) {
       '<div class="pexp">Export dňa: <button data-k="txt">TXT</button><button data-k="avid">Avid</button><button data-k="csv">CSV</button></div>' +
       `<div class="listhead"><span>Zápisy · ${nEntries(list.length)}</span></div>` +
       (list.length ? list.map((e) => `<div class="row"><span class="rtc">${esc(e.tc)}</span><span class="rlab">${esc(e.label)}</span>` +
-        (e.note ? `<span class="rnote">${esc(e.note)}</span>` : '') + (e.by ? `<span class="rsrc">📱 ${esc(e.by)}</span>` : '') + '</div>').join('') : '<div class="pmsg">Žiadne zápisy.</div>'), pSeq.name);
+        (e.note ? `<span class="rnote">${esc(e.note)}</span>` : '') + (e.by ? `<span class="rsrc">${ico('phone')}${esc(e.by)}</span>` : '') + '</div>').join('') : '<div class="pmsg">Žiadne zápisy.</div>'), pSeq.name);
     document.querySelectorAll('.pexp button').forEach((b) => b.addEventListener('click', () => exportFile(b.dataset.k, list, dayMeta(d))));
   } catch (err) { pShow(d.label, `<div class="pmsg err">${esc(err.message)}</div>`, pSeq.name); }
 }
@@ -433,6 +446,6 @@ $('projClose').addEventListener('click', pClose);
 $('projBack').addEventListener('click', () => { if (pLeaf) pDays(); });
 
 renderNames(); renderQuick(); renderList(); updateConn(); renderWho();
-$('who').addEventListener('click', () => askName(true));
+$('who').addEventListener('click', openSettings);
 requestAnimationFrame(tick);
 connect();

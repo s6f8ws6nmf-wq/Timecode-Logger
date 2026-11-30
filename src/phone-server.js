@@ -14,7 +14,11 @@ const STATIC = {
   '/m/app.js': ['app.js', 'application/javascript; charset=utf-8'],
   '/m/style.css': ['style.css', 'text/css; charset=utf-8'],
   '/m/icon.png': ['icon.png', 'image/png'],
-  '/m/manifest.json': ['manifest.json', 'application/manifest+json']
+  '/m/manifest.json': ['manifest.json', 'application/manifest+json'],
+  // shared with the Mac windows: translations and icons
+  '/m/i18n-dict.js': ['../i18n-dict.js', 'application/javascript; charset=utf-8'],
+  '/m/i18n.js': ['../i18n.js', 'application/javascript; charset=utf-8'],
+  '/m/icons.js': ['../icons.js', 'application/javascript; charset=utf-8']
 };
 
 function createPhoneServer({ tokenFile, onOps, onClients, library }) {

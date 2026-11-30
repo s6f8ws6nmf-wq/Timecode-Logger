@@ -357,3 +357,12 @@ h2 > svg.ico, h3 > svg.ico{width:1em;height:1em;margin-right:.4em;opacity:.85}
 .tc-side .log-btn small{display:block;font-size:10px}
 .tc-side .sync{display:flex;gap:6px}
 .tc-side .sync button{font-size:12px;padding:5px 8px;white-space:nowrap}
+
+/* input level in the transcript column */
+.col-level{display:flex;align-items:center;gap:8px;padding:6px 12px;border-bottom:1px solid var(--line);font-size:11px;color:var(--muted)}
+.col-level-t{flex:none;text-transform:uppercase;letter-spacing:.06em}
+.lvlbar{position:relative;flex:1;height:8px;background:#000;border-radius:4px;overflow:hidden;border:1px solid var(--line)}
+.lvlbar #colMeter{height:100%;width:0;background:#30d158;transition:width .08s linear}
+.lvlbar .lvl-ok{position:absolute;top:0;bottom:0;left:55%;width:1px;background:rgba(255,255,255,.35)}
+#colDb{flex:none;width:58px;text-align:right;font-variant-numeric:tabular-nums}
+#colDb.low{color:#ff9f0a}

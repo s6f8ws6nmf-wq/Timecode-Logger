@@ -16,7 +16,7 @@
 <body>
 <header class="bar">
   <button id="names" class="names" title="Výrobné dni tejto sekvencie">Timecode Logger</button>
-  <button id="who" class="who" title="Vaše meno – uvidia ho ostatní pri vašich zápisoch">👤</button>
+  <button id="who" class="who" title="Nastavenia – meno a jazyk"></button>
   <div id="conn" class="conn off">Pripájam…</div>
 </header>
 
@@ -53,7 +53,19 @@
   <div id="projBody"></div>
 </div>
 
+<div id="setSheet" class="sheet hidden">
+  <div class="sheet-box">
+    <div class="sheet-head"><b data-i="gear">Nastavenia</b></div>
+    <label class="pl">Vaše meno (uvidia ho ostatní pri vašich zápisoch)<input id="setName" maxlength="30" autocomplete="name"></label>
+    <label class="pl">Jazyk<select id="setLang"><option value="sk">Slovenčina</option><option value="en">English</option></select></label>
+    <div class="sheet-btns"><button id="setCancel">Zrušiť</button><button id="setSave" class="primary">Uložiť</button></div>
+  </div>
+</div>
+
 <div id="fatal" class="fatal hidden"></div>
+<script src="/m/i18n-dict.js"></script>
+<script src="/m/i18n.js"></script>
+<script src="/m/icons.js"></script>
 <script src="/m/app.js"></script>
 </body>
 </html>
