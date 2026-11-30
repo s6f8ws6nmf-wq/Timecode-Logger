@@ -366,6 +366,12 @@
     'napr. HOTEL SK – Epizóda 3': 'e.g. HOTEL SK – Episode 3',
     'Nastavenia uložené.': 'Settings saved.',
     'Ukladá sa automaticky': 'Saves automatically',
+    'Vymazať celý prepis (tohto dňa alebo všetkých dní)': 'Delete the whole transcript (this day or all days)',
+    'Vymazať živý prepis?': 'Delete the live transcript?',
+    'Tento deň': 'This day',
+    'Všetky dni v knižnici': 'All days in the library',
+    'Prepis vymazaný vo všetkých dňoch knižnice.': 'Transcript deleted in all days of the library.',
+    'Prepis tohto dňa vymazaný.': 'Transcript of this day deleted.',
     'Napísať vývojárovi (CREATIVISION s. r. o.)…': 'Contact the Developer (CREATIVISION s. r. o.)…',
     'alebo odkaz – Vimeo, YouTube, akákoľvek stránka s videom': 'or a link – Vimeo, YouTube, any page with a video',
     'Video sa prehráva v samostatnom okne „Prehrávač“.': 'The video plays in the separate “Player” window.',
@@ -491,6 +497,7 @@
   // [Slovak pattern, English replacement] – for texts with changing parts
   const RULES = [
     [/^Zapísaný timecode (.+)$/, 'Logged timecode $1'],
+    [/^Tento deň: (\d+) viet · celá knižnica: (\d+) viet\. Zápisy v logu sa nezmenia\. Vymazanie sa nedá vrátiť\.$/, 'This day: $1 sentences · whole library: $2 sentences. The log is not changed. This cannot be undone.'],
     [/^Video na stránke: (prehráva sa|pauza) · (.+)$/, (m, st, t) => `Video on the page: ${st === 'pauza' ? 'paused' : 'playing'} · ${t}`],
     [/^📱 (.+?): timecode nastavený z kamery iPhonu – (.+)$/, '📱 $1: timecode set from the iPhone camera – $2'],
     [/^Odosielam… \((\d+)\)$/, 'Sending… ($1)'],

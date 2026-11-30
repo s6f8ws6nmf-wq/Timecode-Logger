@@ -173,9 +173,9 @@ function showEngine() {
   $('privacy').firstChild.textContent = apple
     ? 'Prepis robí rozpoznávanie reči od Apple (ako diktovanie v Macu) – zadarmo, bez účtu. Zvuk sa posiela na servery Apple. Prvýkrát sa macOS opýta na povolenie. '
     : groq
-    ? 'Zvuk sa posiela na prepis do služby Groq (bezplatný účet). Kľúč sa ukladá šifrovane v kľúčenke macOS. '
+    ? 'Zvuk sa posiela na prepis do služby Groq (bezplatný účet). Kľúč sa ukladá šifrovane v aplikácii. '
     : paid
-    ? 'Zvuk sa posiela na prepis do OpenAI (platené). Kľúče sa ukladajú šifrovane v kľúčenke macOS. '
+    ? 'Zvuk sa posiela na prepis do OpenAI (platené). Kľúče sa ukladajú šifrovane v aplikácii. '
     : 'Bezplatný prepis beží celý vo vašom Macu – nič sa neposiela na internet. Model sa pri prvom spustení raz stiahne. ';
 }
 function renderSettings() {

@@ -249,3 +249,9 @@ NOVÉ ROZLOŽENIE (od 1.18.0)
   ikona ceruzky vpravo hore ich upraví.
 - iPhone (TC Logger 1.8): ⋯ › TC z kamery – iPhone prečíta timecode z displeja (Tentacle Timebar, klapka)
   a nastaví ho pre celý projekt (Mac aj všetky pripojené zariadenia).
+
+KĽÚČENKA A MAZANIE PREPISU (od 1.18.7)
+- Aplikácia už nepoužíva kľúčenku macOS – nebude sa pýtať na heslo "Timecode Logger Safe Storage".
+  Groq kľúč (prípadne iné) treba po tejto aktualizácii RAZ zadať znova (Živý prepis › ⚙).
+- Kôš v hlavičke stĺpca Živý prepis vymaže celý prepis – tohto dňa alebo všetkých dní v knižnici.
+  Zápisy v logu sa nezmenia.

@@ -9,6 +9,9 @@ const { createOcr } = require('./ocr');
 const { createShare } = require('./share');
 let share = null;
 let ocr = null;
+// no macOS keychain: an ad-hoc signed app would ask for the keychain password after every update
+// (Chromium's cookie storage of the player window and the saved keys used it)
+app.commandLine.appendSwitch('use-mock-keychain');
 const log = createLogger(app.getPath('logs'));
 process.on('uncaughtException', (e) => { log.error('main', 'uncaughtException: ' + (e && e.stack || e)); });
 process.on('unhandledRejection', (e) => { log.error('main', 'unhandledRejection: ' + (e && e.stack || e)); });

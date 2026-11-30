@@ -1,11 +1,12 @@
 // AI helpers for the Mac app (main process):
 //  • speech-to-text of the programme mix (OpenAI Whisper – Claude does not take audio input)
 //  • suggested log entries from the transcript (Claude)
-// API keys are stored encrypted with the macOS keychain (Electron safeStorage).
+// API keys are stored encrypted (AES-256-GCM) with a random key kept in the app's own folder – not in the
+// macOS keychain, because an ad-hoc signed app would ask for the keychain password after every update.
 'use strict';
 const fs = require('fs');
 const path = require('path');
-const { safeStorage } = require('electron');
+const crypto = require('crypto');
 const AnthropicModule = require('@anthropic-ai/sdk');
 const Anthropic = AnthropicModule.default || AnthropicModule;
 
@@ -18,19 +19,39 @@ function createAI({ file }) {
   try { cfg = JSON.parse(fs.readFileSync(file, 'utf8')) || {}; } catch (_) {}
   const save = () => { try { fs.mkdirSync(path.dirname(file), { recursive: true }); fs.writeFileSync(file, JSON.stringify(cfg)); } catch (_) {} };
 
+  const keyFile = path.join(path.dirname(file), 'ai.key');
+  let localKey = null;
+  try { localKey = Buffer.from(fs.readFileSync(keyFile, 'utf8').trim(), 'base64'); } catch (_) {}
+  if (!localKey || localKey.length !== 32) {
+    localKey = crypto.randomBytes(32);
+    try { fs.mkdirSync(path.dirname(keyFile), { recursive: true }); fs.writeFileSync(keyFile, localKey.toString('base64'), { mode: 0o600 }); } catch (_) {}
+  }
   const enc = (s) => {
     if (!s) return '';
-    if (safeStorage.isEncryptionAvailable()) return 'e:' + safeStorage.encryptString(s).toString('base64');
-    return 'p:' + Buffer.from(s, 'utf8').toString('base64');
+    const iv = crypto.randomBytes(12), c = crypto.createCipheriv('aes-256-gcm', localKey, iv);
+    const ct = Buffer.concat([c.update(s, 'utf8'), c.final()]);
+    return 'k:' + Buffer.concat([iv, ct, c.getAuthTag()]).toString('base64');
   };
   let keyErr = false;
+  // keys saved by older versions in the macOS keychain ("e:") cannot be read without a password prompt → dropped once
+  let dropped = false;
+  for (const k of ['openai', 'anthropic', 'groq']) if (typeof cfg[k] === 'string' && cfg[k].startsWith('e:')) { delete cfg[k]; dropped = true; }
+  if (dropped) { keyErr = true; save(); }
+  const cache = new Map();
   const dec = (v) => {
     if (!v) return '';
+    if (cache.has(v)) return cache.get(v);
+    let out = '';
     try {
-      if (v.startsWith('e:')) return safeStorage.decryptString(Buffer.from(v.slice(2), 'base64'));
-      if (v.startsWith('p:')) return Buffer.from(v.slice(2), 'base64').toString('utf8');
-    } catch (_) { keyErr = true; }   // keychain refused (e.g. after an update) – user must enter the key again
-    return '';
+      if (v.startsWith('k:')) {
+        const b = Buffer.from(v.slice(2), 'base64');
+        const d = crypto.createDecipheriv('aes-256-gcm', localKey, b.subarray(0, 12));
+        d.setAuthTag(b.subarray(b.length - 16));
+        out = Buffer.concat([d.update(b.subarray(12, b.length - 16)), d.final()]).toString('utf8');
+      } else if (v.startsWith('p:')) out = Buffer.from(v.slice(2), 'base64').toString('utf8');
+    } catch (_) { keyErr = true; }
+    cache.set(v, out);
+    return out;
   };
   const openaiKey = () => process.env.TCL_OPENAI_KEY || dec(cfg.openai);
   const anthropicKey = () => process.env.ANTHROPIC_API_KEY || dec(cfg.anthropic);
@@ -58,7 +79,7 @@ function createAI({ file }) {
     const isGroq = provider === 'groq';
     const key = isGroq ? groqKey() : openaiKey();
     const who = isGroq ? 'Groq' : 'OpenAI';
-    if (!key) return { ok: false, error: keyErr ? `${who} kľúč sa nedá načítať z kľúčenky – zadajte ho znova v ⚙.` : `Chýba ${who} API kľúč (⚙).` };
+    if (!key) return { ok: false, error: keyErr ? `${who} kľúč treba po aktualizácii zadať znova v ⚙ (už sa neukladá do kľúčenky macOS).` : `Chýba ${who} API kľúč (⚙).` };
     const segmented = mdl === 'whisper-1' || isGroq;
     const form = new FormData();
     form.append('file', new Blob([Buffer.from(wav)], { type: 'audio/wav' }), 'chunk.wav');
@@ -195,7 +216,7 @@ ${lines}`;
   }
   async function suggestClaude(args) {
     const c = claude();
-    if (!c) return { ok: false, error: keyErr ? 'Anthropic kľúč sa nedá načítať z kľúčenky – zadajte ho znova v ⚙.' : 'Chýba kľúč pre návrhy (⚙).' };
+    if (!c) return { ok: false, error: keyErr ? 'Anthropic kľúč treba po aktualizácii zadať znova v ⚙ (už sa neukladá do kľúčenky macOS).' : 'Chýba kľúč pre návrhy (⚙).' };
     const user = suggestPrompt(args);
     try {
       const response = await c.beta.messages.create({
@@ -227,7 +248,7 @@ ${lines}`;
   return {
     transcribe,
     suggest,
-    status: () => ({ hasOpenAI: !!openaiKey(), hasGroq: !!groqKey(), hasAnthropic: !!anthropicKey(), canSuggest: !!(groqKey() || anthropicKey()), suggestBy: groqKey() ? 'groq' : (anthropicKey() ? 'claude' : ''), keyErr, usage, model, secure: safeStorage.isEncryptionAvailable() }),
+    status: () => ({ hasOpenAI: !!openaiKey(), hasGroq: !!groqKey(), hasAnthropic: !!anthropicKey(), canSuggest: !!(groqKey() || anthropicKey()), suggestBy: groqKey() ? 'groq' : (anthropicKey() ? 'claude' : ''), keyErr, usage, model, secure: true }),
     setKeys({ openai, anthropic, groq }) {
       if (typeof openai === 'string') { cfg.openai = enc(openai.trim()); keyErr = false; }
       if (typeof anthropic === 'string') { cfg.anthropic = enc(anthropic.trim()); client = null; }

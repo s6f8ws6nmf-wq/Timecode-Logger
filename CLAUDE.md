@@ -48,4 +48,6 @@ Cieľový Mac používateľa: 12" MacBook (Intel Core M, macOS 11.7 Big Sur) –
   pri ≥3 riadkoch „dense“; v úzkom okne (≤900 px) sú malé pod timecodom. Používateľ neznáša neporiadok v UI.
 - Používateľ nechce nič platiť (Anthropic/OpenAI len voliteľne); prepis zadarmo = Apple (tcl-speech), Groq voliteľne.
 - Na Dante zariadení sa nesmie nič meniť.
+- Žiadna kľúčenka macOS (ad-hoc podpis → otázka na heslo po každej aktualizácii): `use-mock-keychain`,
+  API kľúče šifruje `ai.js` vlastným kľúčom (`userData/ai.key`, formát `k:`).
 - Živý prepis nič nezapisuje sám – zápis až kliknutím na vetu (⌥+klik = do poznámky).

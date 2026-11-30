@@ -1418,7 +1418,7 @@ async function aiStart() {
   const st = await aiRefreshStatus();
   const engine = aiPrefs.engine || 'apple';
   if (engine === 'groq' && (!st || !st.hasGroq)) { setAiState('Chýba Groq kľúč (zadarmo) – zadajte ho v ⚙', 'err'); return; }
-  if (engine === 'openai' && (!st || !st.hasOpenAI)) { setAiState(st && st.keyErr ? 'OpenAI kľúč sa nedá načítať z kľúčenky – zadajte ho znova v ⚙' : 'Chýba OpenAI kľúč – zadajte ho v ⚙, alebo prepnite na bezplatný prepis', 'err'); return; }
+  if (engine === 'openai' && (!st || !st.hasOpenAI)) { setAiState(st && st.keyErr ? 'OpenAI kľúč treba po aktualizácii zadať znova v ⚙ (už sa neukladá do kľúčenky macOS)' : 'Chýba OpenAI kľúč – zadajte ho v ⚙, alebo prepnite na bezplatný prepis', 'err'); return; }
   if (engine === 'apple') {
     setAiState('Pripravujem prepis od Apple… (prvýkrát sa macOS opýta na povolenie)', 'wait');
     const r = await window.api.applePrepare();
@@ -1650,6 +1650,25 @@ function sugRow(sg) {
   d.append(a, b, ok, no);
   return d;
 }
+// delete the whole transcript: this day or every day of the library (the log stays untouched)
+$('trClearBtn').addEventListener('click', async () => {
+  if (!lib) return;
+  stashDay();
+  const all = lib.sequences.reduce((a, q) => a + q.days.reduce((b, d) => b + (d.transcript || []).length, 0), 0);
+  if (!transcript.length && !all) { status('Prepis je prázdny.'); return; }
+  const r = await window.api.confirm({
+    message: 'Vymazať živý prepis?',
+    detail: `Tento deň: ${transcript.length} viet · celá knižnica: ${all} viet. Zápisy v logu sa nezmenia. Vymazanie sa nedá vrátiť.`,
+    buttons: ['Tento deň', 'Všetky dni v knižnici', 'Zrušiť']
+  });
+  if (r === 2 || r == null) return;
+  if (r === 1) for (const q of lib.sequences) for (const d of q.days) d.transcript = [];
+  transcript = [];
+  const d = curDay(); if (d) d.transcript = [];
+  setDirty(true); renderTranscript();
+  status(r === 1 ? 'Prepis vymazaný vo všetkých dňoch knižnice.' : 'Prepis tohto dňa vymazaný.');
+  LOG('info', 'prepis', r === 1 ? 'vymazaný celý prepis knižnice' : 'vymazaný prepis dňa');
+});
 function renderColSug() {
   const list = suggestions.filter((x) => x.state === 'new').sort((a, b) => b.f - a.f);
   $('colSug').classList.remove('hidden');
