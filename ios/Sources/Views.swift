@@ -158,7 +158,7 @@ struct MainView: View {
     @State private var askName = false
     @State private var nameDraft = ""
 
-    private let cols = [GridItem(.flexible(), spacing: 8), GridItem(.flexible(), spacing: 8), GridItem(.flexible(), spacing: 8)]
+    private let cols = Array(repeating: GridItem(.flexible(), spacing: 6), count: 4)
 
     var body: some View {
         VStack(spacing: 10) {
@@ -172,14 +172,14 @@ struct MainView: View {
             }
             .buttonStyle(BigButton(color: .rec))
 
-            LazyVGrid(columns: cols, spacing: 8) {
+            LazyVGrid(columns: cols, spacing: 6) {
                 ForEach(Array(store.labels.enumerated()), id: \.offset) { _, l in
                     Button {
                         let uid = store.log(label: l)
                         editing = EditTarget(id: uid, isNew: true)
                     } label: {
-                        Text(l).font(.system(size: 17, weight: .bold)).lineLimit(1).minimumScaleFactor(0.6)
-                            .frame(maxWidth: .infinity, minHeight: 56)
+                        Text(l).font(.system(size: 14, weight: .bold)).lineLimit(1).minimumScaleFactor(0.6)
+                            .frame(maxWidth: .infinity, minHeight: 38)
                     }
                     .buttonStyle(BigButton(color: .panel2))
                 }
@@ -280,22 +280,21 @@ struct MainView: View {
                     Text(LK("\(items.count)")).font(.caption).foregroundColor(.secondary)
                 }
             }
-            ScrollView {
-                LazyVStack(spacing: 6) {
-                    if items.isEmpty {
-                        Text(LK("Zatiaľ žiadne zápisy. Ťuknite na ZAPÍSAŤ TC alebo na tlačidlo kamery."))
-                            .font(.footnote).foregroundColor(.secondary).multilineTextAlignment(.center).padding(24)
-                    }
-                    ForEach(items.prefix(400)) { e in
-                        Button { editing = EditTarget(id: e.uid, isNew: false) } label: { Row(e: e) }
-                            .buttonStyle(.plain)
-                            .contextMenu {
-                                Button { editing = EditTarget(id: e.uid, isNew: false) } label: { Label(LK("Upraviť"), systemImage: "pencil") }
-                                Button(role: .destructive) { toDelete = e } label: { Label(LK("Vymazať"), systemImage: "trash") }
-                            }
-                    }
+            // swipe left = delete, swipe right = edit, long press = menu (edit / delete)
+            List {
+                if items.isEmpty {
+                    Text(LK("Zatiaľ žiadne zápisy. Ťuknite na ZAPÍSAŤ TC alebo na tlačidlo kamery."))
+                        .font(.footnote).foregroundColor(.secondary).multilineTextAlignment(.center).padding(24)
+                        .frame(maxWidth: .infinity)
+                        .listRowBackground(Color.clear).listRowSeparator(.hidden)
+                }
+                ForEach(Array(items.prefix(400))) { e in
+                    EntryListRow(e: e, onEdit: { editing = EditTarget(id: e.uid, isNew: false) }, onDelete: { store.delete(uid: e.uid) }, onAskDelete: { toDelete = e })
                 }
             }
+            .listStyle(.plain)
+            .scrollContentBackground(.hidden)
+            .environment(\.defaultMinListRowHeight, 10)
         }
         .padding(.top, 6)
     }
@@ -531,5 +530,32 @@ struct SettingsView: View {
             .onAppear { name = store.myName; lang = store.lang }
         }
         .preferredColorScheme(.dark)
+    }
+}
+
+
+// one entry in the list with swipe actions
+struct EntryListRow: View {
+    let e: Entry
+    let onEdit: () -> Void
+    let onDelete: () -> Void
+    let onAskDelete: () -> Void
+
+    var body: some View {
+        Button(action: onEdit) { Row(e: e) }
+            .buttonStyle(.plain)
+            .listRowInsets(EdgeInsets(top: 3, leading: 0, bottom: 3, trailing: 0))
+            .listRowBackground(Color.clear)
+            .listRowSeparator(.hidden)
+            .swipeActions(edge: .trailing, allowsFullSwipe: true) {
+                Button(role: .destructive, action: onDelete) { Label(LK("Vymazať"), systemImage: "trash") }
+            }
+            .swipeActions(edge: .leading, allowsFullSwipe: true) {
+                Button(action: onEdit) { Label(LK("Upraviť"), systemImage: "pencil") }.tint(.blue)
+            }
+            .contextMenu {
+                Button(action: onEdit) { Label(LK("Upraviť"), systemImage: "pencil") }
+                Button(role: .destructive, action: onAskDelete) { Label(LK("Vymazať"), systemImage: "trash") }
+            }
     }
 }
