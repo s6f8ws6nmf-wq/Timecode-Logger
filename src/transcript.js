@@ -146,7 +146,7 @@ function showSrc() {
 function showEngine() {
   const paid = $('engine').value === 'openai', groq = $('engine').value === 'groq';
   $('paidKeys').style.display = paid ? '' : 'none';
-  $('groqKey').style.display = groq ? '' : 'none'; $('groqHelp').style.display = groq ? '' : 'none';
+  $('groqKey').style.display = ''; $('groqHelp').style.display = '';   // Groq key also powers the free suggestions
   $('modelRow').style.display = paid || groq ? 'none' : '';
   $('privacy').firstChild.textContent = groq
     ? 'Zvuk sa posiela na prepis do služby Groq (bezplatný účet). Kľúč sa ukladá šifrovane v kľúčenke macOS. '

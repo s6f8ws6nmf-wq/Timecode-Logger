@@ -13,7 +13,6 @@ const log = createLogger(app.getPath('logs'));
 process.on('uncaughtException', (e) => { log.error('main', 'uncaughtException: ' + (e && e.stack || e)); });
 process.on('unhandledRejection', (e) => { log.error('main', 'unhandledRejection: ' + (e && e.stack || e)); });
 const { createPhoneServer } = require('./phone-server');
-const { createProjects } = require('./projects');
 const { createRelay } = require('./relay');
 const { createAI } = require('./ai');
 const { createAes67 } = require('./aes67');
@@ -57,21 +56,25 @@ function buildMenu() {
     {
       label: 'Súbor',
       submenu: [
-        { label: 'Nová sekvencia', accelerator: 'CmdOrCtrl+N', click: () => send('new') },
-        { label: 'Otvoriť projekt…', accelerator: 'CmdOrCtrl+O', click: () => send('open') },
+        { label: 'Nová knižnica…', click: () => send('newLibrary') },
+        { label: 'Otvoriť knižnicu…', accelerator: 'CmdOrCtrl+O', click: () => send('open') },
+        { label: 'Importovať starý projekt (.tclog)…', click: () => send('importOld') },
         { type: 'separator' },
-        { label: 'Uložiť projekt', accelerator: 'CmdOrCtrl+S', click: () => send('save') },
-        { label: 'Uložiť projekt ako…', accelerator: 'CmdOrCtrl+Shift+S', click: () => send('saveAs') },
+        { label: 'Nová sekvencia…', accelerator: 'CmdOrCtrl+Shift+N', click: () => send('newSeq') },
+        { label: 'Nový výrobný deň…', accelerator: 'CmdOrCtrl+N', click: () => send('new') },
+        { label: 'Premenovať / dátum…', click: () => send('rename') },
         { type: 'separator' },
-        { label: 'Exportovať poznámky (TXT)…', accelerator: 'CmdOrCtrl+E', click: () => send('export') },
-        {
-          label: 'Exportovať markery',
-          submenu: [
-            { label: 'Avid Media Composer (.txt)…', accelerator: 'CmdOrCtrl+Shift+E', click: () => send('exportAvid') },
-            { label: 'Adobe Premiere Pro (.xml)…', accelerator: 'CmdOrCtrl+Shift+P', click: () => send('exportPremiere') },
-            { label: 'DaVinci Resolve (.edl)…', accelerator: 'CmdOrCtrl+Shift+R', click: () => send('exportResolve') }
-          ]
-        },
+        { label: 'Uložiť teraz (ukladá sa aj samo)', accelerator: 'CmdOrCtrl+S', click: () => send('save') },
+        { type: 'separator' },
+        { label: 'Exportovať tento deň', submenu: [
+          { label: 'Poznámky (TXT)…', accelerator: 'CmdOrCtrl+E', click: () => send('day:txt') },
+          { label: 'Prepis (TXT)…', click: () => send('day:transcript') },
+          { label: 'Avid Media Composer (.txt)…', accelerator: 'CmdOrCtrl+Shift+E', click: () => send('day:avid') },
+          { label: 'Adobe Premiere Pro (.xml)…', accelerator: 'CmdOrCtrl+Shift+P', click: () => send('day:premiere') },
+          { label: 'DaVinci Resolve (.edl)…', accelerator: 'CmdOrCtrl+Shift+R', click: () => send('day:resolve') }
+        ] },
+        { label: 'Exportovať celú sekvenciu (súbor za každý deň)', submenu: EXPORT_FORMATS.filter(Boolean).map((f) => ({ label: f[1] + '…', click: () => send('seq:' + f[0]) })) },
+        { label: 'Exportovať celú knižnicu', submenu: EXPORT_FORMATS.filter(Boolean).map((f) => ({ label: f[1] + '…', click: () => send('lib:' + f[0]) })) },
         ...(isMac ? [] : [{ type: 'separator' }, { role: 'quit', label: 'Koniec' }])
       ]
     },
@@ -159,37 +162,70 @@ function createWindow() {
 }
 
 // ---- IPC ----
-ipcMain.handle('save-project', async (_e, { data, filePath, saveAs, suggestedName }) => {
-  let target = filePath;
-  if (!target || saveAs) {
-    const r = await dialog.showSaveDialog(win, {
-      title: 'Uložiť projekt',
-      defaultPath: (suggestedName || 'Projekt') + '.tclog',
-      filters: [{ name: 'Timecode Logger projekt', extensions: ['tclog'] }]
-    });
-    if (r.canceled || !r.filePath) return { ok: false };
-    target = r.filePath;
-  }
-  fs.writeFileSync(target, JSON.stringify(data, null, 2), 'utf8');
-  if (projects) projects.remember(target, data);
-  return { ok: true, filePath: target };
+// ---- Library file (.tclib): one JSON file with all sequences, days and logs ----
+const lastLibFile = () => path.join(app.getPath('userData'), 'last-library.json');
+const rememberLib = (p) => { try { fs.writeFileSync(lastLibFile(), JSON.stringify({ path: p })); } catch (_) {} };
+function readJson(p) { return JSON.parse(fs.readFileSync(p, 'utf8')); }
+// atomic write: never leaves a half-written library behind; keeps one backup per session
+const backedUp = new Set();
+function writeLibraryFile(p, data) {
+  if (!backedUp.has(p) && fs.existsSync(p)) { try { fs.copyFileSync(p, p + '.bak'); } catch (_) {} backedUp.add(p); }
+  const tmp = p + '.tmp-' + process.pid;
+  fs.writeFileSync(tmp, JSON.stringify(data, null, 1), 'utf8');
+  fs.renameSync(tmp, p);
+}
+ipcMain.handle('lib-last', () => {
+  try {
+    const p = readJson(lastLibFile()).path;
+    if (p && fs.existsSync(p)) { const data = readJson(p); if (data.kind === 'library') return { ok: true, data, filePath: p }; }
+  } catch (_) {}
+  return { ok: false };
 });
-
-ipcMain.handle('open-project', async () => {
+ipcMain.handle('lib-create', async (_e, { name, data }) => {
+  const r = await dialog.showSaveDialog(win, {
+    title: 'Kam uložiť novú knižnicu?',
+    defaultPath: path.join(app.getPath('documents'), String(name || 'Knižnica').replace(/[\/\\:*?"<>|]/g, '-') + '.tclib'),
+    filters: [{ name: 'Knižnica Timecode Logger', extensions: ['tclib'] }]
+  });
+  if (r.canceled || !r.filePath) return { ok: false };
+  try { writeLibraryFile(r.filePath, data); rememberLib(r.filePath); log.info('kniznica', 'vytvorená'); return { ok: true, data, filePath: r.filePath }; }
+  catch (err) { dialog.showErrorBox('Chyba', 'Knižnicu sa nepodarilo vytvoriť:\n' + err.message); return { ok: false }; }
+});
+ipcMain.handle('lib-open', async () => {
   const r = await dialog.showOpenDialog(win, {
-    title: 'Otvoriť projekt',
+    title: 'Otvoriť knižnicu (alebo importovať starý projekt .tclog)',
     properties: ['openFile'],
-    filters: [{ name: 'Timecode Logger projekt', extensions: ['tclog', 'json'] }]
+    filters: [{ name: 'Knižnica alebo starý projekt', extensions: ['tclib', 'tclog', 'json'] }]
   });
   if (r.canceled || !r.filePaths.length) return { ok: false };
   try {
-    const data = JSON.parse(fs.readFileSync(r.filePaths[0], 'utf8'));
-    if (projects) projects.remember(r.filePaths[0], data);
-    return { ok: true, data, filePath: r.filePaths[0] };
+    const data = readJson(r.filePaths[0]);
+    if (data.kind === 'library') { rememberLib(r.filePaths[0]); return { ok: true, data, filePath: r.filePaths[0] }; }
+    if (Array.isArray(data.entries)) return { ok: true, old: true, data };
+    throw new Error('Toto nie je súbor Timecode Logger.');
   } catch (err) {
     dialog.showErrorBox('Chyba', 'Súbor sa nepodarilo načítať:\n' + err.message);
     return { ok: false };
   }
+});
+ipcMain.handle('lib-write', (_e, { filePath, data }) => {
+  try { writeLibraryFile(filePath, data); rememberLib(filePath); return { ok: true }; }
+  catch (err) { log.error('kniznica', 'zápis zlyhal: ' + err.message); return { ok: false, error: err.message }; }
+});
+// several export files at once (one per shoot day; sub-folders per sequence for the whole library)
+ipcMain.handle('export-many', async (_e, { files, title }) => {
+  const r = await dialog.showOpenDialog(win, { title: title || 'Vyberte priečinok', properties: ['openDirectory', 'createDirectory'], buttonLabel: 'Exportovať sem' });
+  if (r.canceled || !r.filePaths.length) return { ok: false };
+  const dir = r.filePaths[0];
+  try {
+    for (const f of files) {
+      const rel = String(f.path).split('/').map((x) => x.replace(/[\\:*?"<>|]/g, '-').replace(/^\.+/, '_')).join(path.sep);
+      const target = path.join(dir, rel);
+      fs.mkdirSync(path.dirname(target), { recursive: true });
+      fs.writeFileSync(target, f.text, 'utf8');
+    }
+    return { ok: true, dir };
+  } catch (err) { dialog.showErrorBox('Chyba', 'Export zlyhal:\n' + err.message); return { ok: false }; }
 });
 
 ipcMain.handle('ask-export', async () => {
@@ -204,15 +240,20 @@ ipcMain.handle('ask-export', async () => {
 });
 
 // native drop-down menu under the "Export markerov" button
-ipcMain.handle('marker-menu', (_e, { x, y }) => new Promise((resolve) => {
+const EXPORT_FORMATS = [
+  ['txt', 'Poznámky – textový súbor (.txt)'], ['transcript', 'Prepis reči s timecodmi (.txt)'], null,
+  ['avid', 'Markery: Avid Media Composer (.txt)'], ['premiere', 'Markery: Adobe Premiere Pro (.xml)'], ['resolve', 'Markery: DaVinci Resolve (.edl)']
+];
+const exportItems = (scope, pick) => EXPORT_FORMATS.map((f) => (f ? { label: f[1], click: () => pick(scope + ':' + f[0]) } : { type: 'separator' }));
+ipcMain.handle('marker-menu', (_e, { x, y, day, seq }) => new Promise((resolve) => {
   let picked = null;
+  const pick = (v) => { picked = v; };
   const m = Menu.buildFromTemplate([
-    { label: 'Poznámky – textový súbor (.txt)', click: () => { picked = 'txt'; } },
-    { label: 'Prepis reči s timecodmi (.txt)', click: () => { picked = 'transcript'; } },
+    { label: `Tento deň${day ? ' (' + day + ')' : ''}`, enabled: false },
+    ...exportItems('day', pick),
     { type: 'separator' },
-    { label: 'Markery: Avid Media Composer (.txt)', click: () => { picked = 'avid'; } },
-    { label: 'Markery: Adobe Premiere Pro (.xml)', click: () => { picked = 'premiere'; } },
-    { label: 'Markery: DaVinci Resolve (.edl)', click: () => { picked = 'resolve'; } }
+    { label: `Celá sekvencia${seq ? ' (' + seq + ')' : ''} – súbor za každý deň`, submenu: exportItems('seq', pick) },
+    { label: 'Celá knižnica – priečinok za každú sekvenciu', submenu: exportItems('lib', pick) }
   ]);
   m.popup({ window: win, x: Math.round(x), y: Math.round(y), callback: () => setTimeout(() => resolve(picked), 0) });
 }));
@@ -295,7 +336,6 @@ ipcMain.on('tw-state', (_e, st) => { if (tw) tw.webContents.send('tw-state', st)
 ipcMain.on('open-tw', () => openTranscriptWindow());
 
 // ---- Project browser (phone) ----
-let projects = null;
 const remoteWaits = new Map();
 function askRenderer(msg) {
   return new Promise((resolve) => {
@@ -307,41 +347,25 @@ function askRenderer(msg) {
   });
 }
 ipcMain.on('remote-project-done', (_e, r) => { const f = r && remoteWaits.get(r.reqId); if (f) { remoteWaits.delete(r.reqId); f(r); } });
-ipcMain.handle('default-project-path', (_e, base) => projects.defaultPath(base));
-const liveEntries = () => (liveState.entries || []).map(({ uid, tc, label, note, src, by }) => ({ uid, tc, label, note, src, by }));
-const projectsForPhone = {
-  async list() {
-    const cur = liveState.filePath ? projects.idOf(liveState.filePath) : null;
-    const list = projects.all().map(({ path: _p, ...x }) => (x.id === cur ? { ...x, current: true, count: (liveState.entries || []).length } : x));
-    const out = { current: cur || 'current', projects: list };
-    if (!cur) {
-      out.projects.unshift({ id: 'current', name: liveState.project || 'Knižnica', sequence: liveState.sequence || '', day: liveState.day || '',
-        modified: new Date().toISOString(), count: (liveState.entries || []).length, current: true, unsaved: true });
-    }
-    return out;
+// Library for the phones. iPhone app (pairing token): the whole library, switching moves the Mac too.
+// Web / share link: only the sequence that is open on the Mac (view + export of its days).
+const libraryForPhone = {
+  tree(scope) {
+    const t = liveState.tree;
+    if (!t) return { error: 'Na Macu nie je otvorená žiadna knižnica.' };
+    if (scope === 'library') return t;
+    return { ...t, sequences: t.sequences.filter((q) => q.id === t.current.seq) };
   },
-  async detail(id) {
-    const curId = liveState.filePath ? projects.idOf(liveState.filePath) : 'current';
-    if (id === 'current' || id === curId) {
-      return { id: curId, name: liveState.project || '', sequence: liveState.sequence || '', day: liveState.day || '', current: true, entries: liveEntries() };
-    }
-    const p = projects.byId(id);
-    if (!p) return null;
-    const d = projects.read(p.path);
-    return { id, name: d.name || p.name, sequence: d.sequence || '', day: d.shootDay || '', current: false,
-      entries: (d.entries || []).map(({ uid, tc, label, note, src, by }, i) => ({ uid: uid || 'f' + i, tc: tc || '00:00:00:00', label: label || '', note: note || '', src: src || 'mac', by: by || '' })) };
+  async day(seq, day, scope) {
+    const t = liveState.tree;
+    if (!t) return { ok: false, error: 'Na Macu nie je otvorená žiadna knižnica.' };
+    if (scope !== 'library' && seq !== t.current.seq) return { ok: false, error: 'Táto sekvencia nie je otvorená na Macu.' };
+    return askRenderer({ action: 'getDay', seq, day });
   },
-  async open(id, by) {
-    const p = projects.byId(id);
-    if (!p) return { ok: false, error: 'Projekt sa nenašiel.' };
-    let data; try { data = projects.read(p.path); } catch (err) { return { ok: false, error: 'Súbor sa nedá načítať.' }; }
-    log.info('projekt', `telefón (${by || '?'}) otvára projekt ${p.name}`);
-    return askRenderer({ action: 'open', filePath: p.path, data, by });
-  },
-  async create(fields, by) {
-    if (!fields.project && !fields.sequence && !fields.day) return { ok: false, error: 'Zadajte názov.' };
-    log.info('projekt', `telefón (${by || '?'}) zakladá nový projekt`);
-    return askRenderer({ action: 'new', fields, by });
+  async act(action, b, scope) {
+    if (scope !== 'library') return { ok: false, error: 'Na prepínanie použite aplikáciu na Macu alebo iPhone aplikáciu.' };
+    log.info('kniznica', `telefón (${b.by || '?'}): ${action}`);
+    return askRenderer({ action, seq: b.seq, day: b.day, name: b.name, label: b.label, date: b.date, by: b.by });
   }
 };
 
@@ -349,12 +373,12 @@ const projectsForPhone = {
 let liveState = {};
 ipcMain.on('push-state', (_e, s) => {
   liveState = s;
-  // the phone gets a project id, never the local file path
-  const { filePath: fp, ...pub } = s;
-  if (phone) phone.setState({ ...pub, projectId: fp && projects ? projects.idOf(fp) : 'current' });
+  // the phones never get the local file path; the library tree only through the API
+  const { filePath: _fp, tree: _tree, ...pub } = s;
+  if (phone) phone.setState(pub);
   if (relay && phone) {
-    const { offsetMs, labels, project, sequence, day } = s;
-    relay.publishState({ offsetMs, labels, project, sequence, day, projectId: s.filePath && projects ? projects.idOf(s.filePath) : 'current', tzOffsetMin: new Date().getTimezoneOffset(), addrs: phone.addresses() });
+    const { offsetMs, labels, project, sequence, day, date, projectId, seqId } = s;
+    relay.publishState({ offsetMs, labels, project, sequence, day, date, projectId, seqId, tzOffsetMin: new Date().getTimezoneOffset(), addrs: phone.addresses() });
   }
 });
 ipcMain.handle('relay-status', () => relayStatus);
@@ -485,10 +509,9 @@ app.whenReady().then(async () => {
   if (twCfg().open) setTimeout(openTranscriptWindow, 800);
   ai = createAI({ file: path.join(app.getPath('userData'), 'ai.json') });
   lw = createLocalWhisper({ userData: app.getPath('userData'), resourcesPath: process.resourcesPath, devVendorDir: path.join(__dirname, '..', 'vendor', 'whisper'), fetchImpl: (u, o) => net.fetch(u, o), log });
-  projects = createProjects({ file: path.join(app.getPath('userData'), 'recent-projects.json'), docsDir: path.join(app.getPath('documents'), 'Timecode Logger'), log });
   phone = createPhoneServer({
     tokenFile: path.join(app.getPath('userData'), 'phone.json'),
-    projects: projectsForPhone,
+    library: libraryForPhone,
     onOps: (ops) => { if (win) win.webContents.send('remote-ops', ops); },
     onClients: (n) => { log.info('phone', 'pripojené zariadenia: ' + n); if (win) win.webContents.send('phone-clients', n); }
   });
@@ -500,7 +523,7 @@ app.whenReady().then(async () => {
     onOps: (ops) => { if (win) win.webContents.send('remote-ops', ops); },
     onStatus: (st) => { relayStatus = st; log.info('relay', 'internet: ' + st); if (win) win.webContents.send('relay-status', st); },
     onLastId: (id) => phone.saveLastId(id),
-    onRequest: (method, p, body) => phone.projectsApi(method, p, body)
+    onRequest: (method, p, body) => phone.libraryApi(method, String(p).split('?')[0], body, 'library')   // only the paired iPhone app has the relay key
   });
   setTimeout(() => checkForUpdates(false), 8000);
   setInterval(() => checkForUpdates(false), 6 * 3600 * 1000);

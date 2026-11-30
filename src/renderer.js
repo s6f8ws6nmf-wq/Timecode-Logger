@@ -134,31 +134,41 @@ function renderQuick() {
   $('btnEditQuick').classList.toggle('primary', editQuick);
 }
 
-// ---------- Project state ----------
-let entries = [];
-let filePath = null;
+// ---------- Library: one file (.tclib) › sequences (productions) › shoot days › log ----------
+let entries = [];          // log of the CURRENT day (working copy)
+let filePath = null;       // library file
 let dirty = false;
 let created = new Date().toISOString();
 let nextId = 1;
+let lib = null;            // { app, kind:'library', version:2, id, name, created, modified, current:{seq,day}, sequences:[{ id, name, created, days:[{ id, label, date, created, entries, transcript, suggestions }] }] }
+let curSeqId = null, curDayId = null;
+let changeVer = 0;
+const rid = () => Date.now().toString(36) + Math.random().toString(36).slice(2, 8);
+const todayIso = () => { const d = new Date(); return `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}`; };
+function fmtDate(iso) { const m = /^(\d{4})-(\d\d)-(\d\d)/.exec(iso || ''); return m ? `${Number(m[3])}.${Number(m[2])}.${m[1]}` : ''; }
+function curSeq() { return (lib && lib.sequences.find((x) => x.id === curSeqId)) || null; }
+function curDay() { const q = curSeq(); return (q && q.days.find((d) => d.id === curDayId)) || null; }
+function projectName() { return (lib && lib.name) || 'Bez knižnice'; }      // knižnica
+function sequenceName() { const q = curSeq(); return q ? q.name : ''; }    // sekvencia = výroba
+function shootDay() { const d = curDay(); return d ? d.label : ''; }      // výrobný deň
+function dayDate() { const d = curDay(); return d ? d.date : ''; }
+function libPath() { return [projectName(), sequenceName(), shootDay()].filter(Boolean).join(' › '); }
 
 function setDirty(v) {
   dirty = v;
+  if (v) { changeVer++; scheduleSave(); }
   $('dirtyMark').classList.toggle('on', v);
-  const name = projectName();
-  document.title = (v ? '• ' : '') + name + ' — Timecode Logger';
+  document.title = (v ? '• ' : '') + libPath() + ' — Timecode Logger';
   pushState();
   twPush();
 }
-function projectName() { return $('projectName').value.trim() || 'Bez názvu'; }
 function status(msg) { $('status').textContent = msg; }
-function safeFileName(s) { return s.replace(/[\/\\:*?"<>|]/g, '-').trim() || 'Projekt'; }
-function sequenceName() { return $('sequenceName').value.trim(); }
-function shootDay() { return $('shootDay').value.trim(); }
-// File name for saving/exports: SEKVENCIA_VYROBNYDEN_PROJEKT (empty parts are skipped)
+function safeFileName(s) { return s.replace(/[\/\\:*?"<>|]/g, '-').trim() || 'Timecode Logger'; }
+// File name for exports: SEKVENCIA_DEŇ_KNIŽNICA (empty parts are skipped)
 function exportBase() {
-  const parts = [sequenceName(), shootDay(), $('projectName').value.trim()]
+  const parts = [sequenceName(), shootDay(), lib ? lib.name : '']
     .map((p) => p.replace(/[\/\\:*?"<>|]/g, '-').trim()).filter(Boolean);
-  return parts.length ? parts.join('_') : 'Projekt';
+  return parts.length ? parts.join('_') : 'Timecode Logger';
 }
 
 // ---------- Table ----------
@@ -246,6 +256,7 @@ function renderTable(newId) {
 
 function logTc(label, srcBtn, fromOtherWindow) {
   const tc = framesToTc(currentFrames());   // capture immediately
+  if (!lib) { showWelcome(); status('Najprv vytvorte alebo otvorte knižnicu.'); return; }
   if (typeof label !== 'string') label = '';
   const e = { id: nextId++, uid: newUid(), tc, label, note: '' };
   entries.push(e);
@@ -263,22 +274,28 @@ function logTc(label, srcBtn, fromOtherWindow) {
 }
 
 // ---------- Project I/O ----------
-function projectData() {
-  return {
-    app: 'TimecodeLogger', version: 1, fps: FPS,
-    transcript: transcript.map(({ tc, text }) => ({ tc, text })),
-    suggestions: suggestions.map(({ tc, kind, note, state }) => ({ tc, kind, note, state })),
-    name: projectName(), sequence: sequenceName(), shootDay: shootDay(), created, modified: new Date().toISOString(),
-    entries: entries.map(({ uid, tc, label, note, src, by }) => ({ uid, tc, label: label || '', note, ...(src ? { src } : {}), ...(by ? { by } : {}) }))
-  };
+const serEntries = (list) => list.map(({ uid, tc, label, note, src, by }) => ({ uid, tc, label: label || '', note: note || '', ...(src ? { src } : {}), ...(by ? { by } : {}) }));
+// write the working copy of the current day back into the library
+function stashDay() {
+  const d = curDay(); if (!d) return;
+  d.entries = serEntries(entries);
+  d.transcript = transcript.map(({ tc, text }) => ({ tc, text }));
+  d.suggestions = suggestions.map(({ tc, kind, note, state }) => ({ tc, kind, note, state }));
+}
+function libraryData() {
+  stashDay();
+  lib.modified = new Date().toISOString();
+  lib.current = { seq: curSeqId, day: curDayId };
+  return lib;
 }
 function buildTxt() {
   const now = new Date();
   const d = `${now.getDate()}.${now.getMonth() + 1}.${now.getFullYear()}`;
   const lines = [
+    `Dátum: ${fmtDate(dayDate()) || d}`,
     `Knižnica: ${projectName()}`,
-    ...(sequenceName() ? [`Projekt: ${sequenceName()}`] : []),
-    ...(shootDay() ? [`Sekvencia: ${shootDay()}`] : []),
+    `Sekvencia: ${sequenceName()}`,
+    `Výrobný deň: ${shootDay()}`,
     `Export: ${d} ${pad(now.getHours())}:${pad(now.getMinutes())}`,
     `Timecode: PAL 25 fps`,
     `Počet záznamov: ${entries.length}`,
@@ -294,21 +311,26 @@ function buildTxt() {
   return lines.join('\n') + '\n';
 }
 
-async function save(saveAs = false, askExport = true) {
-  document.activeElement && document.activeElement.blur(); // commit pending edits
-  const r = await window.api.saveProject({ data: projectData(), filePath, saveAs, suggestedName: exportBase() });
-  if (!r.ok) { status('Uloženie zrušené.'); return false; }
-  LOG('info', 'projekt', `uložený (${entries.length} záznamov)`);
-  filePath = r.filePath; setDirty(false);
-  status('Uložené: ' + filePath);
-  if (askExport) {
-    const choice = await window.api.askExport();
-    if (choice === 'txt') await exportTxt();
-    if (choice === 'avid') await exportAvid();
-    if (choice === 'premiere') await exportPremiere();
-    if (choice === 'resolve') await exportResolve();
-  }
+// The library is saved automatically (like a Final Cut Pro library) – ⌘S just saves right now.
+let saveTimer = null, savePromise = null;
+function scheduleSave() { clearTimeout(saveTimer); saveTimer = setTimeout(() => saveLibrary(), 1200); }
+async function saveLibrary() {
+  clearTimeout(saveTimer);
+  if (!lib || !filePath) return false;
+  while (savePromise) await savePromise;
+  const ver = changeVer;
+  savePromise = window.api.writeLibrary({ filePath, data: libraryData() });
+  const r = await savePromise; savePromise = null;
+  if (!r.ok) { status('⚠️ Knižnicu sa nepodarilo uložiť: ' + (r.error || '')); LOG('error', 'kniznica', 'uloženie zlyhalo: ' + (r.error || '')); return false; }
+  if (ver === changeVer && dirty) { dirty = false; $('dirtyMark').classList.remove('on'); document.title = libPath() + ' — Timecode Logger'; }
   return true;
+}
+async function save() {
+  document.activeElement && document.activeElement.blur(); // commit pending edits
+  if (!lib) { showWelcome(); return false; }
+  const ok = await saveLibrary();
+  if (ok) status('Knižnica uložená: ' + filePath);
+  return ok;
 }
 async function exportTxt() {
   document.activeElement && document.activeElement.blur();
@@ -425,78 +447,284 @@ async function exportMarkers(kind) {
 const exportPremiere = () => exportMarkers('premiere');
 const exportResolve = () => exportMarkers('resolve');
 
-async function confirmDiscard() {
-  if (!dirty) return true;
-  const r = await window.api.confirm({
-    message: 'Projekt obsahuje neuložené zmeny.',
-    detail: 'Chcete ich uložiť?',
-    buttons: ['Uložiť', 'Neukladať', 'Zrušiť']
-  });
-  if (r === 2) return false;
-  if (r === 0) return await save(false, false);
-  return true;
+// ---------- Library: create / open / switch ----------
+const mapEntries = (list) => (list || []).map((e) => ({ id: nextId++, uid: e.uid || newUid(), src: e.src, by: e.by || '', tc: framesToTc(parseTc(e.tc) ?? 0), label: e.label || '', note: e.note || '' }));
+const mapTranscript = (list) => (list || []).filter((t) => parseTc(t.tc) !== null).map((t) => ({ id: aiNextId++, f: parseTc(t.tc), tc: t.tc, text: t.text || '' }));
+const mapSuggestions = (list) => (list || []).filter((x) => parseTc(x.tc) !== null).map((x) => ({ id: aiNextId++, f: parseTc(x.tc), tc: x.tc, kind: x.kind || 'iné', note: x.note || '', state: x.state || 'new' }));
+function nextDayLabel(q) {
+  const nums = (q ? q.days : []).map((d) => { const m = /(\d+)\s*$/.exec(d.label || ''); return m ? Number(m[1]) : -1; });
+  return 'Deň ' + (nums.length ? Math.max(...nums) + 1 : 0);
 }
-
-async function newProject() {
-  if (!(await confirmDiscard())) return;
-  entries = []; filePath = null; created = new Date().toISOString();
-  // a new sequence in the same library and project – change the names if needed
-  if (!$('projectName').value.trim()) $('projectName').value = 'Knižnica';
-  $('shootDay').value = '';
-  transcript = []; suggestions = []; renderTranscript(); renderSuggestions();
-  render(); setDirty(false); status('Nová sekvencia – zadajte jej názov (knižnicu a projekt môžete zmeniť).');
-  $('shootDay').focus();
+function newDayObj(q, label, date) { return { id: rid(), label: label || nextDayLabel(q), date: date || todayIso(), created: new Date().toISOString(), entries: [], transcript: [], suggestions: [] }; }
+function newSeqObj(name) { const q = { id: rid(), name: name || 'Sekvencia', created: new Date().toISOString(), days: [] }; q.days.push(newDayObj(q)); return q; }
+function newLibObj(name) { return { app: 'TimecodeLogger', kind: 'library', version: 2, fps: FPS, id: rid(), name: name || 'Knižnica', created: new Date().toISOString(), modified: new Date().toISOString(), current: null, sequences: [] }; }
+function normalizeLib(d) {
+  d.sequences = Array.isArray(d.sequences) ? d.sequences : [];
+  if (!d.id) d.id = rid();
+  for (const q of d.sequences) {
+    if (!q.id) q.id = rid();
+    q.days = Array.isArray(q.days) ? q.days : [];
+    if (!q.days.length) q.days.push(newDayObj(q));
+    for (const day of q.days) { if (!day.id) day.id = rid(); day.entries = day.entries || []; day.transcript = day.transcript || []; day.suggestions = day.suggestions || []; }
+  }
+  return d;
 }
-async function openProject() {
-  if (!(await confirmDiscard())) return;
-  const r = await window.api.openProject();
-  if (!r.ok) return;
-  applyProjectData(r.data || {}, r.filePath);
-  status('Otvorené: ' + filePath);
+// old single-project file (.tclog) → one sequence + one day in the library
+function importOldProject(d) {
+  const name = [d.name, d.sequence].filter(Boolean).join(' – ') || 'Importovaná sekvencia';
+  let q = lib.sequences.find((x) => x.name === name);
+  if (!q) { q = { id: rid(), name, created: new Date().toISOString(), days: [] }; lib.sequences.push(q); }
+  const day = newDayObj(q, d.shootDay || nextDayLabel(q), (d.created || '').slice(0, 10) || todayIso());
+  day.entries = d.entries || []; day.transcript = d.transcript || []; day.suggestions = d.suggestions || [];
+  q.days.push(day);
+  return { q, day };
 }
-function applyProjectData(d, path) {
-  entries = (d.entries || []).map((e) => ({ id: nextId++, uid: e.uid || newUid(), src: e.src, by: e.by || '', tc: framesToTc(parseTc(e.tc) ?? 0), label: e.label || '', note: e.note || '' }));
-  $('projectName').value = d.name || 'Knižnica';
-  $('sequenceName').value = d.sequence || ''; $('shootDay').value = d.shootDay || '';
-  transcript = (d.transcript || []).filter((t) => parseTc(t.tc) !== null).map((t) => ({ id: aiNextId++, f: parseTc(t.tc), tc: t.tc, text: t.text || '' }));
-  suggestions = (d.suggestions || []).filter((s) => parseTc(s.tc) !== null).map((s) => ({ id: aiNextId++, f: parseTc(s.tc), tc: s.tc, kind: s.kind || 'iné', note: s.note || '', state: s.state || 'new' }));
-  renderTranscript(); renderSuggestions();
-  created = d.created || new Date().toISOString();
-  filePath = path || null;
-  render(); setDirty(false);
+function loadDayIntoView(seqId, dayId) {
+  curSeqId = seqId; curDayId = dayId;
+  const d = curDay() || {};
+  entries = mapEntries(d.entries);
+  transcript = mapTranscript(d.transcript);
+  suggestions = mapSuggestions(d.suggestions);
+  activeUid = null;
+  renderTranscript(); renderSuggestions(); renderLibUi(); render();
 }
-
-// ---------- Project switching from the phone (project browser) ----------
-// The current project is always saved first – to its file, or (if it was never saved and has
-// entries) to ~/Documents/Timecode Logger – so nothing is lost when someone switches remotely.
-async function autosaveCurrent() {
+function switchDay(seqId, dayId) {
+  if (!lib) return;
   document.activeElement && document.activeElement.blur();
-  if (!filePath && !entries.length) return true;
-  if (!filePath) filePath = await window.api.defaultProjectPath(exportBase());
-  else if (!dirty) return true;
-  const r = await window.api.saveProject({ data: projectData(), filePath, saveAs: false, suggestedName: exportBase() });
-  if (r.ok) { filePath = r.filePath; setDirty(false); LOG('info', 'projekt', 'automaticky uložený pred prepnutím: ' + filePath); }
-  return !!r.ok;
+  stashDay();
+  loadDayIntoView(seqId, dayId);
+  setDirty(true);
+  status(`Otvorené: ${libPath()}`);
+}
+function setLibrary(data, path) {
+  lib = normalizeLib(data); filePath = path;
+  if (!lib.sequences.length) lib.sequences.push(newSeqObj('Sekvencia 1'));
+  const c = lib.current || {};
+  const q = lib.sequences.find((x) => x.id === c.seq) || lib.sequences[lib.sequences.length - 1];
+  const d = q.days.find((x) => x.id === c.day) || q.days[q.days.length - 1];
+  loadDayIntoView(q.id, d.id);
+  dirty = false; setDirty(false);
+  $('welcome').classList.add('hidden');
+  status('Knižnica: ' + path);
+  LOG('info', 'kniznica', `otvorená (${lib.sequences.length} sekvencií)`);
+}
+
+// ---------- header: library name, sequence and day pickers ----------
+function renderLibUi() {
+  $('libName').textContent = lib ? lib.name : '—';
+  const ss = $('seqSel'), ds = $('daySel');
+  ss.innerHTML = ''; ds.innerHTML = '';
+  if (!lib) return;
+  for (const q of lib.sequences) ss.add(new Option(q.name, q.id, false, q.id === curSeqId));
+  ss.add(new Option('＋ Nová sekvencia…', '__new'));
+  const q = curSeq();
+  for (const d of (q ? q.days : [])) ds.add(new Option(`${d.label}${d.date ? ' · ' + fmtDate(d.date) : ''}`, d.id, false, d.id === curDayId));
+  ds.add(new Option('＋ Nový výrobný deň…', '__new'));
+}
+$('seqSel').addEventListener('change', (e) => {
+  const v = e.target.value;
+  if (v === '__new') { renderLibUi(); newSequence(); return; }
+  const q = lib.sequences.find((x) => x.id === v);
+  if (q) switchDay(q.id, q.days[q.days.length - 1].id);
+});
+$('daySel').addEventListener('change', (e) => {
+  const v = e.target.value;
+  if (v === '__new') { renderLibUi(); newDay(); return; }
+  switchDay(curSeqId, v);
+});
+
+// small form dialog (Electron has no prompt())
+function askForm(title, fields, okText, extra) {
+  return new Promise((resolve) => {
+    const m = $('formModal');
+    $('formTitle').textContent = title;
+    const box = $('formFields'); box.innerHTML = '';
+    for (const f of fields) {
+      const l = document.createElement('label'); l.className = 'ffld';
+      const sp = document.createElement('span'); sp.textContent = f.label;
+      const i = document.createElement('input'); i.type = f.type || 'text'; i.value = f.value || ''; i.placeholder = f.placeholder || ''; i.dataset.key = f.key; i.spellcheck = false;
+      l.append(sp, i); box.appendChild(l);
+    }
+    const ex = $('formExtra'); ex.innerHTML = ''; ex.classList.toggle('hidden', !extra);
+    if (extra) { const b = document.createElement('button'); b.className = 'danger'; b.textContent = extra.text; b.addEventListener('click', () => done('extra')); ex.appendChild(b); }
+    $('formOk').textContent = okText || 'OK';
+    m.classList.remove('hidden');
+    setTimeout(() => { const i = box.querySelector('input'); if (i) { i.focus(); i.select(); } }, 30);
+    function done(v) {
+      m.classList.add('hidden');
+      $('formOk').onclick = null; $('formCancel').onclick = null; box.onkeydown = null;
+      if (v === 'ok') { const o = {}; box.querySelectorAll('input').forEach((i) => { o[i.dataset.key] = i.value.trim(); }); resolve(o); }
+      else resolve(v === 'extra' ? 'extra' : null);
+    }
+    $('formOk').onclick = () => done('ok');
+    $('formCancel').onclick = () => done(null);
+    box.onkeydown = (e) => { if (e.key === 'Enter') done('ok'); if (e.key === 'Escape') done(null); };
+  });
+}
+function formOpen() { return !$('formModal').classList.contains('hidden'); }
+
+async function newSequence(name, by, date) {
+  if (!lib) { showWelcome(); return null; }
+  if (name === undefined) {
+    const r = await askForm('Nová sekvencia (výroba)', [{ key: 'name', label: 'Názov sekvencie', placeholder: 'napr. HOTEL SK – Epizóda 3' }, { key: 'date', label: 'Dátum prvého dňa', type: 'date', value: todayIso() }], 'Vytvoriť');
+    if (!r || !r.name) return null;
+    name = r.name; date = r.date;
+  }
+  stashDay();
+  const q = newSeqObj(name);
+  if (date) q.days[0].date = date;
+  lib.sequences.push(q);
+  loadDayIntoView(q.id, q.days[0].id); setDirty(true);
+  status(`${by ? '📱 ' + by + ': ' : ''}Nová sekvencia: ${q.name} › ${q.days[0].label}`);
+  return q;
+}
+async function newDay(seqId, label, date, by) {
+  if (!lib) { showWelcome(); return null; }
+  const q = lib.sequences.find((x) => x.id === (seqId || curSeqId));
+  if (!q) return null;
+  if (seqId === undefined) {
+    const r = await askForm(`Nový výrobný deň – ${q.name}`, [{ key: 'label', label: 'Názov dňa', value: nextDayLabel(q) }, { key: 'date', label: 'Dátum', type: 'date', value: todayIso() }], 'Vytvoriť');
+    if (!r) return null;
+    label = r.label; date = r.date;
+  }
+  stashDay();
+  const d = newDayObj(q, label, date);
+  q.days.push(d);
+  loadDayIntoView(q.id, d.id); setDirty(true);
+  status(`${by ? '📱 ' + by + ': ' : ''}Nový výrobný deň: ${q.name} › ${d.label} (${fmtDate(d.date)})`);
+  return d;
+}
+async function editNames() {
+  if (!lib) { showWelcome(); return; }
+  const q = curSeq(), d = curDay();
+  const r = await askForm('Premenovať', [
+    { key: 'lib', label: 'Knižnica', value: lib.name },
+    { key: 'seq', label: 'Sekvencia', value: q ? q.name : '' },
+    { key: 'day', label: 'Výrobný deň', value: d ? d.label : '' },
+    { key: 'date', label: 'Dátum dňa', type: 'date', value: d ? d.date : '' }
+  ], 'Uložiť', q && q.days.length > 1 ? { text: 'Vymazať tento deň' } : (lib.sequences.length > 1 ? { text: 'Vymazať túto sekvenciu' } : null));
+  if (r === 'extra') {
+    const delDay = q.days.length > 1;
+    const ok = await window.api.confirm({ message: delDay ? `Vymazať ${d.label} (${entries.length} zápisov)?` : `Vymazať sekvenciu ${q.name}?`, detail: 'Toto sa nedá vrátiť späť.', buttons: ['Vymazať', 'Zrušiť'] });
+    if (ok !== 0) return;
+    if (delDay) { q.days = q.days.filter((x) => x.id !== d.id); loadDayIntoView(q.id, q.days[q.days.length - 1].id); }
+    else { lib.sequences = lib.sequences.filter((x) => x.id !== q.id); const n = lib.sequences[lib.sequences.length - 1]; loadDayIntoView(n.id, n.days[n.days.length - 1].id); }
+    setDirty(true); status('Vymazané.');
+    return;
+  }
+  if (!r) return;
+  if (r.lib) lib.name = r.lib;
+  if (q && r.seq) q.name = r.seq;
+  if (d && r.day) d.label = r.day;
+  if (d && r.date) d.date = r.date;
+  renderLibUi(); setDirty(true); status('Premenované: ' + libPath());
+}
+$('libBtn').addEventListener('click', editNames);
+$('btnRename').addEventListener('click', editNames);
+
+async function createLibrary() {
+  const r = await askForm('Nová knižnica', [
+    { key: 'name', label: 'Názov knižnice', placeholder: 'napr. Markíza 2026' },
+    { key: 'seq', label: 'Prvá sekvencia (výroba)', placeholder: 'napr. HOTEL SK – Epizóda 1' }
+  ], 'Vytvoriť…');
+  if (!r || !r.name) return;
+  const data = newLibObj(r.name);
+  data.sequences.push(newSeqObj(r.seq || 'Sekvencia 1'));
+  const c = await window.api.createLibrary({ name: r.name, data });
+  if (!c.ok) return;
+  if (lib) await saveLibrary();
+  setLibrary(c.data, c.filePath);
+}
+async function openLibrary() {
+  if (lib) await saveLibrary();
+  const r = await window.api.openLibrary();
+  if (!r.ok) return;
+  if (r.old) {                   // an old project file: import it into the open library
+    if (!lib) { await window.api.confirm({ message: 'Toto je starý projekt (.tclog).', detail: 'Najprv vytvorte alebo otvorte knižnicu, potom ho importujte (Súbor › Importovať starý projekt).', buttons: ['OK'] }); return; }
+    const { q, day } = importOldProject(r.data);
+    loadDayIntoView(q.id, day.id); setDirty(true);
+    status(`Importované: ${libPath()}`);
+    return;
+  }
+  setLibrary(r.data, r.filePath);
+}
+function showWelcome() { $('welcome').classList.remove('hidden'); }
+$('wCreate').addEventListener('click', createLibrary);
+$('wOpen').addEventListener('click', openLibrary);
+
+// work through one day without touching the screen (exports of whole sequences / the library)
+function withDay(seqId, dayId, fn) {
+  stashDay();
+  const keep = { entries, transcript, suggestions, curSeqId, curDayId };
+  try {
+    curSeqId = seqId; curDayId = dayId;
+    const d = curDay() || {};
+    entries = mapEntries(d.entries); transcript = mapTranscript(d.transcript); suggestions = mapSuggestions(d.suggestions);
+    return fn();
+  } finally {
+    ({ entries, transcript, suggestions, curSeqId, curDayId } = keep);
+  }
+}
+const EXPORT_KINDS = {
+  txt: { build: () => buildTxt(), suffix: '', ext: 'txt', has: () => entries.length },
+  transcript: { build: () => buildTranscriptTxt(), suffix: '_PREPIS', ext: 'txt', has: () => transcript.length },
+  avid: { build: () => buildAvid(), suffix: '_AVID', ext: 'txt', has: () => entries.length },
+  premiere: { build: () => buildPremiere(), suffix: '_PREMIERE', ext: 'xml', has: () => entries.length },
+  resolve: { build: () => buildResolve(), suffix: '_RESOLVE', ext: 'edl', has: () => entries.length }
+};
+async function exportMany(scope, kind) {
+  if (!lib) return;
+  document.activeElement && document.activeElement.blur();
+  const k = EXPORT_KINDS[kind];
+  const seqs = scope === 'lib' ? lib.sequences : [curSeq()];
+  const files = [];
+  for (const q of seqs) for (const d of q.days) {
+    withDay(q.id, d.id, () => {
+      if (!k.has()) return;
+      const name = safeFileName(exportBase()) + k.suffix + '.' + k.ext;
+      files.push({ path: scope === 'lib' ? safeFileName(q.name) + '/' + name : name, text: k.build() });
+    });
+  }
+  if (!files.length) { status('Žiadne zápisy na export.'); return; }
+  const r = await window.api.exportMany({ files, title: scope === 'lib' ? 'Exportovať celú knižnicu – vyberte priečinok' : `Exportovať sekvenciu ${sequenceName()} – vyberte priečinok` });
+  if (r.ok) status(`Exportovaných ${files.length} súborov (každý deň zvlášť) do: ${r.dir}`);
+}
+
+// ---------- requests from the phones (iPhone app: whole library, web: one sequence) ----------
+function libraryTree() {
+  if (!lib) return null;
+  stashDay();
+  return { id: lib.id, name: lib.name, current: { seq: curSeqId, day: curDayId },
+    sequences: lib.sequences.map((q) => ({ id: q.id, name: q.name, days: q.days.map((d) => ({ id: d.id, label: d.label, date: d.date, count: (d.entries || []).length })) })) };
 }
 async function handleRemoteProject(m) {
   const done = (r) => window.api.remoteProjectDone({ reqId: m.reqId, ...r });
   try {
-    if (!(await autosaveCurrent())) return done({ ok: false, error: 'Aktuálny projekt sa nepodarilo uložiť.' });
-    const who = m.by ? `📱 ${m.by}` : '📱 Telefón';
-    if (m.action === 'open') {
-      applyProjectData(m.data || {}, m.filePath);
-      status(`${who} otvoril: ${[projectName(), sequenceName(), shootDay()].filter(Boolean).join(' › ')}`);
-    } else if (m.action === 'new') {
-      const f = m.fields || {};
-      applyProjectData({ name: f.project || 'Knižnica', sequence: f.sequence || '', shootDay: f.day || '' }, null);
-      filePath = await window.api.defaultProjectPath(exportBase());
-      const r = await window.api.saveProject({ data: projectData(), filePath, saveAs: false, suggestedName: exportBase() });
-      if (!r.ok) return done({ ok: false, error: 'Novú sekvenciu sa nepodarilo uložiť.' });
-      filePath = r.filePath; setDirty(false);
-      status(`${who} založil novú sekvenciu: ${[projectName(), sequenceName(), shootDay()].filter(Boolean).join(' › ')}`);
+    if (!lib) return done({ ok: false, error: 'Na Macu nie je otvorená žiadna knižnica.' });
+    const q = lib.sequences.find((x) => x.id === m.seq);
+    if (m.action === 'getDay') {
+      stashDay();
+      const d = q && q.days.find((x) => x.id === m.day);
+      if (!d) return done({ ok: false, error: 'Deň sa nenašiel.' });
+      return done({ ok: true, library: lib.name, sequence: q.name, seqId: q.id, id: d.id, label: d.label, date: d.date, current: d.id === curDayId,
+        entries: serEntries(mapEntries(d.entries)) });
     }
-    pushState();
-    done({ ok: true, name: projectName(), sequence: sequenceName(), day: shootDay() });
+    if (m.action === 'open') {
+      const d = q && q.days.find((x) => x.id === m.day);
+      if (!d) return done({ ok: false, error: 'Deň sa nenašiel.' });
+      switchDay(q.id, d.id);
+      status(`📱 ${m.by || 'Telefón'} otvoril: ${libPath()}`);
+    } else if (m.action === 'newSeq') {
+      if (!m.name) return done({ ok: false, error: 'Zadajte názov sekvencie.' });
+      await newSequence(m.name, m.by || 'Telefón', m.date || undefined);
+    } else if (m.action === 'newDay') {
+      if (!q) return done({ ok: false, error: 'Sekvencia sa nenašla.' });
+      await newDay(q.id, m.label || undefined, m.date || undefined, m.by || 'Telefón');
+    } else return done({ ok: false, error: 'unknown' });
+    await saveLibrary();
+    pushState(true);
+    await new Promise((r) => setTimeout(r, 30));      // let the new state reach the phones before answering
+    done({ ok: true, seq: curSeqId, day: curDayId });
   } catch (err) { done({ ok: false, error: String(err && err.message || err) }); }
 }
 if (window.api && window.api.onRemoteProject) window.api.onRemoteProject(handleRemoteProject);
@@ -563,18 +791,20 @@ function updateLabelList() {
 }
 $('addZone').addEventListener('click', () => logTc());
 $('empty').addEventListener('click', () => logTc());
-$('btnNew').addEventListener('click', newProject);
-$('btnOpen').addEventListener('click', openProject);
-$('btnSave').addEventListener('click', () => save(false));
+$('btnNew').addEventListener('click', () => newDay());
+$('btnOpen').addEventListener('click', openLibrary);
 $('btnMarkers').addEventListener('click', async () => {
+  if (!lib) { showWelcome(); return; }
   const r = $('btnMarkers').getBoundingClientRect();
-  const choice = await window.api.markerMenu({ x: r.left, y: r.bottom + 4 });
-  if (choice === 'txt') exportTxt();
-  if (choice === 'transcript') exportTranscript();
-  if (choice === 'avid') exportAvid();
-  if (choice === 'premiere') exportPremiere();
-  if (choice === 'resolve') exportResolve();
+  const choice = await window.api.markerMenu({ x: r.left, y: r.bottom + 4, day: shootDay(), seq: sequenceName() });
+  runExport(choice);
 });
+function runExport(choice) {
+  if (!choice) return;
+  const [scope, kind] = choice.includes(':') ? choice.split(':') : ['day', choice];
+  if (scope !== 'day') return exportMany(scope, kind);
+  ({ txt: exportTxt, transcript: exportTranscript, avid: exportAvid, premiere: exportPremiere, resolve: exportResolve }[kind] || (() => {}))();
+}
 $('btnSetTc').addEventListener('click', openSetTc);
 $('btnTod').addEventListener('click', () => { offsetMs = 0; saveOffset(); status('Synchronizované na systémový čas dňa.'); });
 $('btnZero').addEventListener('click', () => { setTcNow(0); status('Timecode beží od 00:00:00:00.'); });
@@ -582,10 +812,6 @@ $('setTcOk').addEventListener('click', applySetTc);
 $('setTcCancel').addEventListener('click', closeSetTc);
 $('setTcInput').addEventListener('input', (e) => e.target.classList.toggle('bad', parseTc(e.target.value) === null));
 $('modal').addEventListener('mousedown', (e) => { if (e.target.id === 'modal') closeSetTc(); });
-['projectName', 'sequenceName', 'shootDay'].forEach((id) => {
-  $(id).addEventListener('input', () => setDirty(true));
-  $(id).addEventListener('keydown', (e) => { if (e.key === 'Enter') e.target.blur(); });
-});
 document.querySelectorAll('[data-nudge]').forEach((b) => b.addEventListener('click', () => {
   offsetMs += Number(b.dataset.nudge) * 1000; saveOffset();
 }));
@@ -605,9 +831,10 @@ window.api.onMenu((cmd) => {
     }
     return;
   }
-  if (modalOpen() && cmd !== 'setTc') return;
+  if (typeof cmd === 'string' && /^(day|seq|lib):/.test(cmd)) { if (lib) runExport(cmd); else showWelcome(); return; }
+  if ((modalOpen() || formOpen()) && cmd !== 'setTc') return;
   ({
-    new: newProject, open: openProject, save: () => save(false), saveAs: () => save(true),
+    newLibrary: createLibrary, newSeq: () => newSequence(), new: () => newDay(), open: openLibrary, importOld: openLibrary, rename: editNames, save: () => save(),
     export: exportTxt, exportAvid, exportPremiere, exportResolve, log: () => logTc(), setTc: openSetTc,
     phone: openPhone,
     ai: () => window.api.openTranscriptWindow(),
@@ -619,21 +846,23 @@ window.api.onMenu((cmd) => {
 // ---------- iPhone companion ----------
 function newUid() { return Date.now().toString(36) + Math.random().toString(36).slice(2, 9); }
 let pushTimer = null;
-function pushState() {
+function pushState(now) {
   if (!window.api || !window.api.pushState) return;
   clearTimeout(pushTimer);
   pushTimer = setTimeout(() => {
     window.api.pushState({
       offsetMs, labels: labels.slice(),
-      project: $('projectName').value.trim(), sequence: sequenceName(), day: shootDay(), filePath: filePath || null,
+      project: lib ? lib.name : '', sequence: sequenceName(), day: shootDay(), date: dayDate(), filePath: filePath || null,
+      projectId: lib && curDayId ? lib.id + ':' + curDayId : '', seqId: curSeqId || '', tree: libraryTree(),
       entries: entries.map(({ uid, tc, label, note, src, by }) => ({ uid, tc, label: label || '', note: note || '', src: src || 'mac', by: by || '' }))
     });
-  }, 80);
+  }, now ? 0 : 80);
 }
 
 const earlyUpdates = new Map();   // updates that arrived before their entry (possible over the internet relay)
 const deletedUids = new Set();     // deleted on the phone – ignore late/duplicate deliveries
 function applyRemoteOps(ops) {
+  if (!lib) return;
   let changed = false, lastNew = null, delMsg = null;
   for (const op of ops) {
     if (!op || typeof op.uid !== 'string') continue;
@@ -975,7 +1204,7 @@ async function aiStart() {
   aiS.node.port.onmessage = (ev) => aiOnBlock(ev.data);
   aiS.ctx.createMediaStreamSource(aiS.stream).connect(aiS.node);
   aiS.running = true; aiS.chunk = []; aiS.chunkLen = 0; aiS.speech = 0; aiS.silence = 0;
-  setAiState(st.hasAnthropic ? 'Počúvam… (prepis + návrhy)' : 'Počúvam… (len prepis – chýba Anthropic kľúč)', 'locked');
+  setAiState(st.canSuggest ? 'Počúvam… (prepis + návrhy)' : 'Počúvam… (len prepis – na návrhy zadajte bezplatný Groq kľúč v ⚙)', 'locked');
 }
 function aiStop(silent) {
   if (aiS.running && !silent) LOG('info', 'prepis', `stop: odoslané ${aiS.sent || 0}, prepísané ${aiS.done || 0}, viet ${transcript.length}`);
@@ -1065,7 +1294,7 @@ function aiAddTranscript(startF, segs) {
 setInterval(async () => {
   if (aiS.suggestBusy || !aiS.newLines) return;
   if (Date.now() - aiS.lastSuggestAt < 45000 && aiS.newLines < 10) return;
-  const st = await window.api.aiStatus(); if (!st || !st.hasAnthropic) return;
+  const st = await window.api.aiStatus(); if (!st || !st.canSuggest) return;
   aiS.suggestBusy = true; aiS.lastSuggestAt = Date.now(); aiS.newLines = 0;
   const last = transcript.length ? transcript[transcript.length - 1].f : 0;
   const win = transcript.filter((t) => t.f >= last - 5 * 60 * FPS);
@@ -1193,7 +1422,7 @@ function renderTranscript() {
   twPush();
 }
 function buildTranscriptTxt() {
-  return [`Prepis: ${projectName()}${sequenceName() ? ' / ' + sequenceName() : ''}${shootDay() ? ' / ' + shootDay() : ''}`,
+  return [`Prepis: ${libPath()}${dayDate() ? ' (' + fmtDate(dayDate()) + ')' : ''}`,
     'Timecode: PAL 25 fps (automatický prepis – môže obsahovať chyby)', '-'.repeat(60),
     ...transcript.map((t) => `[${t.tc}] ${t.text}`)].join('\n') + '\n';
 }
@@ -1249,7 +1478,7 @@ function twPush() {
     const act = entries.find((e) => e.uid === activeUid) || null;
     window.api.twState({
       offsetMs, labels: labels.slice(),
-      names: [sequenceName(), shootDay(), $('projectName').value.trim()].filter(Boolean).join(' · '),
+      names: libPath(),
       ai: { running: aiS.running, text: aiS.stateText || 'AI vypnuté', cls: aiS.stateCls || '' },
       transcript: transcript.slice(-500).map((t) => ({ f: t.f, tc: t.tc, text: t.text })),
       active: act ? { uid: act.uid, tc: act.tc, label: act.label || '', note: act.note || '' } : null,
@@ -1481,8 +1710,9 @@ $('shareNew').addEventListener('click', async () => {
 });
 $('shareCopy').addEventListener('click', async () => { await window.api.copyText($('shareLink').textContent); $('shareCopy').textContent = '✓ Skopírované'; setTimeout(() => { $('shareCopy').textContent = '📋 Kopírovať odkaz'; }, 1500); });
 
-window.__isDirty = () => dirty;
-window.__saveForClose = () => save(false, false);
+// closing / updating: the library saves itself – just flush pending changes
+window.__isDirty = async () => { if (lib) await saveLibrary(); return false; };
+window.__saveForClose = () => saveLibrary();
 
 updateSyncLabel();
 renderQuick();
@@ -1490,3 +1720,8 @@ updateLabelList();
 render();
 setDirty(false);
 requestAnimationFrame(tick);
+// open the last library, or offer to create one
+(async () => {
+  const r = await window.api.lastLibrary();
+  if (r && r.ok) setLibrary(r.data, r.filePath); else { renderLibUi(); showWelcome(); }
+})();

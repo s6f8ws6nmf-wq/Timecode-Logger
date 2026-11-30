@@ -1,26 +1,28 @@
 import SwiftUI
 import UIKit
 
-// MARK: - Project browser: data
+// MARK: - Library: one file on the Mac › sequences (productions) › shoot days › log
 
-struct ProjectInfo: Decodable, Identifiable, Hashable {
+struct DayInfo: Decodable, Identifiable, Hashable { var id: String; var label: String; var date: String?; var count: Int? }
+struct SeqInfo: Decodable, Identifiable, Hashable { var id: String; var name: String; var days: [DayInfo] }
+struct LibTree: Decodable {
+    struct Cur: Decodable { var seq: String?; var day: String? }
     var id: String
     var name: String
-    var sequence: String?
-    var day: String?
-    var modified: String?
-    var count: Int?
-    var current: Bool?
-    var unsaved: Bool?
-    var title: String { [name, sequence ?? "", day ?? ""].filter { !$0.isEmpty }.joined(separator: " › ") }
-    // Mac fields: name = knižnica, sequence = projekt, day = sekvencia
-    var lib: String { name.isEmpty ? Lib.noLib : name }
-    var proj: String { (sequence ?? "").isEmpty ? Lib.noProj : sequence! }
-    var seq: String { (day ?? "").isEmpty ? Lib.noSeq : day! }
+    var current: Cur
+    var sequences: [SeqInfo]
 }
-struct ProjectList: Decodable { var current: String?; var projects: [ProjectInfo] }
-struct ProjectDetail: Decodable { var id: String; var name: String; var sequence: String?; var day: String?; var current: Bool?; var entries: [Entry] }
-struct ActionResult: Decodable { var ok: Bool; var error: String?; var name: String? }
+struct DayDetail: Decodable {
+    var library: String
+    var sequence: String
+    var seqId: String
+    var id: String
+    var label: String
+    var date: String?
+    var current: Bool?
+    var entries: [Entry]
+}
+struct ActionResult: Decodable { var ok: Bool; var error: String? }
 struct ErrorBody: Decodable { var error: String? }
 struct RelayAnswer: Decodable { var from: String; var kind: String; var id: String; var code: Int; var part: Int; var parts: Int; var data: String }
 struct BrowserError: LocalizedError {
@@ -28,32 +30,26 @@ struct BrowserError: LocalizedError {
     var errorDescription: String? { message }
 }
 
-enum Lib {
-    static let noLib = "(bez knižnice)", noProj = "(bez projektu)", noSeq = "(bez sekvencie)"
-    static func plural(_ n: Int, _ a: String, _ b: String, _ c: String) -> String { "\(n) " + (n == 1 ? a : (n >= 2 && n <= 4 ? b : c)) }
-    /// distinct keys in first-seen order (the Mac sends newest first)
-    static func keys(_ list: [ProjectInfo], _ f: (ProjectInfo) -> String) -> [String] {
-        var seen = Set<String>(), out: [String] = []
-        for p in list where !seen.contains(f(p)) { seen.insert(f(p)); out.append(f(p)) }
-        return out
-    }
-}
-
 enum Fmt {
-    static func entries(_ n: Int) -> String {
-        if n == 1 { return "1 zápis" }
-        if n >= 2 && n <= 4 { return "\(n) zápisy" }
-        return "\(n) zápisov"
+    static func entries(_ n: Int) -> String { plural(n, "zápis", "zápisy", "zápisov") }
+    static func plural(_ n: Int, _ a: String, _ b: String, _ c: String) -> String { "\(n) " + (n == 1 ? a : (n >= 2 && n <= 4 ? b : c)) }
+    /// "2026-12-01" → "1.12.2026"
+    static func day(_ iso: String?) -> String {
+        let p = (iso ?? "").split(separator: "-").compactMap { Int($0) }
+        return p.count == 3 ? "\(p[2]).\(p[1]).\(p[0])" : ""
     }
-    static func date(_ iso: String?) -> String? {
-        guard let s = iso, !s.isEmpty else { return nil }
-        let p = ISO8601DateFormatter()
-        p.formatOptions = [.withInternetDateTime, .withFractionalSeconds]
-        var d = p.date(from: s)
-        if d == nil { p.formatOptions = [.withInternetDateTime]; d = p.date(from: s) }
-        guard let date = d else { return nil }
-        let f = DateFormatter(); f.dateFormat = "d.M.yyyy HH:mm"
-        return f.string(from: date)
+    /// "2026-12-01" → "1.12."
+    static func short(_ iso: String?) -> String {
+        let p = (iso ?? "").split(separator: "-").compactMap { Int($0) }
+        return p.count == 3 ? "\(p[2]).\(p[1])." : ""
+    }
+    static func iso(_ d: Date) -> String { let f = DateFormatter(); f.dateFormat = "yyyy-MM-dd"; return f.string(from: d) }
+    static func nextDayLabel(_ q: SeqInfo) -> String {
+        let nums = q.days.compactMap { d -> Int? in
+            let digits = d.label.reversed().prefix { $0.isNumber }
+            return digits.isEmpty ? nil : Int(String(digits.reversed()))
+        }
+        return "Deň \((nums.max() ?? -1) + 1)"
     }
 }
 
@@ -76,7 +72,7 @@ extension Store {
 
     private func direct(_ method: String, _ path: String, _ bodyData: Data?, _ c: Connection) async -> (Data, Int)? {
         for base in basesToTry(c) {
-            guard let url = URL(string: "\(base)\(path)?t=\(c.token)") else { continue }
+            guard let url = URL(string: "\(base)\(path)?t=\(c.token)&scope=library") else { continue }
             var r = URLRequest(url: url)
             r.httpMethod = method
             r.httpBody = bodyData
@@ -114,14 +110,14 @@ extension Store {
             guard let d = Data(base64Encoded: b64) else { throw BrowserError(message: "Poškodená odpoveď z Macu.") }
             return (d, code)
         }
-        throw BrowserError(message: "Mac neodpovedá. Je aplikácia na Macu spustená a aktualizovaná (1.10 alebo novšia)?")
+        throw BrowserError(message: "Mac neodpovedá. Je aplikácia na Macu spustená a aktualizovaná (1.12 alebo novšia)?")
     }
 
     private func decodeAnswer<T: Decodable>(_ data: Data, code: Int) throws -> T {
         if code != 200 {
             let msg = (try? JSONDecoder().decode(ErrorBody.self, from: data))?.error ?? "Chyba \(code)"
             if code == 404 && msg == "unknown" {
-                throw BrowserError(message: "Knižnica potrebuje novšiu aplikáciu na Macu (1.11 alebo novšiu). Aktualizujte ju na Macu.")
+                throw BrowserError(message: "Knižnica potrebuje novšiu aplikáciu na Macu (1.12 alebo novšiu). Aktualizujte ju na Macu.")
             }
             throw BrowserError(message: msg)
         }
@@ -131,62 +127,65 @@ extension Store {
     }
 }
 
-// MARK: - Library browser: Knižnica › Projekt › Sekvencia
+// MARK: - Library browser (iPhone app: the whole library; choosing a day switches the Mac too)
 
-enum Route: Hashable {
-    case library(String)
-    case project(String, String)
-    case sequence(ProjectInfo)
+enum LibRoute: Hashable {
+    case sequence(String)
+    case day(String, DayInfo)
 }
-struct NewPrefill: Identifiable { let lib: String; let proj: String; var id: String { lib + "|" + proj } }
+enum NewItem: Identifiable {
+    case sequence
+    case day(SeqInfo)
+    var id: String { if case .day(let q) = self { return "d" + q.id }; return "s" }
+}
 
 struct ProjectsView: View {
     @EnvironmentObject var store: Store
     @Environment(\.dismiss) private var dismiss
-    @State private var all: [ProjectInfo] = []
+    @State private var tree: LibTree?
     @State private var loading = false
     @State private var loaded = false
     @State private var error: String?
-    @State private var path: [Route] = []
-    @State private var newPrefill: NewPrefill?
+    @State private var busy: String?
+    @State private var path: [LibRoute] = []
+    @State private var newItem: NewItem?
     @State private var showConnections = false
+    @State private var shareItems: ShareItems?
 
     var body: some View {
         NavigationStack(path: $path) {
             List {
                 errorSection
-                Section(header: Text(store.active?.name ?? "")) {
-                    if loading && all.isEmpty {
-                        HStack(spacing: 10) { ProgressView(); Text("Načítavam z Macu…").foregroundColor(.secondary) }
-                    } else if all.isEmpty && error == nil {
-                        Text("Na Macu zatiaľ nie je nič uložené.").foregroundColor(.secondary)
+                Section(header: Text("Sekvencie")) {
+                    if loading && tree == nil {
+                        HStack(spacing: 10) { ProgressView(); Text("Načítavam knižnicu z Macu…").foregroundColor(.secondary) }
                     }
-                    ForEach(Lib.keys(all) { $0.lib }, id: \.self) { lib in
-                        let items = all.filter { $0.lib == lib }
-                        NavigationLink(value: Route.library(lib)) {
-                            GroupRow(title: lib, subtitle: Lib.plural(Set(items.map { $0.proj }).count, "projekt", "projekty", "projektov"), current: items.contains { $0.current == true })
+                    ForEach(tree?.sequences ?? []) { q in
+                        NavigationLink(value: LibRoute.sequence(q.id)) {
+                            Row2(title: q.name, subtitle: Fmt.plural(q.days.count, "výrobný deň", "výrobné dni", "výrobných dní") + " · " + Fmt.entries(q.days.reduce(0) { $0 + ($1.count ?? 0) }),
+                                 current: q.id == tree?.current.seq)
                         }
                     }
                 }
                 Section {
-                    Button { newPrefill = NewPrefill(lib: "", proj: "") } label: { Label("Nová knižnica", systemImage: "plus.circle.fill") }
+                    Button { newItem = .sequence } label: { Label("Nová sekvencia", systemImage: "plus.circle.fill") }.disabled(tree == nil)
                     Button { showConnections = true } label: { Label("Iný Mac alebo odkaz…", systemImage: "link") }
                 }
             }
             .refreshable { await load() }
-            .navigationTitle("Knižnice")
+            .navigationTitle(tree.map { "📚 " + $0.name } ?? "Knižnica")
             .navigationBarTitleDisplayMode(.inline)
             .toolbar { ToolbarItem(placement: .confirmationAction) { Button("Hotovo") { dismiss() } } }
-            .navigationDestination(for: Route.self) { r in destination(r) }
+            .navigationDestination(for: LibRoute.self) { r in destination(r) }
         }
-        .sheet(item: $newPrefill) { p in NewProjectView(lib: p.lib, proj: p.proj, onCreated: { dismiss() }).environmentObject(store) }
+        .sheet(item: $newItem) { item in
+            NewItemView(item: item, onCreated: { dismiss() }).environmentObject(store)
+        }
         .sheet(isPresented: $showConnections) { ConnectionsView().environmentObject(store) }
+        .sheet(item: $shareItems) { item in ShareSheet(items: item.urls) }
         .task {
             await load()
-            // open straight in the project that is open on the Mac
-            if !loaded, let cur = all.first(where: { $0.current == true }) {
-                path = [.library(cur.lib), .project(cur.lib, cur.proj)]
-            }
+            if !loaded, let cur = tree?.current.seq { path = [.sequence(cur)] }   // open straight in the current sequence
             loaded = true
         }
         .preferredColorScheme(.dark)
@@ -196,43 +195,47 @@ struct ProjectsView: View {
         if let e = error { Section { Text(e).foregroundColor(.orange).font(.footnote) } }
     }
 
-    @ViewBuilder private func destination(_ r: Route) -> some View {
+    @ViewBuilder private func destination(_ r: LibRoute) -> some View {
         switch r {
-        case .library(let lib):
-            List {
-                errorSection
-                Section {
-                    ForEach(Lib.keys(all.filter { $0.lib == lib }) { $0.proj }, id: \.self) { proj in
-                        let items = all.filter { $0.lib == lib && $0.proj == proj }
-                        NavigationLink(value: Route.project(lib, proj)) {
-                            GroupRow(title: proj, subtitle: Lib.plural(items.count, "sekvencia", "sekvencie", "sekvencií"), current: items.contains { $0.current == true })
+        case .sequence(let id):
+            if let q = tree?.sequences.first(where: { $0.id == id }) {
+                List {
+                    errorSection
+                    Section(header: Text("Výrobné dni"), footer: Text("Ťuknutím na deň ho otvoríte – prepne sa aj Mac a zápisy pôjdu tam. Ikonou 📄 si pozriete zápisy dňa a môžete ich exportovať.")) {
+                        ForEach(q.days) { d in
+                            HStack {
+                                Button { Task { await openOnMac(q, d) } } label: {
+                                    HStack {
+                                        Row2(title: d.label, subtitle: Fmt.day(d.date) + " · " + Fmt.entries(d.count ?? 0), current: d.id == tree?.current.day)
+                                        if busy == d.id { ProgressView() }
+                                    }
+                                    .contentShape(Rectangle())
+                                }
+                                .buttonStyle(.borderless)
+                                .disabled(busy != nil)
+                                Button { path.append(.day(q.id, d)) } label: { Image(systemName: "doc.text").font(.title3) }
+                                    .buttonStyle(.borderless)
+                                    .padding(.leading, 8)
+                            }
                         }
                     }
-                }
-                Section {
-                    Button { newPrefill = NewPrefill(lib: lib == Lib.noLib ? "" : lib, proj: "") } label: { Label("Nový projekt", systemImage: "plus.circle.fill") }
-                }
-            }
-            .refreshable { await load() }
-            .navigationTitle(lib)
-            .navigationBarTitleDisplayMode(.inline)
-        case .project(let lib, let proj):
-            List {
-                errorSection
-                Section(footer: Text("Ťuknutím na sekvenciu uvidíte jej zápisy, môžete ich exportovať alebo sekvenciu otvoriť na Macu.")) {
-                    ForEach(all.filter { $0.lib == lib && $0.proj == proj }.sorted { $0.seq.localizedStandardCompare($1.seq) == .orderedAscending }) { p in
-                        NavigationLink(value: Route.sequence(p)) { ProjectRow(p: p) }
+                    Section {
+                        Button { newItem = .day(q) } label: { Label("Nový výrobný deň", systemImage: "plus.circle.fill") }
+                        Menu {
+                            Button("Poznámky (TXT)") { Task { await exportSequence(q, "txt") } }
+                            Button("Avid markery (TXT)") { Task { await exportSequence(q, "avid") } }
+                            Button("Tabuľka (CSV / Excel)") { Task { await exportSequence(q, "csv") } }
+                        } label: { Label("Exportovať celú sekvenciu (súbor za každý deň)", systemImage: "square.and.arrow.up.on.square") }
                     }
                 }
-                Section {
-                    Button { newPrefill = NewPrefill(lib: lib == Lib.noLib ? "" : lib, proj: proj == Lib.noProj ? "" : proj) } label: { Label("Nová sekvencia", systemImage: "plus.circle.fill") }
-                }
+                .refreshable { await load() }
+                .navigationTitle(q.name)
+                .navigationBarTitleDisplayMode(.inline)
+            } else {
+                Text("Sekvencia sa nenašla.").foregroundColor(.secondary)
             }
-            .refreshable { await load() }
-            .navigationTitle(proj)
-            .navigationBarTitleDisplayMode(.inline)
-        case .sequence(let p):
-            ProjectDetailView(info: p, onSwitched: { dismiss() })
+        case .day(let seqId, let d):
+            DayDetailView(seqId: seqId, day: d, isCurrent: d.id == tree?.current.day, onSwitched: { dismiss() })
         }
     }
 
@@ -240,16 +243,45 @@ struct ProjectsView: View {
         loading = true
         defer { loading = false }
         do {
-            let r: ProjectList = try await store.macAPI("GET", "/api/projects")
-            all = r.projects
+            let t: LibTree = try await store.macAPI("GET", "/api/library")
+            tree = t
             error = nil
+        } catch {
+            self.error = error.localizedDescription
+        }
+    }
+
+    private func openOnMac(_ q: SeqInfo, _ d: DayInfo) async {
+        if d.id == tree?.current.day { dismiss(); return }
+        busy = d.id
+        defer { busy = nil }
+        do {
+            let r: ActionResult = try await store.macAPI("POST", "/api/open", body: ["seq": q.id, "day": d.id, "by": store.myName])
+            if r.ok { UINotificationFeedbackGenerator().notificationOccurred(.success); dismiss() }
+            else { error = r.error ?? "Deň sa nepodarilo otvoriť." }
+        } catch {
+            self.error = error.localizedDescription
+        }
+    }
+
+    private func exportSequence(_ q: SeqInfo, _ kind: String) async {
+        busy = "export"
+        defer { busy = nil }
+        var urls: [URL] = []
+        do {
+            for d in q.days {
+                let r: DayDetail = try await store.macAPI("GET", "/api/day/\(q.id)/\(d.id)")
+                if r.entries.isEmpty { continue }
+                if let u = store.exportFile(kind, entries: r.entries, project: r.library, sequence: r.sequence, day: r.label, date: r.date ?? "") { urls.append(u) }
+            }
+            if urls.isEmpty { error = "Žiadne zápisy na export." } else { shareItems = ShareItems(urls: urls) }
         } catch {
             self.error = error.localizedDescription
         }
     }
 }
 
-struct GroupRow: View {
+struct Row2: View {
     let title: String
     let subtitle: String
     let current: Bool
@@ -260,63 +292,36 @@ struct GroupRow: View {
                 Text(subtitle).font(.caption).foregroundColor(.secondary)
             }
             Spacer()
-            if current { CurrentBadge() }
-        }
-    }
-}
-
-struct CurrentBadge: View {
-    var body: some View {
-        Text("NA MACU").font(.caption2.bold())
-            .padding(.horizontal, 7).padding(.vertical, 3)
-            .background(Color.green.opacity(0.2)).foregroundColor(.green)
-            .clipShape(Capsule())
-    }
-}
-
-struct ProjectRow: View {
-    let p: ProjectInfo
-    var body: some View {
-        HStack {
-            VStack(alignment: .leading, spacing: 3) {
-                Text(p.seq).font(.body.bold()).foregroundColor(.white).lineLimit(2)
-                Text(subtitle).font(.caption).foregroundColor(.secondary)
+            if current {
+                Text("NA MACU").font(.caption2.bold())
+                    .padding(.horizontal, 7).padding(.vertical, 3)
+                    .background(Color.green.opacity(0.2)).foregroundColor(.green)
+                    .clipShape(Capsule())
             }
-            Spacer()
-            if p.current == true { CurrentBadge() }
         }
-    }
-    private var subtitle: String {
-        var parts = [Fmt.entries(p.count ?? 0)]
-        if p.unsaved == true { parts.append("zatiaľ neuložená") } else if let d = Fmt.date(p.modified) { parts.append(d) }
-        return parts.joined(separator: " · ")
     }
 }
 
-struct ProjectDetailView: View {
+struct DayDetailView: View {
     @EnvironmentObject var store: Store
-    let info: ProjectInfo
+    let seqId: String
+    let day: DayInfo
+    let isCurrent: Bool
     var onSwitched: () -> Void
-    @State private var detail: ProjectDetail?
+    @State private var detail: DayDetail?
     @State private var error: String?
     @State private var busy = false
-    @State private var confirmOpen = false
     @State private var shareURL: ShareItem?
 
     var body: some View {
         List {
-            if let e = error {
-                Section { Text(e).foregroundColor(.orange).font(.footnote) }
-            }
-            Section(header: Text(info.title)) {
-                if info.current == true {
-                    Label("Táto sekvencia je otvorená na Macu", systemImage: "checkmark.circle.fill").foregroundColor(.green)
+            if let e = error { Section { Text(e).foregroundColor(.orange).font(.footnote) } }
+            Section(header: Text(detail.map { "\($0.sequence) › \($0.label) · \(Fmt.day($0.date))" } ?? day.label)) {
+                if isCurrent {
+                    Label("Tento deň je otvorený na Macu", systemImage: "checkmark.circle.fill").foregroundColor(.green)
                 } else {
-                    Button { confirmOpen = true } label: {
-                        HStack {
-                            Label("Otvoriť na Macu", systemImage: "laptopcomputer")
-                            if busy { Spacer(); ProgressView() }
-                        }
+                    Button { Task { await openOnMac() } } label: {
+                        HStack { Label("Otvoriť na Macu", systemImage: "laptopcomputer"); if busy { Spacer(); ProgressView() } }
                     }
                     .disabled(busy)
                 }
@@ -324,7 +329,7 @@ struct ProjectDetailView: View {
                     Button("Poznámky (TXT)") { share("txt") }
                     Button("Avid markery (TXT)") { share("avid") }
                     Button("Tabuľka (CSV / Excel)") { share("csv") }
-                } label: { Label("Exportovať…", systemImage: "square.and.arrow.up") }
+                } label: { Label("Exportovať tento deň…", systemImage: "square.and.arrow.up") }
                 .disabled(detail == nil)
             }
             Section(header: Text(detail.map { "Zápisy · \(Fmt.entries($0.entries.count))" } ?? "Zápisy")) {
@@ -333,7 +338,7 @@ struct ProjectDetailView: View {
                 }
                 if let d = detail {
                     if d.entries.isEmpty { Text("Žiadne zápisy.").foregroundColor(.secondary) }
-                    ForEach(Array(sorted(d.entries).enumerated()), id: \.offset) { _, e in
+                    ForEach(Array(d.entries.sorted { TC.frames($0.tc) < TC.frames($1.tc) }.enumerated()), id: \.offset) { _, e in
                         VStack(alignment: .leading, spacing: 3) {
                             HStack {
                                 Text(e.tc).font(.system(size: 16, weight: .semibold, design: .monospaced)).foregroundColor(.tcGreen)
@@ -349,20 +354,15 @@ struct ProjectDetailView: View {
             }
         }
         .refreshable { await load() }
-        .navigationTitle(info.seq)
+        .navigationTitle(day.label)
         .navigationBarTitleDisplayMode(.inline)
         .task { await load() }
         .sheet(item: $shareURL) { item in ShareSheet(items: [item.url]) }
-        .confirmationDialog("Otvoriť túto sekvenciu na Macu?", isPresented: $confirmOpen, titleVisibility: .visible) {
-            Button("Otvoriť na Macu") { Task { await openOnMac() } }
-        } message: { Text("Mac najprv automaticky uloží to, čo má teraz otvorené.") }
     }
-
-    private func sorted(_ e: [Entry]) -> [Entry] { e.sorted { TC.frames($0.tc) < TC.frames($1.tc) } }
 
     private func load() async {
         do {
-            let d: ProjectDetail = try await store.macAPI("GET", "/api/projects/\(info.id)")
+            let d: DayDetail = try await store.macAPI("GET", "/api/day/\(seqId)/\(day.id)")
             detail = d
             error = nil
         } catch {
@@ -372,7 +372,7 @@ struct ProjectDetailView: View {
 
     private func share(_ kind: String) {
         guard let d = detail else { return }
-        if let u = store.exportFile(kind, entries: d.entries, project: d.name, sequence: d.sequence ?? "", day: d.day ?? "") {
+        if let u = store.exportFile(kind, entries: d.entries, project: d.library, sequence: d.sequence, day: d.label, date: d.date ?? "") {
             shareURL = ShareItem(url: u)
         }
     }
@@ -381,59 +381,54 @@ struct ProjectDetailView: View {
         busy = true
         defer { busy = false }
         do {
-            let r: ActionResult = try await store.macAPI("POST", "/api/projects/open", body: ["id": info.id, "by": store.myName])
-            if r.ok {
-                UINotificationFeedbackGenerator().notificationOccurred(.success)
-                onSwitched()
-            } else {
-                error = r.error ?? "Sekvenciu sa nepodarilo otvoriť."
-            }
+            let r: ActionResult = try await store.macAPI("POST", "/api/open", body: ["seq": seqId, "day": day.id, "by": store.myName])
+            if r.ok { UINotificationFeedbackGenerator().notificationOccurred(.success); onSwitched() }
+            else { error = r.error ?? "Deň sa nepodarilo otvoriť." }
         } catch {
             self.error = error.localizedDescription
         }
     }
 }
 
-struct NewProjectView: View {
+struct NewItemView: View {
     @EnvironmentObject var store: Store
     @Environment(\.dismiss) private var dismiss
+    let item: NewItem
     var onCreated: () -> Void
-    @State private var lib: String
-    @State private var proj: String
-    @State private var seq = ""
+    @State private var name = ""
+    @State private var label = ""
+    @State private var date = Date()
     @State private var busy = false
     @State private var error: String?
-    private let title: String
 
-    init(lib: String, proj: String, onCreated: @escaping () -> Void) {
-        _lib = State(initialValue: lib)
-        _proj = State(initialValue: proj)
-        self.onCreated = onCreated
-        title = lib.isEmpty ? "Nová knižnica" : (proj.isEmpty ? "Nový projekt" : "Nová sekvencia")
-    }
+    private var isDay: Bool { if case .day = item { return true }; return false }
 
     var body: some View {
         NavigationView {
             Form {
-                Section(footer: Text("Mac najprv uloží to, čo má otvorené, potom založí a otvorí novú sekvenciu.")) {
-                    TextField("Knižnica (napr. HOTEL SK)", text: $lib)
-                    TextField("Projekt (napr. Epizóda 3)", text: $proj)
-                    TextField("Sekvencia (napr. SEQ01)", text: $seq)
+                Section(footer: Text(isDay ? "Mac sa prepne na nový deň a zápisy pôjdu tam." : "Sekvencia = jedna výroba. Vytvorí sa s prvým výrobným dňom a Mac sa na ňu prepne.")) {
+                    if isDay {
+                        TextField("Názov dňa (napr. Deň 2)", text: $label)
+                    } else {
+                        TextField("Názov sekvencie (napr. HOTEL SK – Epizóda 3)", text: $name)
+                    }
+                    DatePicker(isDay ? "Dátum" : "Dátum prvého dňa", selection: $date, displayedComponents: .date)
                 }
                 if let e = error { Section { Text(e).foregroundColor(.orange).font(.footnote) } }
             }
-            .navigationTitle(title)
+            .navigationTitle(isDay ? "Nový výrobný deň" : "Nová sekvencia")
             .navigationBarTitleDisplayMode(.inline)
             .toolbar {
                 ToolbarItem(placement: .cancellationAction) { Button("Zrušiť") { dismiss() } }
                 ToolbarItem(placement: .confirmationAction) {
                     if busy { ProgressView() } else {
-                        Button("Založiť") { Task { await create() } }
+                        Button("Vytvoriť") { Task { await create() } }
                             .bold()
-                            .disabled(lib.trimmingCharacters(in: .whitespaces).isEmpty)
+                            .disabled(isDay ? false : name.trimmingCharacters(in: .whitespaces).isEmpty)
                     }
                 }
             }
+            .onAppear { if case .day(let q) = item, label.isEmpty { label = Fmt.nextDayLabel(q) } }
         }
         .preferredColorScheme(.dark)
     }
@@ -443,14 +438,19 @@ struct NewProjectView: View {
         defer { busy = false }
         let t = { (s: String) in s.trimmingCharacters(in: .whitespaces) }
         do {
-            let r: ActionResult = try await store.macAPI("POST", "/api/projects/new",
-                body: ["project": t(lib), "sequence": t(proj), "day": t(seq), "by": store.myName])
+            let r: ActionResult
+            switch item {
+            case .day(let q):
+                r = try await store.macAPI("POST", "/api/day/new", body: ["seq": q.id, "label": t(label), "date": Fmt.iso(date), "by": store.myName])
+            case .sequence:
+                r = try await store.macAPI("POST", "/api/sequence/new", body: ["name": t(name), "date": Fmt.iso(date), "by": store.myName])
+            }
             if r.ok {
                 UINotificationFeedbackGenerator().notificationOccurred(.success)
                 dismiss()
                 onCreated()
             } else {
-                error = r.error ?? "Nepodarilo sa založiť."
+                error = r.error ?? "Nepodarilo sa vytvoriť."
             }
         } catch {
             self.error = error.localizedDescription

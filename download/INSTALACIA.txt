@@ -178,3 +178,18 @@ KNIŽNICA › PROJEKT › SEKVENCIA (od verzie 1.11.0)
 - Tlačidlo "Nová" (⌘N) založí novú sekvenciu v tej istej knižnici a projekte.
 - V telefóne (aplikácia aj web) ťuknite na názov hore: Knižnice › Projekty › Sekvencie.
   Sekvenciu môžete otvoriť na Macu, exportovať, alebo založiť novú knižnicu / projekt / sekvenciu.
+
+KNIŽNICA (od verzie 1.12.0) – nahrádza "Knižnica › Projekt › Sekvencia" z verzie 1.11
+- Pri prvom spustení: "Vytvoriť knižnicu…" – zadáte názov a prvú sekvenciu a vyberiete, kam uložiť
+  súbor .tclib. V ňom sú VŠETKY logy. Ukladá sa automaticky (ako knižnica vo Final Cut Pro).
+- Hore: 📚 názov knižnice · SEKVENCIA (výroba) · VÝROBNÝ DEŇ (Deň 0, Deň 1, …) · ✎ premenovať/dátum/vymazať.
+  V rolovacích menu je aj "＋ Nová sekvencia…" a "＋ Nový výrobný deň…" (alebo tlačidlo "＋ Deň", ⌘N).
+- Každý deň má vlastný log; TXT export začína dátumom dňa.
+- Export ▾: tento deň / celá sekvencia (súbor za každý deň) / celá knižnica (priečinok za každú sekvenciu).
+- Staré projekty (.tclog): Súbor › Importovať starý projekt – pridajú sa do knižnice ako deň.
+- iPhone aplikácia (1.5): vidí celú knižnicu; výber dňa alebo sekvencie prepne aj Mac.
+- Web (QR / odkaz): vidí dni sekvencie otvorenej na Macu, môže si ich pozrieť a exportovať;
+  zapisuje sa vždy do dňa otvoreného na Macu.
+
+NÁVRHY ZÁPISOV ZADARMO (od 1.12.0)
+- Stačí bezplatný Groq kľúč v okne Živý prepis › ⚙ (ten istý ako na prepis). Anthropic kľúč netreba.

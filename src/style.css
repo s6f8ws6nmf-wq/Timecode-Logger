@@ -273,3 +273,24 @@ body.compact .qbtn{height:38px;font-size:14px;min-width:90px}
 .share-right{flex:1;min-width:0}
 .share-url{font:13px Menlo,monospace;word-break:break-all;user-select:text;background:var(--bg);border:1px solid var(--line);border-radius:6px;padding:8px;margin-bottom:8px}
 td.c-n[data-by]::after{content:' ' attr(data-by);font-size:10px;color:var(--muted)}
+
+/* ---- library header ---- */
+.libbtn{display:flex;align-items:center;gap:6px;font-weight:700;font-size:15px;max-width:240px;padding:6px 10px;background:transparent;border:1px solid var(--line, #2e333d)}
+.libbtn #libName{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.libicon{font-size:16px}
+.fld select{font:inherit;font-size:14px;padding:5px 6px;border-radius:7px;max-width:230px;background:var(--panel2, #262b35);color:inherit;border:1px solid var(--line, #2e333d)}
+.beta{display:inline-block;font-size:9px;font-weight:800;letter-spacing:.06em;padding:1px 5px;border-radius:5px;background:#ff9f0a;color:#000;vertical-align:middle;margin:0 4px}
+.welcome{position:fixed;inset:0;z-index:60;background:rgba(10,11,14,.96);display:flex;align-items:center;justify-content:center;padding:20px}
+.welcome.hidden{display:none}
+.welcome-box{max-width:460px;text-align:center}
+.welcome-icon{font-size:56px}
+.welcome-box h1{margin:6px 0 10px}
+.welcome-box p{color:#aab0bb;line-height:1.45}
+.welcome-box button.big{display:block;width:100%;height:48px;font-size:17px;margin:10px 0}
+#formFields .ffld{display:block;margin:10px 0}
+#formFields .ffld span{display:block;font-size:12px;opacity:.7;margin-bottom:4px}
+#formFields .ffld input{width:100%;box-sizing:border-box;font-size:15px;padding:8px 10px}
+.form-extra{margin-top:12px}
+.form-extra.hidden{display:none}
+button.danger{color:#ff453a;border-color:rgba(255,69,58,.4)}
+#formModal{z-index:70}

@@ -38,6 +38,7 @@ struct MacState: Decodable {
     var project: String?
     var sequence: String?
     var day: String?
+    var date: String?
     var projectId: String?
     var tzOffsetMin: Int?
     var now: Double?
@@ -149,6 +150,7 @@ final class Store: ObservableObject {
     @Published var project = ""
     @Published var sequence = ""
     @Published var day = ""
+    @Published var date = ""                         // yyyy-MM-dd of the shoot day open on the Mac
     @Published var macProjectId = ""                 // id of the sequence open on the Mac (phone notes are kept per sequence)
     @Published var macEntries: [Entry] = []          // the Mac's table (direct connection)
     @Published var myEntries: [Entry] = []           // logged / edited on this phone (all projects, tagged by ctx)
@@ -369,8 +371,8 @@ final class Store: ObservableObject {
         return s.replacingOccurrences(of: "/", with: "-").replacingOccurrences(of: ":", with: "-")
     }
     /// Export of the current project, or (project browser) of any project given by its entries and names.
-    func exportFile(_ kind: String, entries given: [Entry]? = nil, project pj: String? = nil, sequence sq: String? = nil, day dy: String? = nil) -> URL? {
-        let project = pj ?? self.project, sequence = sq ?? self.sequence, day = dy ?? self.day
+    func exportFile(_ kind: String, entries given: [Entry]? = nil, project pj: String? = nil, sequence sq: String? = nil, day dy: String? = nil, date dt: String? = nil) -> URL? {
+        let project = pj ?? self.project, sequence = sq ?? self.sequence, day = dy ?? self.day, date = dt ?? self.date
         let list = (given ?? allEntries).sorted { TC.frames($0.tc) < TC.frames($1.tc) }
         let clean = { (s: String) in s.replacingOccurrences(of: "\t", with: " ").replacingOccurrences(of: "\n", with: " ").trimmingCharacters(in: .whitespaces) }
         var text = "", name = Store.exportBase(sequence, day, project), ext = "txt"
@@ -390,9 +392,9 @@ final class Store: ObservableObject {
             ext = "csv"
         default:
             let f = DateFormatter(); f.dateFormat = "d.M.yyyy HH:mm"
-            var lines = ["Knižnica: \(project)"]
-            if !sequence.isEmpty { lines.append("Projekt: \(sequence)") }
-            if !day.isEmpty { lines.append("Sekvencia: \(day)") }
+            var lines: [String] = []
+            if !date.isEmpty { lines.append("Dátum: \(Fmt.day(date))") }
+            lines += ["Knižnica: \(project)", "Sekvencia: \(sequence)", "Výrobný deň: \(day)"]
             lines += ["Export: \(f.string(from: Date())) (iPhone)", "Timecode: PAL 25 fps", "Počet záznamov: \(list.count)", String(repeating: "-", count: 60)]
             let w = list.map { $0.label.count }.max() ?? 0
             for (i, e) in list.enumerated() {
@@ -576,10 +578,11 @@ final class Store: ObservableObject {
         if let v = s.project { project = v }
         if let v = s.sequence { sequence = v }
         if let v = s.day { day = v }
+        if let v = s.date { date = v }
         if let v = s.projectId { macProjectId = v }
         if let v = s.tzOffsetMin { tzOffsetMin = v }
         saveConnectionState()
-        let title = [project, sequence, day].filter { !$0.isEmpty }.joined(separator: " › ")
+        let title = [project, sequence].filter { !$0.isEmpty }.joined(separator: " › ")
         if let i = connections.firstIndex(where: { $0.id == activeId }), connections[i].project != title { connections[i].project = title }
     }
 

@@ -204,7 +204,7 @@ struct MainView: View {
         HStack(spacing: 6) {
             Button { showProjects = true } label: {
                 HStack(spacing: 4) {
-                    Text([store.project, store.sequence, store.day].filter { !$0.isEmpty }.joined(separator: " › ").ifEmpty(store.active?.name ?? "TC Logger"))
+                    Text(([store.sequence, store.day].filter { !$0.isEmpty }.joined(separator: " › ") + (store.date.isEmpty ? "" : " · " + Fmt.short(store.date))).ifEmpty(store.active?.name ?? "TC Logger"))
                         .font(.subheadline.bold()).lineLimit(1)
                     Image(systemName: "chevron.down").font(.caption2.bold())
                 }.foregroundColor(.white)
@@ -222,7 +222,7 @@ struct MainView: View {
                     Button("Avid markery (TXT)") { share("avid") }
                     Button("Tabuľka (CSV / Excel)") { share("csv") }
                 } label: { Label("Exportovať…", systemImage: "square.and.arrow.up") }
-                Button { showProjects = true } label: { Label("Knižnica (projekty a sekvencie)…", systemImage: "books.vertical") }
+                Button { showProjects = true } label: { Label("Knižnica (sekvencie a dni)…", systemImage: "books.vertical") }
                 Button { showConnections = true } label: { Label("Pripojenia…", systemImage: "link") }
                 Button { nameDraft = store.myName; askName = true } label: { Label(store.myName.isEmpty ? "Moje meno…" : "Meno: \(store.myName)", systemImage: "person") }
                 Toggle("Obrazovka nezhasína", isOn: $store.keepAwake)
@@ -438,6 +438,7 @@ extension String {
 // MARK: - Export (iOS share sheet: AirDrop, Mail, Files, WhatsApp…)
 
 struct ShareItem: Identifiable { let url: URL; var id: String { url.path } }
+struct ShareItems: Identifiable { let urls: [URL]; var id: String { urls.map { $0.path }.joined(separator: "|") } }
 
 struct ShareSheet: UIViewControllerRepresentable {
     let items: [Any]

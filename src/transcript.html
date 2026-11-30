@@ -3,8 +3,9 @@
 <head>
 <meta charset="utf-8">
 <meta http-equiv="Content-Security-Policy" content="default-src 'self'; style-src 'self' 'unsafe-inline'; script-src 'self'">
-<title>Živý prepis – Timecode Logger</title>
+<title>Živý prepis (beta) – Timecode Logger</title>
 <style>
+.beta{display:inline-block;font-size:10px;font-weight:800;letter-spacing:.06em;padding:2px 6px;border-radius:5px;background:#ff9f0a;color:#000;margin-left:10px;align-self:center}
 :root{--bg:#0d0f13;--panel:#181b21;--panel2:#232833;--line:#2e333d;--text:#eceef2;--muted:#8a919e;--tc:#3dff8a;--red:#ff3b30;--tag:#ffd60a;--blue:#0a84ff;--ai:#bf5af2;--green:#30d158}
 *{box-sizing:border-box}
 html,body{margin:0;height:100%;background:var(--bg);color:var(--text);font-family:-apple-system,BlinkMacSystemFont,"Helvetica Neue",sans-serif;overflow:hidden}
@@ -94,6 +95,7 @@ kbd{font:11px Menlo,monospace;border:1px solid var(--line);border-radius:4px;pad
     <div id="tc" class="tc">--:--:--:--</div>
     <div id="names" class="names">Živý prepis</div>
   </div>
+  <span class="beta" title="Živý prepis je v beta verzii – môže obsahovať chyby">BETA</span>
   <div class="grow"></div>
   <button id="aiBtn">▶ Spustiť prepis</button>
   <button id="sideBtn" class="on" title="Zobraziť / skryť návrhy AI">✨</button>
@@ -108,7 +110,7 @@ kbd{font:11px Menlo,monospace;border:1px solid var(--line);border-radius:4px;pad
   <div id="lines"><div class="empty">Tu beží živý prepis toho, čo počúvate – každá veta s timecodom.<br>
     Spustite ho tlačidlom <b>▶ Spustiť prepis</b> (prvýkrát nastavte vstup a kľúče v ⚙).<br><br>
     Stlačte <b>ZAPÍSAŤ TC</b> (medzerník) a potom <b>kliknite na vetu</b> – vloží sa do poznámky.<br>Alebo napíšte vlastnú poznámku dole.</div></div>
-  <div id="side" class="side"><h4>✨ Návrhy AI</h4><div id="sugs"><div class="empty" style="padding:20px 8px;font-size:12px">Návrhy AI sú voliteľné (platené, Anthropic) – zapnete ich v ⚙. Prepis funguje aj bez nich.</div></div></div>
+  <div id="side" class="side"><h4>✨ Návrhy AI</h4><div id="sugs"><div class="empty" style="padding:20px 8px;font-size:12px">Návrhy AI sú zadarmo – stačí bezplatný Groq kľúč v ⚙. Prepis funguje aj bez nich.</div></div></div>
 </div>
 <button id="follow">↓ Späť na živý prepis</button>
 <div class="bottom">
@@ -168,8 +170,8 @@ kbd{font:11px Menlo,monospace;border:1px solid var(--line);border-radius:4px;pad
       <option value="groq">Zadarmo cez internet – Groq (rýchly, odporúčam pre slabší Mac)</option>
       <option value="local">Zadarmo – priamo v Macu (offline, potrebuje výkonný Mac)</option>
       <option value="openai">OpenAI (platené)</option></select></label>
-    <div id="groqKey" class="row"><span>Groq API kľúč (zadarmo)</span><input id="kGroq" type="password" placeholder="gsk_…" autocomplete="off"><small id="kGroqS"></small></div>
-    <p id="groqHelp" style="margin-top:-4px">Kľúč zadarmo: <b>console.groq.com</b> → prihlásiť sa (Google/e‑mail) → <b>API Keys</b> → <b>Create API Key</b>. Bez platobnej karty. Limit bezplatného účtu: cca 8 hodín zvuku denne.</p>
+    <div id="groqKey" class="row"><span>Groq API kľúč (zadarmo – prepis aj návrhy)</span><input id="kGroq" type="password" placeholder="gsk_…" autocomplete="off"><small id="kGroqS"></small></div>
+    <p id="groqHelp" style="margin-top:-4px">Kľúč zadarmo: <b>console.groq.com</b> → prihlásiť sa (Google/e‑mail) → <b>API Keys</b> → <b>Create API Key</b>. Bez platobnej karty. Limit bezplatného účtu: cca 8 hodín zvuku denne. Rovnaký kľúč zapne aj <b>bezplatné návrhy zápisov</b>.</p>
     <label class="row" id="modelRow"><span>Model prepisu</span><select id="model">
       <option value="tiny">Najrýchlejší (31 MB) – slabšia kvalita</option>
       <option value="base">Rýchlejší (60 MB)</option>
@@ -177,8 +179,8 @@ kbd{font:11px Menlo,monospace;border:1px solid var(--line);border-radius:4px;pad
     <div id="paidKeys">
     <label class="row"><span>OpenAI API kľúč (prepis)</span><input id="kOpen" type="password" placeholder="sk-…" autocomplete="off"><small id="kOpenS"></small></label>
     </div>
-    <details id="sugOpt"><summary style="font-size:12px;color:var(--muted);cursor:pointer">Návrhy AI (voliteľné, platené – Anthropic)</summary>
-    <label class="row"><span>Anthropic API kľúč (návrhy)</span><input id="kAnt" type="password" placeholder="sk-ant-…" autocomplete="off"><small id="kAntS"></small></label>
+    <details id="sugOpt"><summary style="font-size:12px;color:var(--muted);cursor:pointer">Návrhy AI – zameranie (a voliteľný platený Anthropic kľúč, netreba)</summary>
+    <label class="row"><span>Anthropic API kľúč (nepovinné – návrhy idú zadarmo cez Groq)</span><input id="kAnt" type="password" placeholder="sk-ant-…" autocomplete="off"><small id="kAntS"></small></label>
     <label style="display:block;margin-top:8px"><span style="font-size:12px;color:var(--muted)">Na čo sa majú návrhy zamerať (nepovinné)</span>
       <textarea id="focus" rows="2" placeholder="napr. ceny jedál, výroky moderátora, zmeny miestností…"></textarea></label>
     </details>

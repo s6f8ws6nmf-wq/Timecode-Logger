@@ -137,9 +137,16 @@ Pravidlá:
 - Navrhni len skutočne užitočné momenty; ak v novom úseku nič také nie je, vráť prázdny zoznam.
 - Prepis je automatický a môže obsahovať chyby – mená a slová opravuj len ak je to zrejmé z kontextu.`;
 
-  async function suggest({ transcript, already, context, focus }) {
-    const c = claude();
-    if (!c) return { ok: false, error: keyErr ? 'Anthropic kľúč sa nedá načítať z kľúčenky – zadajte ho znova v ⚙.' : 'Chýba Anthropic API kľúč (⚙).' };
+  // Suggestions: free Groq (same free key as the transcription) first; Claude only if someone set a key for it.
+  // free Groq models, tried in order (Groq retires models from time to time)
+  const GROQ_CHAT_MODELS = process.env.TCL_GROQ_CHAT_MODEL ? [process.env.TCL_GROQ_CHAT_MODEL] : ['llama-3.3-70b-versatile', 'openai/gpt-oss-120b', 'llama-3.1-8b-instant'];
+  let groqChatIdx = 0;
+  async function suggest(args) {
+    if (groqKey()) return suggestGroq(args);
+    if (anthropicKey()) return suggestClaude(args);
+    return { ok: false, error: 'Návrhy potrebujú bezplatný Groq kľúč (⚙ – ten istý ako na prepis).' };
+  }
+  function suggestPrompt({ transcript, already, context, focus }) {
     const lines = transcript.map((t) => `[${t.tc}] ${t.text}`).join('\n');
     const known = already.length ? already.map((a) => `[${a.tc}] ${a.note}`).join('\n') : '(nič)';
     const user =
@@ -151,6 +158,45 @@ ${known}
 
 Prepis (posledné minúty; navrhuj hlavne k riadkom od ${transcript.length ? transcript[Math.max(0, transcript.findIndex((t) => t.isNew))].tc : '-'}):
 ${lines}`;
+    return user;
+  }
+  const cleanList = (parsed) => (Array.isArray(parsed && parsed.suggestions) ? parsed.suggestions : [])
+    .filter((s) => s && typeof s.tc === 'string' && typeof s.note === 'string' && s.note.trim())
+    .map((s) => ({ tc: s.tc, kind: SCHEMA.properties.suggestions.items.properties.kind.enum.includes(s.kind) ? s.kind : 'iné', note: s.note.trim() }));
+  async function suggestGroq(args, attempt = 0) {
+    const user = suggestPrompt(args);
+    const GROQ_CHAT_MODEL = GROQ_CHAT_MODELS[groqChatIdx % GROQ_CHAT_MODELS.length];
+    try {
+      const r = await fetch(`${GROQ_BASE}/v1/chat/completions`, {
+        method: 'POST',
+        headers: { Authorization: 'Bearer ' + groqKey(), 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          model: GROQ_CHAT_MODEL, temperature: 0.2, max_tokens: 1500,
+          response_format: { type: 'json_object' },
+          messages: [
+            { role: 'system', content: SYSTEM + '\n\nOdpovedz IBA platným JSON objektom v tvare {"suggestions":[{"tc":"HH:MM:SS:FF","kind":"citát|téma|predstavenie|akcia|emócia|problém|iné","note":"..."}]}.' },
+            { role: 'user', content: user }
+          ]
+        })
+      });
+      if (!r.ok) {
+        let msg = ''; try { msg = (await r.json()).error.message; } catch (_) {}
+        if (r.status === 401) return { ok: false, error: 'Neplatný Groq kľúč – skontrolujte ho v ⚙.' };
+        if (r.status === 429) return { ok: false, error: 'Groq: vyčerpaný bezplatný limit – návrhy skúsim neskôr.', retry: true };
+        if ((r.status === 404 || (r.status === 400 && /model/i.test(msg))) && attempt < GROQ_CHAT_MODELS.length - 1) { groqChatIdx++; return suggestGroq(args, attempt + 1); }
+        return { ok: false, error: `Groq návrhy: chyba ${r.status} ${msg}`.trim(), retry: r.status >= 500 };
+      }
+      const j = await r.json();
+      usage.claudeCalls++;
+      const text = (j.choices && j.choices[0] && j.choices[0].message && j.choices[0].message.content) || '';
+      let parsed; try { parsed = JSON.parse(text); } catch (_) { return { ok: true, suggestions: [] }; }
+      return { ok: true, suggestions: cleanList(parsed) };
+    } catch (err) { return { ok: false, error: 'Groq návrhy: bez spojenia.', retry: true }; }
+  }
+  async function suggestClaude(args) {
+    const c = claude();
+    if (!c) return { ok: false, error: keyErr ? 'Anthropic kľúč sa nedá načítať z kľúčenky – zadajte ho znova v ⚙.' : 'Chýba kľúč pre návrhy (⚙).' };
+    const user = suggestPrompt(args);
     try {
       const response = await c.beta.messages.create({
         model: CLAUDE_MODEL,
@@ -168,8 +214,7 @@ ${lines}`;
       const text = (response.content || []).filter((b) => b.type === 'text').map((b) => b.text).join('');
       let parsed;
       try { parsed = JSON.parse(text); } catch (_) { return { ok: false, error: 'Claude vrátil neplatnú odpoveď.' }; }
-      const list = Array.isArray(parsed.suggestions) ? parsed.suggestions : [];
-      return { ok: true, suggestions: list.filter((s) => s && typeof s.tc === 'string' && typeof s.note === 'string' && s.note.trim()) };
+      return { ok: true, suggestions: cleanList(parsed) };
     } catch (err) {
       if (err instanceof Anthropic.AuthenticationError) return { ok: false, error: 'Neplatný Anthropic API kľúč.' };
       if (err instanceof Anthropic.RateLimitError) return { ok: false, error: 'Claude: prekročený limit – skúsim neskôr.', retry: true };
@@ -182,7 +227,7 @@ ${lines}`;
   return {
     transcribe,
     suggest,
-    status: () => ({ hasOpenAI: !!openaiKey(), hasGroq: !!groqKey(), hasAnthropic: !!anthropicKey(), keyErr, usage, model, secure: safeStorage.isEncryptionAvailable() }),
+    status: () => ({ hasOpenAI: !!openaiKey(), hasGroq: !!groqKey(), hasAnthropic: !!anthropicKey(), canSuggest: !!(groqKey() || anthropicKey()), suggestBy: groqKey() ? 'groq' : (anthropicKey() ? 'claude' : ''), keyErr, usage, model, secure: safeStorage.isEncryptionAvailable() }),
     setKeys({ openai, anthropic, groq }) {
       if (typeof openai === 'string') { cfg.openai = enc(openai.trim()); keyErr = false; }
       if (typeof anthropic === 'string') { cfg.anthropic = enc(anthropic.trim()); client = null; }

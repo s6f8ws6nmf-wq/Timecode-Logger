@@ -17,7 +17,7 @@ const STATIC = {
   '/m/manifest.json': ['manifest.json', 'application/manifest+json']
 };
 
-function createPhoneServer({ tokenFile, onOps, onClients, projects }) {
+function createPhoneServer({ tokenFile, onOps, onClients, library }) {
   let cfg = {};
   try { cfg = JSON.parse(fs.readFileSync(tokenFile, 'utf8')) || {}; } catch (_) {}
   let changed = false;
@@ -112,13 +112,16 @@ function createPhoneServer({ tokenFile, onOps, onClients, projects }) {
       });
       return;
     }
-    if (p.startsWith('/api/projects')) {
+    if (p.startsWith('/api/library') || p.startsWith('/api/day') || p.startsWith('/api/open') || p.startsWith('/api/sequence')) {
       let body = '';
       req.on('data', (c) => { body += c; if (body.length > 1e5) req.destroy(); });
       req.on('end', async () => {
         let b = {};
         if (body) { try { b = JSON.parse(body); } catch (_) { return json(res, 400, { error: 'bad json' }); } }
-        const r = await projectsApi(req.method, p, b);
+        // the pairing token (iPhone app) sees the whole library; share links only the open sequence
+        const t = url.searchParams.get('t') || req.headers['x-token'];
+        const scope = t === token && url.searchParams.get('scope') === 'library' ? 'library' : 'sequence';
+        const r = await libraryApi(req.method, p, b, scope);
         json(res, r.code, r.obj);
       });
       return;
@@ -126,20 +129,24 @@ function createPhoneServer({ tokenFile, onOps, onClients, projects }) {
     json(res, 404, { error: 'unknown' });
   });
 
-  // Project browser API – shared by HTTP and the encrypted internet relay.
-  async function projectsApi(method, p, b) {
-    if (!projects) return { code: 404, obj: { error: 'unknown' } };
+  // Library API – shared by HTTP and the encrypted internet relay.
+  async function libraryApi(method, p, b, scope) {
+    if (!library) return { code: 404, obj: { error: 'unknown' } };
     const str = (v, n) => (typeof v === 'string' ? v.slice(0, n) : '');
     try {
-      if (p === '/api/projects' && method === 'GET') return { code: 200, obj: await projects.list() };
-      const m = p.match(/^\/api\/projects\/([a-z0-9]{1,40})$/);
-      if (m && method === 'GET') {
-        const d = await projects.detail(m[1]);
-        return d ? { code: 200, obj: d } : { code: 404, obj: { error: 'Projekt sa nenašiel.' } };
+      if (p === '/api/library' && method === 'GET') {
+        const t = library.tree(scope);
+        return t.error ? { code: 409, obj: t } : { code: 200, obj: t };
       }
-      if (p === '/api/projects/open' && method === 'POST') return { code: 200, obj: await projects.open(str(b.id, 40), str(b.by, 40)) };
-      if (p === '/api/projects/new' && method === 'POST') {
-        return { code: 200, obj: await projects.create({ project: str(b.project, 120), sequence: str(b.sequence, 120), day: str(b.day, 60) }, str(b.by, 40)) };
+      const m = p.match(/^\/api\/day\/([a-z0-9]{1,40})\/([a-z0-9]{1,40})$/);
+      if (m && method === 'GET') {
+        const d = await library.day(m[1], m[2], scope);
+        return d.ok ? { code: 200, obj: d } : { code: 404, obj: { error: d.error || 'Deň sa nenašiel.' } };
+      }
+      const body = { seq: str(b.seq, 40), day: str(b.day, 40), name: str(b.name, 120), label: str(b.label, 60), date: str(b.date, 10), by: str(b.by, 40) };
+      if (method === 'POST') {
+        const action = { '/api/open': 'open', '/api/sequence/new': 'newSeq', '/api/day/new': 'newDay' }[p];
+        if (action) return { code: 200, obj: await library.act(action, body, scope) };
       }
     } catch (err) { return { code: 500, obj: { error: String(err && err.message || err) } }; }
     return { code: 404, obj: { error: 'unknown' } };
@@ -180,7 +187,7 @@ function createPhoneServer({ tokenFile, onOps, onClients, projects }) {
     saveLastId(id) { cfg.lastId = id; clearTimeout(this._t); this._t = setTimeout(saveCfg, 2000); },
     addresses: () => (port ? addresses().map((a) => `${a.address}:${port}`) : []),
     get clientCount() { return clients.size; },
-    projectsApi,
+    libraryApi,
     setState(s) { state = { ...state, ...s }; broadcast(); },
     urls() { return port ? addresses().map((a) => ({ ...a, url: `http://${a.address}:${port}/m?t=${token}#r=${cfg.topic}&k=${keyUrl}` })) : []; },
     stop() { try { server.close(); } catch (_) {} for (const r of clients) { try { r.end(); } catch (_) {} } }
