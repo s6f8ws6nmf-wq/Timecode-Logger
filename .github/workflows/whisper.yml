@@ -37,6 +37,8 @@ jobs:
           cp build/bin/whisper-server ../whisper-server-${{ matrix.arch }}
           cd ..
           strip whisper-server-${{ matrix.arch }} || true
+          codesign --force --sign - whisper-server-${{ matrix.arch }}
+          codesign -dv whisper-server-${{ matrix.arch }} 2>&1 | head -3
           otool -L whisper-server-${{ matrix.arch }}
           otool -l whisper-server-${{ matrix.arch }} | grep -A4 LC_BUILD_VERSION | head -6
           lipo -info whisper-server-${{ matrix.arch }}
