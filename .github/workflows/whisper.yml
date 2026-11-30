@@ -63,32 +63,19 @@ jobs:
           python3 -c "import json;d=json.load(open('out.json'));print('SEGMENTS',[(s['start'],s['end'],s['text']) for s in d['segments']])"
           tail -5 server.log
 
-      - uses: actions/upload-artifact@v4
-        with:
-          name: whisper-server-${{ matrix.arch }}
-          path: whisper-server-${{ matrix.arch }}
-
-  publish:
-    needs: build
-    if: always()
-    runs-on: ubuntu-latest
-    env:
-      GIT_LFS_SKIP_SMUDGE: "1"
-    steps:
-      - uses: actions/checkout@v4
-        with: { lfs: false }
-      - uses: actions/download-artifact@v4
-        with: { path: art }
-      - name: Commit binaries to vendor/whisper
+      - name: Commit binary to vendor/whisper
+        env:
+          GIT_LFS_SKIP_SMUDGE: "1"
         run: |
-          mkdir -p vendor/whisper
-          cp art/whisper-server-x64/whisper-server-x64 vendor/whisper/ 2>/dev/null || true
-          cp art/whisper-server-arm64/whisper-server-arm64 vendor/whisper/ 2>/dev/null || true
-          chmod +x vendor/whisper/* || true
-          ls -la vendor/whisper
+          git clone --depth 1 --no-checkout "https://x-access-token:${{ github.token }}@github.com/${{ github.repository }}" repo
+          cd repo
           git config user.name "github-actions[bot]"
           git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
-          git add vendor/whisper
-          git commit -m "whisper.cpp ${WHISPER_TAG} server binaries (macOS x64/arm64)" || exit 0
-          git pull --rebase origin main
-          git push origin HEAD:main
+          git sparse-checkout set --no-cone /vendor/whisper/ /.gitattributes
+          git checkout main
+          mkdir -p vendor/whisper
+          cp ../whisper-server-${{ matrix.arch }} vendor/whisper/
+          chmod +x vendor/whisper/whisper-server-${{ matrix.arch }}
+          git add vendor/whisper/whisper-server-${{ matrix.arch }}
+          git commit -m "whisper.cpp ${WHISPER_TAG} server (macOS ${{ matrix.arch }})" || exit 0
+          for i in 1 2 3 4 5; do git pull --rebase origin main && git push origin HEAD:main && break; sleep $((i*5)); done
