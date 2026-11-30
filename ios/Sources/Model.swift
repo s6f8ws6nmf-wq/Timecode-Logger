@@ -11,17 +11,22 @@ struct Entry: Codable, Identifiable, Equatable {
     var label: String
     var note: String
     var src: String?
+    var by: String?
     /// phone side only: "pending", "wifi", "internet"
     var delivery: String?
+    /// phone side only: connection id + project name this entry belongs to
+    var ctx: String?
     var id: String { uid }
 }
 
 struct Op: Codable, Equatable {
-    var type: String          // "log" | "update"
+    var type: String          // "log" | "update" | "delete"
     var uid: String
     var tc: String?
     var label: String?
     var note: String?
+    var by: String?
+    var cid: String?          // connection the op belongs to (ignored by the Mac)
 }
 
 struct MacState: Decodable {
@@ -38,30 +43,46 @@ struct MacState: Decodable {
     var addrs: [String]?
 }
 
-struct Pairing: Codable, Equatable {
-    var hosts: [String]       // "192.168.1.20:8765"
+/// One Mac / project the phone can connect to: a QR pairing (Wi‑Fi + encrypted internet relay)
+/// or a "🌐 Zdieľať" link (https, works from anywhere).
+struct Connection: Codable, Identifiable, Equatable {
+    var id: String
+    var name: String
+    var bases: [String]       // "http://192.168.1.20:8765" or "https://abc.trycloudflare.com"
     var token: String
-    var topic: String
-    var key: String           // standard base64, 32 bytes
+    var topic: String?        // relay (QR pairing only)
+    var key: String?          // standard base64, 32 bytes
+    var project: String = ""  // last seen "SEKVENCIA · DEŇ · PROJEKT" for the list
+    var isLink: Bool { topic == nil && (bases.first ?? "").hasPrefix("https") }
 
-    /// Parses the Mac's QR code: http://IP:PORT/m?t=TOKEN#r=TOPIC&k=KEY(base64url)
-    static func parse(_ text: String) -> Pairing? {
+    /// QR from the Mac:  http://IP:PORT/m?t=TOKEN#r=TOPIC&k=KEY
+    /// Share link:       https://xyz.trycloudflare.com/m?t=SHAREKEY
+    static func parse(_ text: String) -> Connection? {
         guard let c = URLComponents(string: text.trimmingCharacters(in: .whitespacesAndNewlines)),
-              let host = c.host, let port = c.port,
-              let token = c.queryItems?.first(where: { $0.name == "t" })?.value, !token.isEmpty,
-              let frag = c.fragment else { return nil }
+              let scheme = c.scheme?.lowercased(), scheme == "http" || scheme == "https",
+              let host = c.host, !host.isEmpty,
+              let token = c.queryItems?.first(where: { $0.name == "t" })?.value, !token.isEmpty else { return nil }
+        let base = "\(scheme)://\(host)" + (c.port.map { ":\($0)" } ?? "")
         var r: String?, k: String?
-        for part in frag.split(separator: "&") {
+        for part in (c.fragment ?? "").split(separator: "&") {
             let kv = part.split(separator: "=", maxSplits: 1).map(String.init)
             if kv.count == 2 { if kv[0] == "r" { r = kv[1] } else if kv[0] == "k" { k = kv[1] } }
         }
-        guard let topic = r, var key = k else { return nil }
-        key = key.replacingOccurrences(of: "-", with: "+").replacingOccurrences(of: "_", with: "/")
-        while key.count % 4 != 0 { key += "=" }
-        guard let kd = Data(base64Encoded: key), kd.count == 32 else { return nil }
-        return Pairing(hosts: ["\(host):\(port)"], token: token, topic: topic, key: key)
+        var key: String?
+        if var kk = k {
+            kk = kk.replacingOccurrences(of: "-", with: "+").replacingOccurrences(of: "_", with: "/")
+            while kk.count % 4 != 0 { kk += "=" }
+            if let kd = Data(base64Encoded: kk), kd.count == 32 { key = kk }
+        }
+        let relay = (r != nil && key != nil)
+        let name = scheme == "https" ? "🌐 Zdieľaný odkaz" : "💻 Mac \(host)"
+        return Connection(id: relay ? r! : "\(host)|\(token)", name: name, bases: [base], token: token,
+                          topic: relay ? r : nil, key: relay ? key : nil)
     }
 }
+
+/// The pre-1.2 single pairing (migrated to a Connection on first start).
+struct LegacyPairing: Codable { var hosts: [String]; var token: String; var topic: String; var key: String }
 
 // MARK: - Timecode (PAL 25)
 
@@ -119,25 +140,31 @@ enum Box {
 final class Store: ObservableObject {
     static let relayBase = "https://ntfy.sh"
 
-    @Published var pairing: Pairing? { didSet { save("pairing", pairing); restart() } }
+    @Published var connections: [Connection] = [] { didSet { save("connections", connections) } }
+    @Published var activeId: String? { didSet { save("activeId", activeId) } }
     @Published var offsetMs: Double = 0
     @Published var tzOffsetMin: Int = TimeZone.current.secondsFromGMT() / -60
     @Published var labels: [String] = ["PTZ", "CAM A", "CAM B", "CAM C", "CAM D", "IBA ZVUK"]
     @Published var project = ""
     @Published var sequence = ""
     @Published var day = ""
-    @Published var macEntries: [Entry] = []          // full table, only while on the same Wi-Fi
-    @Published var myEntries: [Entry] = []           // everything logged / edited on this phone
+    @Published var macEntries: [Entry] = []          // the Mac's table (direct connection)
+    @Published var myEntries: [Entry] = []           // logged / edited on this phone (all projects, tagged by ctx)
     @Published var queue: [Op] = []
-    @Published var deleted: [String] = []            // deleted on this phone
-    @Published var lanOnline = false
-    @Published var relayOnline = false
+    @Published var deleted: [String] = []
+    @Published var lanOnline = false                 // direct connection (Wi‑Fi or share link)
+    @Published var relayOnline = false               // encrypted internet relay (QR pairing)
     @Published var syncText = "čas z hodín iPhonu"
+    @Published var myName: String = "" { didSet { save("myName", myName) } }
     @Published var keepAwake = true { didSet { UIApplication.shared.isIdleTimerDisabled = keepAwake; save("keepAwake", keepAwake) } }
 
-    private var clockDelta: Double = 0               // Mac clock − iPhone clock (ms)
+    var active: Connection? { connections.first { $0.id == activeId } }
+    /// entries of the phone belong to one connection + one project
+    var currentCtx: String { "\(activeId ?? "")|\(project)" }
+
+    private var clockDelta: Double = 0
     private var activeHost: String?
-    private var lastRelayId: String?
+    private var lastRelayIds: [String: String] = [:]
     private var lanTask: Task<Void, Never>?
     private var relayTask: Task<Void, Never>?
     private var flushing = false
@@ -145,7 +172,7 @@ final class Store: ObservableObject {
 
     private let quick: URLSession = {
         let c = URLSessionConfiguration.ephemeral
-        c.timeoutIntervalForRequest = 4; c.timeoutIntervalForResource = 8
+        c.timeoutIntervalForRequest = 6; c.timeoutIntervalForResource = 10
         c.waitsForConnectivity = false
         return URLSession(configuration: c)
     }()
@@ -156,14 +183,26 @@ final class Store: ObservableObject {
     }()
 
     init() {
-        pairing = load("pairing")
-        if let s: SavedState = load("macState") { apply(small: s) }
+        connections = load("connections") ?? []
+        activeId = load("activeId")
+        if connections.isEmpty, let old: LegacyPairing = load("pairing") {          // migrate 1.0/1.1
+            let c = Connection(id: old.topic, name: "💻 Mac", bases: old.hosts.map { "http://\($0)" }, token: old.token, topic: old.topic, key: old.key)
+            connections = [c]; activeId = c.id
+        }
+        if active == nil { activeId = connections.first?.id }
         myEntries = load("myEntries") ?? []
-        queue = load("queue") ?? []
+        // entries from 1.0/1.1 have no project tag – keep them with the migrated connection
+        if myEntries.contains(where: { $0.ctx == nil }) {
+            let old: SavedState? = load("macState")
+            let ctx = "\(activeId ?? "")|\(old?.project ?? "")"
+            for i in myEntries.indices where myEntries[i].ctx == nil { myEntries[i].ctx = ctx }
+        }
+        queue = (load("queue") as [Op]?)?.map { var o = $0; if o.cid == nil { o.cid = activeId }; return o } ?? []
         deleted = load("deleted") ?? []
-        clockDelta = load("clockDelta") ?? 0
-        lastRelayId = load("lastRelayId")
+        lastRelayIds = load("lastRelayIds") ?? [:]
+        myName = load("myName") ?? ""
         keepAwake = load("keepAwake") ?? true
+        loadConnectionState()
         timer = Timer.scheduledTimer(withTimeInterval: 3, repeats: true) { [weak self] _ in
             Task { @MainActor in await self?.flush() }
         }
@@ -178,7 +217,52 @@ final class Store: ObservableObject {
         guard let d = UserDefaults.standard.data(forKey: "tcl." + k) else { return nil }
         return try? JSONDecoder().decode(T.self, from: d)
     }
-    struct SavedState: Codable { var offsetMs: Double?; var labels: [String]?; var project: String?; var sequence: String?; var day: String?; var tzOffsetMin: Int? }
+    struct SavedState: Codable { var offsetMs: Double?; var labels: [String]?; var project: String?; var sequence: String?; var day: String?; var tzOffsetMin: Int?; var clockDelta: Double? }
+
+    private func loadConnectionState() {
+        let s: SavedState? = activeId.flatMap { load("macState." + $0) }
+        offsetMs = s?.offsetMs ?? 0
+        labels = s?.labels ?? ["PTZ", "CAM A", "CAM B", "CAM C", "CAM D", "IBA ZVUK"]
+        project = s?.project ?? ""; sequence = s?.sequence ?? ""; day = s?.day ?? ""
+        tzOffsetMin = s?.tzOffsetMin ?? TimeZone.current.secondsFromGMT() / -60
+        clockDelta = s?.clockDelta ?? 0
+        macEntries = []
+        activeHost = nil
+        syncText = "čas z hodín iPhonu"
+    }
+    private func saveConnectionState() {
+        guard let id = activeId else { return }
+        save("macState." + id, SavedState(offsetMs: offsetMs, labels: labels, project: project, sequence: sequence, day: day, tzOffsetMin: tzOffsetMin, clockDelta: clockDelta))
+    }
+
+    // MARK: connections
+    /// Adds (or refreshes) a connection from a QR code / link and makes it active.
+    @discardableResult
+    func add(_ text: String) -> Bool {
+        guard var c = Connection.parse(text) else { return false }
+        if let i = connections.firstIndex(where: { $0.id == c.id }) {
+            c.project = connections[i].project
+            connections[i] = c
+        } else {
+            connections.append(c)
+        }
+        switchTo(c.id)
+        return true
+    }
+    func switchTo(_ id: String) {
+        guard connections.contains(where: { $0.id == id }) else { return }
+        saveConnectionState()
+        activeId = id
+        loadConnectionState()
+        restart()
+    }
+    func remove(_ id: String) {
+        connections.removeAll { $0.id == id }
+        queue.removeAll { $0.cid == id }
+        myEntries.removeAll { ($0.ctx ?? "").hasPrefix(id + "|") }
+        persistLocal()
+        if activeId == id { activeId = connections.first?.id; loadConnectionState(); restart() }
+    }
 
     // MARK: timecode
     func currentFrames() -> Int {
@@ -195,9 +279,9 @@ final class Store: ObservableObject {
     func log(label: String) -> String {
         let tc = TC.string(currentFrames())                // capture first
         let uid = "i" + String(Int(Date().timeIntervalSince1970 * 1000), radix: 36) + String(Int.random(in: 0..<1_000_000), radix: 36)
-        myEntries.append(Entry(uid: uid, tc: tc, label: label, note: "", src: "phone", delivery: "pending"))
-        if myEntries.count > 1000 { myEntries.removeFirst(myEntries.count - 1000) }
-        queue.append(Op(type: "log", uid: uid, tc: tc, label: label, note: ""))
+        myEntries.append(Entry(uid: uid, tc: tc, label: label, note: "", src: "phone", by: myName, delivery: "pending", ctx: currentCtx))
+        if myEntries.count > 3000 { myEntries.removeFirst(myEntries.count - 3000) }
+        queue.append(Op(type: "log", uid: uid, tc: tc, label: label, note: "", by: myName, cid: activeId))
         persistLocal()
         UIImpactFeedbackGenerator(style: .medium).impactOccurred()
         Task { await flush() }
@@ -211,13 +295,13 @@ final class Store: ObservableObject {
         } else {
             let prevTc = queue.last(where: { $0.type == "update" && $0.uid == uid })?.tc
             queue.removeAll { $0.type == "update" && $0.uid == uid }
-            queue.append(Op(type: "update", uid: uid, tc: tc ?? prevTc, label: label, note: note))
+            queue.append(Op(type: "update", uid: uid, tc: tc ?? prevTc, label: label, note: note, by: myName, cid: activeId))
         }
         if let i = myEntries.firstIndex(where: { $0.uid == uid }) {
             myEntries[i].note = note; myEntries[i].label = label; myEntries[i].delivery = "pending"
             if let t = tc { myEntries[i].tc = t }
         } else if let e = macEntries.first(where: { $0.uid == uid }) {
-            myEntries.append(Entry(uid: uid, tc: tc ?? e.tc, label: label, note: note, src: e.src, delivery: "pending"))
+            myEntries.append(Entry(uid: uid, tc: tc ?? e.tc, label: label, note: note, src: e.src, by: e.by, delivery: "pending", ctx: currentCtx))
         }
         if let i = macEntries.firstIndex(where: { $0.uid == uid }) {
             macEntries[i].note = note; macEntries[i].label = label
@@ -230,7 +314,7 @@ final class Store: ObservableObject {
     func delete(uid: String) {
         let neverSent = queue.contains { $0.type == "log" && $0.uid == uid }
         queue.removeAll { $0.uid == uid }
-        if !neverSent { queue.append(Op(type: "delete", uid: uid, tc: nil, label: nil, note: nil)) }
+        if !neverSent { queue.append(Op(type: "delete", uid: uid, cid: activeId)) }
         myEntries.removeAll { $0.uid == uid }
         macEntries.removeAll { $0.uid == uid }
         deleted.append(uid); if deleted.count > 500 { deleted.removeFirst(deleted.count - 500) }
@@ -244,11 +328,12 @@ final class Store: ObservableObject {
         myEntries.first(where: { $0.uid == uid }) ?? macEntries.first(where: { $0.uid == uid })
     }
 
-    /// Mac table (when available) merged with this phone's own entries, newest timecode first.
+    /// Mac table (when connected) merged with this phone's entries of the CURRENT project, newest first.
     var allEntries: [Entry] {
         var map: [String: Entry] = [:]
         for e in macEntries { map[e.uid] = e }
-        for e in myEntries {
+        let ctx = currentCtx
+        for e in myEntries where e.ctx == ctx {
             if var m = map[e.uid] {
                 if e.delivery == "pending" { m.note = e.note; m.label = e.label; m.tc = e.tc }
                 m.delivery = e.delivery
@@ -260,28 +345,73 @@ final class Store: ObservableObject {
     }
 
     func clearHistory() {
-        myEntries.removeAll { $0.delivery != "pending" }
+        let ctx = currentCtx
+        myEntries.removeAll { $0.ctx == ctx && $0.delivery != "pending" }
         persistLocal()
     }
 
     private func persistLocal() { save("myEntries", myEntries); save("queue", queue) }
 
-    // MARK: delivery: Wi-Fi first, internet relay otherwise, keep queued when neither works
+    // MARK: export (TXT / Avid markers / CSV) – same formats as the Mac app
+    var exportBase: String {
+        let parts = [sequence, day, project].map { $0.trimmingCharacters(in: .whitespaces) }.filter { !$0.isEmpty }
+        let s = parts.isEmpty ? "TC Logger" : parts.joined(separator: "_")
+        return s.replacingOccurrences(of: "/", with: "-").replacingOccurrences(of: ":", with: "-")
+    }
+    func exportFile(_ kind: String) -> URL? {
+        let list = allEntries.sorted { TC.frames($0.tc) < TC.frames($1.tc) }
+        let clean = { (s: String) in s.replacingOccurrences(of: "\t", with: " ").replacingOccurrences(of: "\n", with: " ").trimmingCharacters(in: .whitespaces) }
+        var text = "", name = exportBase, ext = "txt"
+        switch kind {
+        case "avid":
+            let colors = ["red", "green", "blue", "cyan", "magenta", "yellow", "white", "black"]
+            text = list.map { e -> String in
+                let i = labels.firstIndex { $0.lowercased() == e.label.lowercased() }
+                let color = i.map { colors[$0 % colors.count] } ?? "red"
+                let comment = [clean(e.label), clean(e.note)].filter { !$0.isEmpty }.joined(separator: " - ")
+                return ["TCLogger", e.tc, "V1", color, comment.isEmpty ? e.tc : comment, "1"].joined(separator: "\t")
+            }.joined(separator: "\n") + "\n"
+            name += "_AVID"
+        case "csv":
+            let q = { (s: String) in "\"" + s.replacingOccurrences(of: "\"", with: "\"\"") + "\"" }
+            text = "\u{FEFF}Timecode;Štítok;Poznámka;Zapísal\n" + list.map { [q($0.tc), q($0.label), q($0.note), q($0.by ?? "")].joined(separator: ";") }.joined(separator: "\n") + "\n"
+            ext = "csv"
+        default:
+            let f = DateFormatter(); f.dateFormat = "d.M.yyyy HH:mm"
+            var lines = ["Projekt: \(project)"]
+            if !sequence.isEmpty { lines.append("Sekvencia: \(sequence)") }
+            if !day.isEmpty { lines.append("Výrobný deň: \(day)") }
+            lines += ["Export: \(f.string(from: Date())) (iPhone)", "Timecode: PAL 25 fps", "Počet záznamov: \(list.count)", String(repeating: "-", count: 60)]
+            let w = list.map { $0.label.count }.max() ?? 0
+            for (i, e) in list.enumerated() {
+                var parts = [String(format: "%03d", i + 1), e.tc]
+                if w > 0 { parts.append(e.label.padding(toLength: w, withPad: " ", startingAt: 0)) }
+                parts.append(clean(e.note))
+                lines.append(parts.joined(separator: "  ").trimmingCharacters(in: .whitespaces))
+            }
+            text = lines.joined(separator: "\n") + "\n"
+        }
+        let url = FileManager.default.temporaryDirectory.appendingPathComponent("\(name).\(ext)")
+        do { try text.write(to: url, atomically: true, encoding: .utf8); return url } catch { return nil }
+    }
+
+    // MARK: delivery: direct (Wi‑Fi / share link) first, encrypted relay otherwise, keep queued when neither works
     func flush() async {
-        guard !flushing, !queue.isEmpty, let p = pairing else { return }
+        guard !flushing, let c = active else { return }
+        let mine = queue.filter { $0.cid == c.id }
+        guard !mine.isEmpty else { return }
         flushing = true
         defer { flushing = false }
-        // batches small enough for one relay message
         var batch: [Op] = []
-        for op in queue {
+        for op in mine {
             batch.append(op)
             if let d = try? JSONEncoder().encode(batch), d.count > 2400 { batch.removeLast(); break }
         }
-        if batch.isEmpty { batch = [queue[0]] }
+        if batch.isEmpty { batch = [mine[0]] }
         var via: String?
-        if lanOnline, await postLAN(batch, p) { via = "wifi" }
-        else if await postRelay(batch, p) { via = "internet" }
-        else if !lanOnline, await postLAN(batch, p) { via = "wifi" }
+        if lanOnline, await postDirect(batch, c) { via = c.isLink ? "internet" : "wifi" }
+        else if c.topic != nil, await postRelay(batch, c) { via = "internet" }
+        else if !lanOnline, await postDirect(batch, c) { via = c.isLink ? "internet" : "wifi" }
         guard let v = via else { return }
         for op in batch {
             if let i = queue.firstIndex(of: op) { queue.remove(at: i) }
@@ -290,34 +420,35 @@ final class Store: ObservableObject {
             }
         }
         persistLocal()
-        if !queue.isEmpty { Task { await flush() } }
+        if queue.contains(where: { $0.cid == c.id }) { Task { await flush() } }
     }
 
-    private func hostsToTry(_ p: Pairing) -> [String] {
-        var h = p.hosts
+    private func basesToTry(_ c: Connection) -> [String] {
+        var h = c.bases
         if let a = activeHost { h.removeAll { $0 == a }; h.insert(a, at: 0) }
         return Array(h.prefix(4))
     }
 
-    private func postLAN(_ ops: [Op], _ p: Pairing) async -> Bool {
+    private func postDirect(_ ops: [Op], _ c: Connection) async -> Bool {
         struct Body: Encodable { var ops: [Op] }
         guard let body = try? JSONEncoder().encode(Body(ops: ops)) else { return false }
-        for host in hostsToTry(p) {
-            guard let url = URL(string: "http://\(host)/api/ops?t=\(p.token)") else { continue }
+        for base in basesToTry(c) {
+            guard let url = URL(string: "\(base)/api/ops?t=\(c.token)") else { continue }
             var r = URLRequest(url: url); r.httpMethod = "POST"; r.httpBody = body
             r.setValue("application/json", forHTTPHeaderField: "Content-Type")
             if let res = try? await quick.data(for: r), (res.1 as? HTTPURLResponse)?.statusCode == 200 {
-                activeHost = host; return true
+                activeHost = base; return true
             }
         }
         return false
     }
 
-    private func postRelay(_ ops: [Op], _ p: Pairing) async -> Bool {
+    private func postRelay(_ ops: [Op], _ c: Connection) async -> Bool {
         struct Msg: Encodable { var from = "phone"; var kind = "ops"; var ops: [Op] }
-        guard let plain = try? JSONEncoder().encode(Msg(ops: ops)),
-              let sealed = Box.seal(plain, keyB64: p.key),
-              let url = URL(string: "\(Store.relayBase)/\(p.topic)") else { return false }
+        guard let topic = c.topic, let key = c.key,
+              let plain = try? JSONEncoder().encode(Msg(ops: ops)),
+              let sealed = Box.seal(plain, keyB64: key),
+              let url = URL(string: "\(Store.relayBase)/\(topic)") else { return false }
         var r = URLRequest(url: url); r.httpMethod = "POST"; r.httpBody = Data(sealed.utf8)
         r.setValue("text/plain", forHTTPHeaderField: "Content-Type")
         guard let res = try? await quick.data(for: r) else { return false }
@@ -330,24 +461,24 @@ final class Store: ObservableObject {
     func restart() {
         lanTask?.cancel(); relayTask?.cancel()
         lanOnline = false; relayOnline = false
-        guard pairing != nil else { return }
-        lanTask = Task { await lanLoop() }
-        relayTask = Task { await relayLoop() }
+        guard let c = active else { return }
+        lanTask = Task { await directLoop() }
+        if c.topic != nil { relayTask = Task { await relayLoop() } }
     }
 
-    /// Server-sent events from the Mac on the local network: full state incl. the whole table.
-    private func lanLoop() async {
+    /// Server-sent events from the Mac (Wi‑Fi or share link): full state incl. the whole table.
+    private func directLoop() async {
         while !Task.isCancelled {
-            guard let p = pairing else { return }
-            for host in hostsToTry(p) {
+            guard let c = active else { return }
+            for base in basesToTry(c) {
                 if Task.isCancelled { return }
-                guard let url = URL(string: "http://\(host)/api/events?t=\(p.token)") else { continue }
+                guard let url = URL(string: "\(base)/api/events?t=\(c.token)") else { continue }
                 do {
                     let (bytes, resp) = try await stream.bytes(from: url)
                     guard (resp as? HTTPURLResponse)?.statusCode == 200 else { continue }
-                    activeHost = host
+                    activeHost = base
                     lanOnline = true
-                    await syncTime(host: host, token: p.token)
+                    await syncTime(base: base, token: c.token)
                     await flush()
                     for try await line in bytes.lines {
                         if Task.isCancelled { break }
@@ -362,9 +493,9 @@ final class Store: ObservableObject {
         }
     }
 
-    private func syncTime(host: String, token: String) async {
+    private func syncTime(base: String, token: String) async {
         struct T: Decodable { var now: Double; var tzOffsetMin: Int }
-        guard let url = URL(string: "http://\(host)/api/time?t=\(token)") else { return }
+        guard let url = URL(string: "\(base)/api/time?t=\(token)") else { return }
         var best: (rtt: Double, delta: Double, tz: Int)?
         for _ in 0..<6 {
             let t0 = Date().timeIntervalSince1970 * 1000
@@ -374,18 +505,18 @@ final class Store: ObservableObject {
             if best == nil || rtt < best!.rtt { best = (rtt, t.now - (t0 + t1) / 2, t.tzOffsetMin) }
         }
         if let b = best {
-            clockDelta = b.delta; tzOffsetMin = b.tz; save("clockDelta", clockDelta)
+            clockDelta = b.delta; tzOffsetMin = b.tz; saveConnectionState()
             syncText = "zosynchronizované s Macom (±\(max(1, Int(b.rtt / 2))) ms)"
         }
     }
 
-    /// Encrypted messages from the Mac via ntfy.sh: small state (TC offset, buttons, names, Mac addresses).
+    /// Encrypted messages from the Mac via ntfy.sh (QR pairing only): TC offset, buttons, names, Mac addresses.
     private func relayLoop() async {
         var backoff: UInt64 = 2
         while !Task.isCancelled {
-            guard let p = pairing else { return }
-            let since = lastRelayId ?? "12h"
-            guard let url = URL(string: "\(Store.relayBase)/\(p.topic)/json?since=\(since)") else { return }
+            guard let c = active, let topic = c.topic, let key = c.key else { return }
+            let since = lastRelayIds[c.id] ?? "12h"
+            guard let url = URL(string: "\(Store.relayBase)/\(topic)/json?since=\(since)") else { return }
             do {
                 let (bytes, resp) = try await stream.bytes(from: url)
                 if (resp as? HTTPURLResponse)?.statusCode == 200 {
@@ -396,15 +527,15 @@ final class Store: ObservableObject {
                               let m = try? JSONSerialization.jsonObject(with: d) as? [String: Any],
                               (m["event"] as? String) == "message",
                               let id = m["id"] as? String, let body = m["message"] as? String else { continue }
-                        lastRelayId = id; save("lastRelayId", id)
-                        guard let plain = Box.open(body, keyB64: p.key),
+                        lastRelayIds[c.id] = id; save("lastRelayIds", lastRelayIds)
+                        guard let plain = Box.open(body, keyB64: key),
                               let s = try? JSONDecoder().decode(MacState.self, from: plain),
                               s.from == "mac", s.kind == "state" else { continue }
-                        apply(small: SavedState(offsetMs: s.offsetMs, labels: s.labels, project: s.project, sequence: s.sequence, day: s.day, tzOffsetMin: s.tzOffsetMin))
-                        if let a = s.addrs, !a.isEmpty, var pp = pairing {
-                            let merged = a + pp.hosts.filter { !a.contains($0) }
-                            pp.hosts = Array(merged.prefix(6))
-                            if pp != pairing { pairing = pp; return }   // restart() picks up new addresses
+                        apply(small: s)
+                        if let a = s.addrs, !a.isEmpty, let i = connections.firstIndex(where: { $0.id == c.id }) {
+                            let fresh = a.map { "http://\($0)" }
+                            let merged = Array((fresh + connections[i].bases.filter { !fresh.contains($0) }).prefix(6))
+                            if merged != connections[i].bases { connections[i].bases = merged }
                         }
                     }
                 }
@@ -416,22 +547,24 @@ final class Store: ObservableObject {
     }
 
     private func apply(full s: MacState) {
-        apply(small: SavedState(offsetMs: s.offsetMs, labels: s.labels, project: s.project, sequence: s.sequence, day: s.day, tzOffsetMin: s.tzOffsetMin))
+        apply(small: s)
         if let e = s.entries { let gone = Set(deleted); macEntries = e.filter { !gone.contains($0.uid) } }
     }
-    private func apply(small s: SavedState) {
+    private func apply(small s: MacState) {
         if let v = s.offsetMs { offsetMs = v }
         if let v = s.labels { labels = v }
         if let v = s.project { project = v }
         if let v = s.sequence { sequence = v }
         if let v = s.day { day = v }
         if let v = s.tzOffsetMin { tzOffsetMin = v }
-        save("macState", SavedState(offsetMs: offsetMs, labels: labels, project: project, sequence: sequence, day: day, tzOffsetMin: tzOffsetMin))
+        saveConnectionState()
+        let title = [sequence, day, project].filter { !$0.isEmpty }.joined(separator: " · ")
+        if let i = connections.firstIndex(where: { $0.id == activeId }), connections[i].project != title { connections[i].project = title }
     }
 
     func appBecameActive() {
         UIApplication.shared.isIdleTimerDisabled = keepAwake
-        if lanTask == nil || !lanOnline || !relayOnline { restart() }
+        if lanTask == nil || !lanOnline || (active?.topic != nil && !relayOnline) { restart() }
         Task { await flush() }
     }
 }

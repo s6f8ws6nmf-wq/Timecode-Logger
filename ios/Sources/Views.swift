@@ -10,7 +10,7 @@ struct TCLoggerApp: App {
     var body: some Scene {
         WindowGroup {
             Group {
-                if store.pairing == nil { PairView() } else { MainView() }
+                if store.connections.isEmpty { PairView() } else { MainView() }
             }
             .environmentObject(store)
             .preferredColorScheme(.dark)
@@ -34,6 +34,7 @@ extension Color {
 
 struct PairView: View {
     @EnvironmentObject var store: Store
+    var onDone: (() -> Void)? = nil
     @State private var scanning = false
     @State private var pasted = ""
     @State private var error: String?
@@ -56,10 +57,11 @@ struct PairView: View {
                 .buttonStyle(.borderedProminent).tint(.blue)
 
                 Divider()
-                Text("Alebo vložte odkaz z Macu:").font(.footnote).foregroundColor(.secondary)
-                TextField("http://…", text: $pasted, axis: .vertical)
+                Text("Alebo vložte odkaz z Macu – aj odkaz 🌐 Zdieľať (funguje odkiaľkoľvek):").font(.footnote).foregroundColor(.secondary)
+                TextField("http://… alebo https://….trycloudflare.com/m?t=…", text: $pasted, axis: .vertical)
                     .textFieldStyle(.roundedBorder).autocorrectionDisabled().textInputAutocapitalization(.never)
-                Button("Spárovať z odkazu") { pair(pasted) }.disabled(pasted.isEmpty)
+                Button("Pripojiť z odkazu") { pair(pasted) }.disabled(pasted.isEmpty)
+                    .onAppear { if let s = UIPasteboard.general.string, Connection.parse(s) != nil { pasted = s } }
                 if let e = error { Text(e).foregroundColor(.orange).font(.footnote) }
             }
             .padding(22)
@@ -71,8 +73,8 @@ struct PairView: View {
     }
 
     private func pair(_ text: String) {
-        if let p = Pairing.parse(text) { error = nil; store.pairing = p }
-        else { error = "Toto nie je QR kód z aplikácie Timecode Logger (verzia 1.4 alebo novšia)." }
+        if store.add(text) { error = nil; onDone?() }
+        else { error = "Toto nie je QR kód ani odkaz z aplikácie Timecode Logger." }
     }
 }
 
@@ -146,8 +148,11 @@ struct MainView: View {
     @EnvironmentObject var store: Store
     @State private var editing: EditTarget?
     @State private var flashID = UUID()
-    @State private var confirmUnpair = false
+    @State private var showConnections = false
     @State private var toDelete: Entry?
+    @State private var shareURL: ShareItem?
+    @State private var askName = false
+    @State private var nameDraft = ""
 
     private let cols = [GridItem(.flexible(), spacing: 8), GridItem(.flexible(), spacing: 8), GridItem(.flexible(), spacing: 8)]
 
@@ -181,9 +186,13 @@ struct MainView: View {
         .padding(.horizontal, 12)
         .background(Color.bg.ignoresSafeArea())
         .sheet(item: $editing) { t in EditSheet(target: t).environmentObject(store) }
-        .confirmationDialog("Zrušiť spárovanie s Macom?", isPresented: $confirmUnpair, titleVisibility: .visible) {
-            Button("Zrušiť spárovanie", role: .destructive) { store.pairing = nil }
-        }
+        .sheet(isPresented: $showConnections) { ConnectionsView().environmentObject(store) }
+        .sheet(item: $shareURL) { item in ShareSheet(items: [item.url]) }
+        .alert("Vaše meno", isPresented: $askName) {
+            TextField("napr. Peter", text: $nameDraft)
+            Button("Uložiť") { store.myName = nameDraft.trimmingCharacters(in: .whitespaces) }
+            Button("Zrušiť", role: .cancel) {}
+        } message: { Text("Uvidia ho ostatní pri vašich zápisoch.") }
         .confirmationDialog(toDelete.map { "Vymazať zápis \($0.tc)?" } ?? "", isPresented: Binding(get: { toDelete != nil }, set: { if !$0 { toDelete = nil } }), titleVisibility: .visible) {
             Button("Vymazať", role: .destructive) { if let e = toDelete { store.delete(uid: e.uid) }; toDelete = nil }
         } message: { Text("Zápis sa vymaže aj na Macu.") }
@@ -191,18 +200,37 @@ struct MainView: View {
 
     private var header: some View {
         HStack(spacing: 6) {
-            Text([store.sequence, store.day, store.project].filter { !$0.isEmpty }.joined(separator: " · ").ifEmpty("TC Logger"))
-                .font(.subheadline.bold()).lineLimit(1)
+            Button { showConnections = true } label: {
+                HStack(spacing: 4) {
+                    Text([store.sequence, store.day, store.project].filter { !$0.isEmpty }.joined(separator: " · ").ifEmpty(store.active?.name ?? "TC Logger"))
+                        .font(.subheadline.bold()).lineLimit(1)
+                    Image(systemName: "chevron.down").font(.caption2.bold())
+                }.foregroundColor(.white)
+            }
             Spacer()
-            pill(store.lanOnline ? "Wi‑Fi" : "Wi‑Fi", on: store.lanOnline, icon: "wifi")
-            pill("Internet", on: store.relayOnline, icon: "globe")
+            if store.active?.isLink == true {
+                pill("Online", on: store.lanOnline, icon: "globe")
+            } else {
+                pill("Wi‑Fi", on: store.lanOnline, icon: "wifi")
+                pill("Internet", on: store.relayOnline, icon: "globe")
+            }
             Menu {
+                Menu {
+                    Button("Poznámky (TXT)") { share("txt") }
+                    Button("Avid markery (TXT)") { share("avid") }
+                    Button("Tabuľka (CSV / Excel)") { share("csv") }
+                } label: { Label("Exportovať…", systemImage: "square.and.arrow.up") }
+                Button { showConnections = true } label: { Label("Pripojenia a projekty…", systemImage: "link") }
+                Button { nameDraft = store.myName; askName = true } label: { Label(store.myName.isEmpty ? "Moje meno…" : "Meno: \(store.myName)", systemImage: "person") }
                 Toggle("Obrazovka nezhasína", isOn: $store.keepAwake)
                 Button("Vymazať odoslané zo zoznamu") { store.clearHistory() }
-                Button("Spárovať znova / iný Mac", role: .destructive) { confirmUnpair = true }
             } label: { Image(systemName: "ellipsis.circle").font(.title3) }
         }
         .padding(.top, 4)
+    }
+
+    private func share(_ kind: String) {
+        if let u = store.exportFile(kind) { shareURL = ShareItem(url: u) }
     }
 
     private func pill(_ t: String, on: Bool, icon: String) -> some View {
@@ -290,7 +318,7 @@ struct Row: View {
         case "pending": return "⏳ čaká na odoslanie do Macu"
         case "wifi": return "📱 odoslané cez Wi‑Fi"
         case "internet": return "🌐 odoslané cez internet"
-        default: return e.src == "phone" ? "📱 z iPhonu" : nil
+        default: return e.src == "phone" ? "📱 " + ((e.by ?? "").isEmpty ? "z telefónu" : e.by!) : nil
         }
     }
 }
@@ -401,4 +429,55 @@ struct EditSheet: View {
 
 extension String {
     func ifEmpty(_ s: String) -> String { isEmpty ? s : self }
+}
+
+
+// MARK: - Export (iOS share sheet: AirDrop, Mail, Files, WhatsApp…)
+
+struct ShareItem: Identifiable { let url: URL; var id: String { url.path } }
+
+struct ShareSheet: UIViewControllerRepresentable {
+    let items: [Any]
+    func makeUIViewController(context: Context) -> UIActivityViewController { UIActivityViewController(activityItems: items, applicationActivities: nil) }
+    func updateUIViewController(_ vc: UIActivityViewController, context: Context) {}
+}
+
+// MARK: - Connections (several Macs / projects / share links)
+
+struct ConnectionsView: View {
+    @EnvironmentObject var store: Store
+    @Environment(\.dismiss) private var dismiss
+    @State private var adding = false
+
+    var body: some View {
+        NavigationView {
+            List {
+                Section(footer: Text("Ťuknutím prepnete. Potiahnutím doľava odstránite. Zápisy sa ukladajú zvlášť pre každý projekt.")) {
+                    ForEach(store.connections) { c in
+                        Button {
+                            store.switchTo(c.id); dismiss()
+                        } label: {
+                            HStack {
+                                VStack(alignment: .leading, spacing: 3) {
+                                    Text(c.project.isEmpty ? c.name : c.project).font(.body.bold()).foregroundColor(.white)
+                                    Text(c.isLink ? "🌐 odkaz · funguje odkiaľkoľvek" : "💻 Mac · Wi‑Fi aj internet").font(.caption).foregroundColor(.secondary)
+                                }
+                                Spacer()
+                                if c.id == store.activeId { Image(systemName: "checkmark.circle.fill").foregroundColor(.green) }
+                            }
+                        }
+                    }
+                    .onDelete { idx in idx.map { store.connections[$0].id }.forEach { store.remove($0) } }
+                }
+                Section {
+                    Button { adding = true } label: { Label("Pridať – QR kód alebo odkaz", systemImage: "plus.circle.fill") }
+                }
+            }
+            .navigationTitle("Pripojenia")
+            .navigationBarTitleDisplayMode(.inline)
+            .toolbar { ToolbarItem(placement: .confirmationAction) { Button("Hotovo") { dismiss() } } }
+            .sheet(isPresented: $adding) { PairView(onDone: { adding = false; dismiss() }).environmentObject(store) }
+        }
+        .preferredColorScheme(.dark)
+    }
 }
