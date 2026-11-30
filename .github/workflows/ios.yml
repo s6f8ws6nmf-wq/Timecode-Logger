@@ -8,7 +8,7 @@ on:
     inputs:
       runner:
         description: 'macOS runner'
-        default: 'macos-14'
+        default: 'macos-26'
 
 permissions:
   contents: write
@@ -19,7 +19,7 @@ concurrency:
 
 jobs:
   build:
-    runs-on: ${{ github.event.inputs.runner || 'macos-14' }}
+    runs-on: ${{ github.event.inputs.runner || 'macos-26' }}
     env:
       GIT_LFS_SKIP_SMUDGE: "1"   # do not download the big DMG files
     steps:
