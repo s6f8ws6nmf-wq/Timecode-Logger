@@ -41,10 +41,21 @@ function trMenu(items) {
     return c;
   });
 }
+function setAboutPanel() {   // menu Timecode Logger › O aplikácii
+  app.setAboutPanelOptions({
+    applicationName: 'Timecode Logger',
+    applicationVersion: app.getVersion(),
+    version: '',
+    copyright: `© ${new Date().getFullYear()} CREATIVISION s. r. o.`,
+    credits: (L() === 'en' ? 'Developer' : 'Vývojár') + ': CREATIVISION s. r. o.\ninfo@creativision.sk',
+    authors: ['CREATIVISION s. r. o.'],
+    website: 'mailto:info@creativision.sk'
+  });
+}
 ipcMain.on('get-lang', (e) => { e.returnValue = L(); });
 ipcMain.handle('set-lang', (_e, l) => {
   prefs.lang = l === 'en' ? 'en' : 'sk'; savePrefs();
-  buildMenu();
+  buildMenu(); setAboutPanel();
   for (const w of BrowserWindow.getAllWindows()) w.webContents.send('lang', L());
   return L();
 });
@@ -157,7 +168,9 @@ function buildMenu() {
         { label: 'Uložiť diagnostiku na plochu…', click: () => saveDiagnostics() },
         { label: 'Zobraziť logy vo Finderi', click: () => shell.openPath(log.dir) },
         { type: 'separator' },
-        { label: 'Návod (INSTALACIA.txt)', click: () => shell.openExternal('https://github.com/s6f8ws6nmf-wq/Timecode-Logger/blob/main/download/INSTALACIA.txt') }
+        { label: 'Návod (INSTALACIA.txt)', click: () => shell.openExternal('https://github.com/s6f8ws6nmf-wq/Timecode-Logger/blob/main/download/INSTALACIA.txt') },
+        { type: 'separator' },
+        { label: 'Napísať vývojárovi (CREATIVISION s. r. o.)…', click: () => shell.openExternal('mailto:info@creativision.sk?subject=' + encodeURIComponent('Timecode Logger ' + app.getVersion())) }
       ]
     }
   ];
@@ -635,6 +648,7 @@ async function saveDiagnostics() {
 }
 
 app.whenReady().then(async () => {
+  setAboutPanel();
   log.info('app', `štart ${app.getVersion()} · macOS ${process.getSystemVersion ? process.getSystemVersion() : os.release()} · ${process.arch} · ${os.cpus()[0] ? os.cpus()[0].model : ''}`);
   app.setName('Timecode Logger');
   buildMenu();

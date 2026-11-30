@@ -1,10 +1,10 @@
 {
   "name": "timecode-logger",
   "productName": "Timecode Logger",
-  "version": "1.18.3",
+  "version": "1.18.4",
   "description": "Freerun PAL 25fps timecode logger pre skriptovanie TV vysielania",
   "main": "src/main.js",
-  "author": "Timecode Logger",
+  "author": "CREATIVISION s. r. o. <info@creativision.sk>",
   "license": "MIT",
   "scripts": {
     "start": "electron .",

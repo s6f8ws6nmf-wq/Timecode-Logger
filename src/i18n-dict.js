@@ -366,6 +366,7 @@
     'napr. HOTEL SK – Epizóda 3': 'e.g. HOTEL SK – Episode 3',
     'Nastavenia uložené.': 'Settings saved.',
     'Ukladá sa automaticky': 'Saves automatically',
+    'Napísať vývojárovi (CREATIVISION s. r. o.)…': 'Contact the Developer (CREATIVISION s. r. o.)…',
     'alebo odkaz – Vimeo, YouTube, akákoľvek stránka s videom': 'or a link – Vimeo, YouTube, any page with a video',
     'Video sa prehráva v samostatnom okne „Prehrávač“.': 'The video plays in the separate “Player” window.',
     'Ovládajte ho tam – timecode ide podľa neho.': 'Control it there – the timecode follows it.',

@@ -1,6 +1,6 @@
 {
-  "version": "1.18.3",
-  "notes": "• Timecode z AKÉHOKOĽVEK videa: Vimeo (aj súkromné odkazy), YouTube, akákoľvek stránka s videom – otvorí sa v okne Prehrávač a timecode ide podľa neho\n• Rovnako veľké rýchle tlačidlá, návrhy AI v bočnom paneli",
+  "version": "1.18.4",
+  "notes": "• O aplikácii: vývojár CREATIVISION s. r. o., info@creativision.sk\n• Pomoc › Napísať vývojárovi\n• Timecode z akéhokoľvek videa (Vimeo, YouTube, stránky s videom)",
   "zip": {
     "x64": "https://media.githubusercontent.com/media/s6f8ws6nmf-wq/Timecode-Logger/main/download/Timecode-Logger-Intel.zip",
     "arm64": "https://media.githubusercontent.com/media/s6f8ws6nmf-wq/Timecode-Logger/main/download/Timecode-Logger-AppleSilicon.zip"
