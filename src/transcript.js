@@ -134,8 +134,10 @@ function renderAesChannels() {
 }
 function showSrc() {
   const v = $('src').value;
-  $('srcInput').style.display = v === 'aes67' ? 'none' : '';
+  $('srcInput').style.display = v === 'input' ? '' : 'none';
   $('srcAes').style.display = v === 'aes67' ? '' : 'none';
+  $('srcInferno').style.display = v === 'inferno' ? '' : 'none';
+  if (v === 'inferno' && st.prefs) { if (!$('infIp').value) $('infIp').value = st.prefs.danteHost || '192.168.10.122'; if (!$('infPort').value) $('infPort').value = st.prefs.dantePort || '5100'; $('infChan').value = st.prefs.danteChannel || '1'; }
   if (v === 'aes67') loadAes();
 }
 function showEngine() {
@@ -293,6 +295,60 @@ async function testAudio(s, startPct) {
   cEnd(true, '✓ Pripojené k Dante – vyberte kanál s mixom a kliknite Hotovo → ▶ Spustiť');
 }
 $('devIpGo').addEventListener('click', connectIp);
+
+// ---- Dante via the Inferno receiver on Linux ----
+function iStep(kind, title, detail) {
+  const li = document.createElement('li'); li.className = kind;
+  li.innerHTML = '<span class="i"></span><span><b></b> <span class="d"></span></span>';
+  li.querySelector('.i').textContent = { run: '⏳', ok: '✓', warn: '⚠', err: '✗' }[kind];
+  li.querySelector('b').textContent = title; li.querySelector('.d').textContent = detail || '';
+  $('isteps').appendChild(li); return li;
+}
+function iSet(li, kind, detail) { li.className = kind; li.querySelector('.i').textContent = { run: '⏳', ok: '✓', warn: '⚠', err: '✗' }[kind]; if (detail !== undefined) li.querySelector('.d').textContent = detail; }
+function iBar(pct, text, cls) { $('ibarFill').style.width = pct + '%'; if (text) $('istep').textContent = text; if (cls !== undefined) $('ibarFill').className = cls; }
+async function connectInferno() {
+  const ip = $('infIp').value.trim() || '192.168.10.122', port = $('infPort').value.trim() || '5100';
+  if (!/^\d{1,3}(\.\d{1,3}){3}$/.test(ip)) { $('iconn').classList.remove('hidden'); $('isteps').innerHTML = ''; iBar(100, 'Zadajte IP adresu v tvare 192.168.10.122', 'err'); return; }
+  send({ type: 'aiPrefs', danteHost: ip, dantePort: port });
+  $('infGo').disabled = true; $('iconn').classList.remove('hidden'); $('isteps').innerHTML = ''; iBar(5, '1/4 Kontrolujem sieť Macu…', '');
+  const end = (ok, text) => { iBar(100, text, ok ? 'ok' : 'err'); $('infGo').disabled = false; };
+  const nets = await window.api.aes67Net(ip);
+  const same = nets.filter((n) => n.same);
+  if (!nets.length) { iStep('err', 'Sieť Macu:', 'Mac nie je pripojený k žiadnej sieti.'); return end(false, 'Nepripojené – Mac nemá sieť'); }
+  if (same.length) iStep('ok', 'Sieť Macu:', `${same[0].address} je v rovnakej sieti ako ${ip}.`);
+  else iStep('warn', 'Sieť Macu:', `Mac má ${nets.map((n) => n.address).join(', ')} – nie je v sieti ${ip}. Ak sa nepripojí, zapojte Mac do tej istej siete (kábel / Wi‑Fi).`);
+  iBar(25, '2/4 Pripájam sa k Dante prijímaču…');
+  const li2 = iStep('run', 'Prijímač:', `${ip}:${port}…`);
+  let tick = 25; const iv = setInterval(() => { tick = Math.min(85, tick + 3); iBar(tick); }, 250);
+  const p = await window.api.danteProbe({ host: ip, port });
+  clearInterval(iv);
+  if (!p.connected) {
+    const why = p.error === 'ECONNREFUSED' ? `počítač ${ip} odpovedá, ale nebeží na ňom Dante prijímač. Spustite inštalačný skript alebo: sudo systemctl start tclogger-dante`
+      : p.error === 'EHOSTUNREACH' || p.error === 'ENETUNREACH' ? `${ip} je z tohto Macu nedostupné – iná sieť alebo zlá IP adresa.`
+      : `${ip} neodpovedá (${p.error || 'časový limit'}). Je Linux počítač zapnutý a v tej istej sieti? Je IP adresa správna?`;
+    iSet(li2, 'err', why); return end(false, 'Nepripojené – prijímač nedostupný');
+  }
+  if (!p.header || p.header.app !== 'tclogger-dante') { iSet(li2, 'err', `na ${ip}:${port} beží niečo iné ako Dante prijímač Timecode Logger.`); return end(false, 'Nepripojené – nesprávny port'); }
+  iSet(li2, 'ok', `spojené s ${ip}:${port}.`);
+  const li3 = iStep(p.status && p.status.inferno ? 'ok' : 'err', 'Inferno (Dante):', p.status && p.status.inferno
+    ? `beží ako Dante zariadenie „${p.header.name}“, ${p.header.channels} kanálov, ${p.header.rate / 1000} kHz.`
+    : ((p.status && p.status.msg) || 'Inferno nebeží – pozrite: journalctl -u tclogger-dante'));
+  const sel = $('infChan'); const cur = sel.value; sel.innerHTML = '';
+  for (let i = 1; i <= p.header.channels; i++) { const o = document.createElement('option'); o.value = String(i); o.textContent = `Kanál ${i} (Dante Receive ${String(i).padStart(2, '0')})`; sel.appendChild(o); }
+  sel.value = cur && Number(cur) <= p.header.channels ? cur : '1';
+  if (!(p.status && p.status.inferno)) return end(false, 'Nepripojené – Inferno nebeží');
+  if (p.audioBytes > 0 && p.peak > 0.0005) {
+    iStep('ok', 'Zvuk:', `prichádza z Dante, úroveň ${Math.round(20 * Math.log10(p.peak))} dBFS.`);
+    send({ type: 'aiPrefs', danteChannel: sel.value });
+    return end(true, '✓ Pripojené k Dante – kliknite Hotovo → ▶ Spustiť');
+  }
+  iStep(p.audioBytes > 0 ? 'warn' : 'err', 'Zvuk:', p.audioBytes > 0 ? 'dáta prichádzajú, ale je ticho – je na kanáli mix?' :
+    `neprichádza. V Dante Controlleri nasmerujte mix z pultu na zariadenie „${p.header.name}“ (Receive 01/02).`);
+  end(p.audioBytes > 0, p.audioBytes > 0 ? 'Pripojené, ale je ticho' : 'Prijímač beží – chýba nasmerovanie v Dante Controlleri');
+}
+$('infGo').addEventListener('click', connectInferno);
+$('infIp').addEventListener('keydown', (e) => { if (e.key === 'Enter') { e.preventDefault(); connectInferno(); } });
+$('infChan').addEventListener('change', (e) => send({ type: 'aiPrefs', danteChannel: e.target.value }));
 $('devIp').addEventListener('keydown', (e) => { if (e.key === 'Enter') { e.preventDefault(); connectIp(); } });
 try { $('devIp').value = localStorage.getItem('danteIp') || ''; } catch (_) {}
 $('aesStream').addEventListener('change', () => {

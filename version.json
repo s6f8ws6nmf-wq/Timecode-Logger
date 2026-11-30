@@ -1,6 +1,6 @@
 {
-  "version": "1.6.1",
-  "notes": "• Dante: stačí zadať IP adresu Dante zariadenia – aplikácia sama nájde jeho AES67 stream a kanály\n• Pri probléme presný návod, čo zapnúť v Dante Controlleri",
+  "version": "1.7.0",
+  "notes": "• Dante cez pôvodný protokol Dante – bezplatný prijímač Inferno na Linuxe, v aplikácii stačí zadať jeho IP (napr. 192.168.10.122)\n• Pripájanie k Dante s progress barom a presnou diagnostikou v 4 krokoch",
   "zip": {
     "x64": "https://media.githubusercontent.com/media/s6f8ws6nmf-wq/Timecode-Logger/main/download/Timecode-Logger-Intel.zip",
     "arm64": "https://media.githubusercontent.com/media/s6f8ws6nmf-wq/Timecode-Logger/main/download/Timecode-Logger-AppleSilicon.zip"

@@ -126,7 +126,18 @@ kbd{font:11px Menlo,monospace;border:1px solid var(--line);border-radius:4px;pad
     <h3>⚙ Nastavenia živého prepisu</h3>
     <label class="row"><span>Zdroj zvuku</span><select id="src">
       <option value="input">Zvukový vstup Macu (jack, USB, Bluetooth)</option>
+      <option value="inferno">Dante (Inferno prijímač na Linuxe)</option>
       <option value="aes67">Dante / AES67 cez sieť (IP)</option></select></label>
+    <div id="srcInferno" style="display:none">
+      <div class="row"><span>IP adresa prijímača</span><input id="infIp" placeholder="192.168.10.122" inputmode="decimal"><input id="infPort" placeholder="5100" style="max-width:70px"><button id="infGo" class="primary">Pripojiť</button></div>
+      <div id="iconn" class="conn hidden">
+        <div class="cbar"><div id="ibarFill"></div></div>
+        <div id="istep" class="cstep"></div>
+        <ol id="isteps" class="csteps"></ol>
+      </div>
+      <label class="row"><span>Kanál</span><select id="infChan"><option value="1">Kanál 1</option><option value="2">Kanál 2</option></select></label>
+      <p>Linux počítač s Dante prijímačom (Inferno) musí byť v Dante sieti. Nainštalujete ho jedným príkazom – návod je v INSTALACIA.txt (časť DANTE CEZ INFERNO). V Dante Controlleri potom nasmerujte mix na zariadenie <b>TimecodeLogger</b>.</p>
+    </div>
     <div id="srcInput">
       <label class="row"><span>Zvukový vstup</span><select id="dev"></select></label>
       <label class="row"><span>Kanál</span><select id="chan"><option value="mix">Oba kanály</option><option value="L">Len ľavý</option><option value="R">Len pravý</option></select></label>

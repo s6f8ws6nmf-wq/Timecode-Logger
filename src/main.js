@@ -6,6 +6,9 @@ const { createPhoneServer } = require('./phone-server');
 const { createRelay } = require('./relay');
 const { createAI } = require('./ai');
 const { createAes67 } = require('./aes67');
+const { createDanteClient } = require('./dante-client');
+
+let dante = null;
 const { createLocalWhisper } = require('./whisper-local');
 
 let lw = null;
@@ -244,6 +247,17 @@ function getAes() {
   });
   return aes;
 }
+function getDante() {
+  if (!dante) dante = createDanteClient({
+    onBlock: (b) => { if (win) win.webContents.send('aes67-block', b); },
+    onStatus: (s) => { if (win) win.webContents.send('aes67-status', s); }
+  });
+  return dante;
+}
+ipcMain.handle('dante-start', (_e, cfg) => { getDante().start(cfg); return true; });
+ipcMain.handle('dante-stop', () => { if (dante) dante.stop(); return true; });
+ipcMain.handle('dante-probe', (_e, cfg) => getDante().probe(cfg));
+ipcMain.handle('dante-stats', () => (dante ? dante.stats() : null));
 ipcMain.handle('aes67-list', () => getAes().list());
 ipcMain.handle('aes67-add', (_e, s) => { getAes().addManual(s); return getAes().list(); });
 ipcMain.handle('aes67-find', (_e, ip, ms) => getAes().findByIp(String(ip || '').trim(), ms));

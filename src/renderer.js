@@ -896,6 +896,13 @@ async function aiStart() {
     if (!r.ok) { setAiState(r.error, 'err'); return; }
   }
   aiS.sent = 0; aiS.done = 0; aiS.lastAudioAt = Date.now(); aiS.lastSpeechAt = Date.now(); aiS.startedAt = Date.now();
+  if (aiPrefs.source === 'inferno') {
+    const host = aiPrefs.danteHost || '192.168.10.122', port = Number(aiPrefs.dantePort) || 5100;
+    aiS.running = true; aiS.chunk = []; aiS.chunkLen = 0; aiS.speech = 0; aiS.silence = 0; aiS.noise = 0.01;
+    await window.api.danteStart({ host, port, channel: Number(aiPrefs.danteChannel) || 1 });
+    setAiState(`Počúvam Dante (Inferno ${host}), kanál ${aiPrefs.danteChannel || 1}`, 'locked');
+    return;
+  }
   if (aiPrefs.source === 'aes67') {
     const s = aiPrefs.aes;
     if (!s || !s.group) { setAiState('Vyberte Dante/AES67 stream v ⚙', 'err'); return; }
@@ -925,6 +932,7 @@ async function aiStart() {
 function aiStop(silent) {
   if (aiS.running && aiS.chunkLen) aiCut();           // send what was said last
   if (window.api.aes67Stop) window.api.aes67Stop();
+  if (window.api.danteStop) window.api.danteStop();
   if (!silent && window.api.localStop) window.api.localStop();
   if (aiS.stream) aiS.stream.getTracks().forEach((t) => t.stop());
   if (aiS.ctx) aiS.ctx.close().catch(() => {});
@@ -1035,7 +1043,7 @@ setInterval(async () => {
 
 function aiShowCounts() {
   if (!aiS.running) return;
-  const src = aiPrefs.source === 'aes67' ? 'Dante/AES67' : 'zvukový vstup';
+  const src = aiPrefs.source === 'aes67' ? 'Dante/AES67' : aiPrefs.source === 'inferno' ? 'Dante' : 'zvukový vstup';
   const eng = (aiPrefs.engine || 'local') === 'local' ? 'offline' : 'OpenAI';
   const slow = aiS.rtf && aiS.rtf > 0.9 && (aiS.sent - aiS.done) > 2 ? ' · ⚠ Mac nestíha – zvoľte rýchlejší model' : '';
   setAiState(`Počúvam (${src}, prepis ${eng}) · odoslané ${aiS.sent || 0} · prepísané ${aiS.done || 0} · viet ${transcript.length}${slow}`, slow ? 'wait' : 'locked');
@@ -1044,6 +1052,11 @@ function aiShowCounts() {
 setInterval(async () => {
   if (!aiS.running) return;
   const now = Date.now();
+  if (aiPrefs.source === 'inferno') {
+    const st = await window.api.danteStats();
+    if (!st || !st.connected) { setAiState(`Nie je spojenie s Dante prijímačom ${aiPrefs.danteHost || '192.168.10.122'} – skúšam znova…`, 'err'); return; }
+    if (!st.receiving) { setAiState((st.last && st.last.msg) || 'Z Dante neprichádza zvuk – nasmerujte mix v Dante Controlleri', 'err'); return; }
+  }
   if (aiPrefs.source === 'aes67') {
     const st = await window.api.aes67Stats();
     if (!st || !st.lastPacket || now - st.lastPacket > 3000) {
@@ -1191,7 +1204,7 @@ function twPush() {
       active: act ? { uid: act.uid, tc: act.tc, label: act.label || '', note: act.note || '' } : null,
       recent: entries.slice(-8).reverse().map((e) => ({ uid: e.uid, tc: e.tc, label: e.label || '', note: e.note || '' })),
       suggestions: suggestions.filter((s) => s.state !== 'dismissed').slice(-150).map(({ id, tc, f, kind, note, state }) => ({ id, tc, f, kind, note, state })),
-      keys: aiKeyState, prefs: { deviceId: aiPrefs.deviceId || '', channel: aiPrefs.channel || 'mix', focus: aiPrefs.focus || '', source: aiPrefs.source || 'input', aes: aiPrefs.aes || null, aesChannel: aiPrefs.aesChannel || '1', engine: aiPrefs.engine || 'local', model: aiPrefs.model || 'base' }, local: aiLocal
+      keys: aiKeyState, prefs: { deviceId: aiPrefs.deviceId || '', channel: aiPrefs.channel || 'mix', focus: aiPrefs.focus || '', source: aiPrefs.source || 'input', aes: aiPrefs.aes || null, aesChannel: aiPrefs.aesChannel || '1', danteHost: aiPrefs.danteHost || '192.168.10.122', dantePort: aiPrefs.dantePort || '5100', danteChannel: aiPrefs.danteChannel || '1', engine: aiPrefs.engine || 'local', model: aiPrefs.model || 'base' }, local: aiLocal
     });
   }, 80);
 }
@@ -1219,9 +1232,9 @@ if (window.api && window.api.onTwCmd) window.api.onTwCmd((c) => {
   if (c.type === 'aiStop') aiStop();
   if (c.type === 'aiPrefs') {
     const devChanged = typeof c.deviceId === 'string' && c.deviceId !== aiPrefs.deviceId;
-    ['deviceId', 'channel', 'focus', 'source', 'aesChannel', 'engine', 'model'].forEach((k) => { if (typeof c[k] === 'string') aiPrefs[k] = c[k]; });
+    ['deviceId', 'channel', 'focus', 'source', 'aesChannel', 'engine', 'model', 'danteHost', 'dantePort', 'danteChannel'].forEach((k) => { if (typeof c[k] === 'string') aiPrefs[k] = c[k]; });
     if (c.aes && typeof c.aes === 'object') aiPrefs.aes = c.aes;
-    const srcChanged = (typeof c.source === 'string') || c.aes || typeof c.aesChannel === 'string' || typeof c.engine === 'string' || typeof c.model === 'string';
+    const srcChanged = (typeof c.source === 'string') || c.aes || typeof c.aesChannel === 'string' || typeof c.engine === 'string' || typeof c.model === 'string' || typeof c.danteHost === 'string' || typeof c.danteChannel === 'string';
     if (srcChanged && aiS.running) { saveAiPrefs(); aiStart(); }
     saveAiPrefs();
     if (aiS.node && c.channel) aiS.node.port.postMessage({ channel: aiPrefs.channel });
