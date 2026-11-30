@@ -276,9 +276,9 @@ function buildTxt() {
   const now = new Date();
   const d = `${now.getDate()}.${now.getMonth() + 1}.${now.getFullYear()}`;
   const lines = [
-    `Projekt: ${projectName()}`,
-    ...(sequenceName() ? [`Sekvencia: ${sequenceName()}`] : []),
-    ...(shootDay() ? [`Výrobný deň: ${shootDay()}`] : []),
+    `Knižnica: ${projectName()}`,
+    ...(sequenceName() ? [`Projekt: ${sequenceName()}`] : []),
+    ...(shootDay() ? [`Sekvencia: ${shootDay()}`] : []),
     `Export: ${d} ${pad(now.getHours())}:${pad(now.getMinutes())}`,
     `Timecode: PAL 25 fps`,
     `Počet záznamov: ${entries.length}`,
@@ -440,10 +440,12 @@ async function confirmDiscard() {
 async function newProject() {
   if (!(await confirmDiscard())) return;
   entries = []; filePath = null; created = new Date().toISOString();
-  $('projectName').value = 'Nový projekt';
-  $('sequenceName').value = ''; $('shootDay').value = '';
+  // a new sequence in the same library and project – change the names if needed
+  if (!$('projectName').value.trim()) $('projectName').value = 'Knižnica';
+  $('shootDay').value = '';
   transcript = []; suggestions = []; renderTranscript(); renderSuggestions();
-  render(); setDirty(false); status('Nový projekt.');
+  render(); setDirty(false); status('Nová sekvencia – zadajte jej názov (knižnicu a projekt môžete zmeniť).');
+  $('shootDay').focus();
 }
 async function openProject() {
   if (!(await confirmDiscard())) return;
@@ -454,7 +456,7 @@ async function openProject() {
 }
 function applyProjectData(d, path) {
   entries = (d.entries || []).map((e) => ({ id: nextId++, uid: e.uid || newUid(), src: e.src, by: e.by || '', tc: framesToTc(parseTc(e.tc) ?? 0), label: e.label || '', note: e.note || '' }));
-  $('projectName').value = d.name || 'Projekt';
+  $('projectName').value = d.name || 'Knižnica';
   $('sequenceName').value = d.sequence || ''; $('shootDay').value = d.shootDay || '';
   transcript = (d.transcript || []).filter((t) => parseTc(t.tc) !== null).map((t) => ({ id: aiNextId++, f: parseTc(t.tc), tc: t.tc, text: t.text || '' }));
   suggestions = (d.suggestions || []).filter((s) => parseTc(s.tc) !== null).map((s) => ({ id: aiNextId++, f: parseTc(s.tc), tc: s.tc, kind: s.kind || 'iné', note: s.note || '', state: s.state || 'new' }));
@@ -483,15 +485,15 @@ async function handleRemoteProject(m) {
     const who = m.by ? `📱 ${m.by}` : '📱 Telefón';
     if (m.action === 'open') {
       applyProjectData(m.data || {}, m.filePath);
-      status(`${who} otvoril projekt: ${projectName()}`);
+      status(`${who} otvoril: ${[projectName(), sequenceName(), shootDay()].filter(Boolean).join(' › ')}`);
     } else if (m.action === 'new') {
       const f = m.fields || {};
-      applyProjectData({ name: f.project || 'Nový projekt', sequence: f.sequence || '', shootDay: f.day || '' }, null);
+      applyProjectData({ name: f.project || 'Knižnica', sequence: f.sequence || '', shootDay: f.day || '' }, null);
       filePath = await window.api.defaultProjectPath(exportBase());
       const r = await window.api.saveProject({ data: projectData(), filePath, saveAs: false, suggestedName: exportBase() });
-      if (!r.ok) return done({ ok: false, error: 'Nový projekt sa nepodarilo uložiť.' });
+      if (!r.ok) return done({ ok: false, error: 'Novú sekvenciu sa nepodarilo uložiť.' });
       filePath = r.filePath; setDirty(false);
-      status(`${who} založil nový projekt: ${exportBase()}`);
+      status(`${who} založil novú sekvenciu: ${[projectName(), sequenceName(), shootDay()].filter(Boolean).join(' › ')}`);
     }
     pushState();
     done({ ok: true, name: projectName(), sequence: sequenceName(), day: shootDay() });

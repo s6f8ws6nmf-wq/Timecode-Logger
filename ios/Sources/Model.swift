@@ -38,6 +38,7 @@ struct MacState: Decodable {
     var project: String?
     var sequence: String?
     var day: String?
+    var projectId: String?
     var tzOffsetMin: Int?
     var now: Double?
     var addrs: [String]?
@@ -148,6 +149,7 @@ final class Store: ObservableObject {
     @Published var project = ""
     @Published var sequence = ""
     @Published var day = ""
+    @Published var macProjectId = ""                 // id of the sequence open on the Mac (phone notes are kept per sequence)
     @Published var macEntries: [Entry] = []          // the Mac's table (direct connection)
     @Published var myEntries: [Entry] = []           // logged / edited on this phone (all projects, tagged by ctx)
     @Published var queue: [Op] = []
@@ -159,8 +161,8 @@ final class Store: ObservableObject {
     @Published var keepAwake = true { didSet { UIApplication.shared.isIdleTimerDisabled = keepAwake; save("keepAwake", keepAwake) } }
 
     var active: Connection? { connections.first { $0.id == activeId } }
-    /// entries of the phone belong to one connection + one project
-    var currentCtx: String { "\(activeId ?? "")|\(project)" }
+    /// entries of the phone belong to one connection + one sequence open on the Mac
+    var currentCtx: String { "\(activeId ?? "")|" + (macProjectId.isEmpty ? project : "#" + macProjectId) }
 
     private var clockDelta: Double = 0
     private var activeHost: String?
@@ -221,13 +223,14 @@ final class Store: ObservableObject {
         guard let d = UserDefaults.standard.data(forKey: "tcl." + k) else { return nil }
         return try? JSONDecoder().decode(T.self, from: d)
     }
-    struct SavedState: Codable { var offsetMs: Double?; var labels: [String]?; var project: String?; var sequence: String?; var day: String?; var tzOffsetMin: Int?; var clockDelta: Double? }
+    struct SavedState: Codable { var offsetMs: Double?; var labels: [String]?; var project: String?; var sequence: String?; var day: String?; var tzOffsetMin: Int?; var clockDelta: Double?; var projectId: String? }
 
     private func loadConnectionState() {
         let s: SavedState? = activeId.flatMap { load("macState." + $0) }
         offsetMs = s?.offsetMs ?? 0
         labels = s?.labels ?? ["PTZ", "CAM A", "CAM B", "CAM C", "CAM D", "IBA ZVUK"]
         project = s?.project ?? ""; sequence = s?.sequence ?? ""; day = s?.day ?? ""
+        macProjectId = s?.projectId ?? ""
         tzOffsetMin = s?.tzOffsetMin ?? TimeZone.current.secondsFromGMT() / -60
         clockDelta = s?.clockDelta ?? 0
         macEntries = []
@@ -236,7 +239,7 @@ final class Store: ObservableObject {
     }
     private func saveConnectionState() {
         guard let id = activeId else { return }
-        save("macState." + id, SavedState(offsetMs: offsetMs, labels: labels, project: project, sequence: sequence, day: day, tzOffsetMin: tzOffsetMin, clockDelta: clockDelta))
+        save("macState." + id, SavedState(offsetMs: offsetMs, labels: labels, project: project, sequence: sequence, day: day, tzOffsetMin: tzOffsetMin, clockDelta: clockDelta, projectId: macProjectId))
     }
 
     // MARK: connections
@@ -338,6 +341,8 @@ final class Store: ObservableObject {
         for e in macEntries { map[e.uid] = e }
         let ctx = currentCtx
         for e in myEntries where e.ctx == ctx {
+            // with the Mac's table at hand, delivered notes it doesn't have belong elsewhere (or were deleted there)
+            if map[e.uid] == nil && lanOnline && e.delivery != "pending" { continue }
             if var m = map[e.uid] {
                 if e.delivery == "pending" { m.note = e.note; m.label = e.label; m.tc = e.tc }
                 m.delivery = e.delivery
@@ -385,9 +390,9 @@ final class Store: ObservableObject {
             ext = "csv"
         default:
             let f = DateFormatter(); f.dateFormat = "d.M.yyyy HH:mm"
-            var lines = ["Projekt: \(project)"]
-            if !sequence.isEmpty { lines.append("Sekvencia: \(sequence)") }
-            if !day.isEmpty { lines.append("Výrobný deň: \(day)") }
+            var lines = ["Knižnica: \(project)"]
+            if !sequence.isEmpty { lines.append("Projekt: \(sequence)") }
+            if !day.isEmpty { lines.append("Sekvencia: \(day)") }
             lines += ["Export: \(f.string(from: Date())) (iPhone)", "Timecode: PAL 25 fps", "Počet záznamov: \(list.count)", String(repeating: "-", count: 60)]
             let w = list.map { $0.label.count }.max() ?? 0
             for (i, e) in list.enumerated() {
@@ -571,9 +576,10 @@ final class Store: ObservableObject {
         if let v = s.project { project = v }
         if let v = s.sequence { sequence = v }
         if let v = s.day { day = v }
+        if let v = s.projectId { macProjectId = v }
         if let v = s.tzOffsetMin { tzOffsetMin = v }
         saveConnectionState()
-        let title = [sequence, day, project].filter { !$0.isEmpty }.joined(separator: " · ")
+        let title = [project, sequence, day].filter { !$0.isEmpty }.joined(separator: " › ")
         if let i = connections.firstIndex(where: { $0.id == activeId }), connections[i].project != title { connections[i].project = title }
     }
 

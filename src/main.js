@@ -57,7 +57,7 @@ function buildMenu() {
     {
       label: 'Súbor',
       submenu: [
-        { label: 'Nový projekt', accelerator: 'CmdOrCtrl+N', click: () => send('new') },
+        { label: 'Nová sekvencia', accelerator: 'CmdOrCtrl+N', click: () => send('new') },
         { label: 'Otvoriť projekt…', accelerator: 'CmdOrCtrl+O', click: () => send('open') },
         { type: 'separator' },
         { label: 'Uložiť projekt', accelerator: 'CmdOrCtrl+S', click: () => send('save') },
@@ -315,7 +315,7 @@ const projectsForPhone = {
     const list = projects.all().map(({ path: _p, ...x }) => (x.id === cur ? { ...x, current: true, count: (liveState.entries || []).length } : x));
     const out = { current: cur || 'current', projects: list };
     if (!cur) {
-      out.projects.unshift({ id: 'current', name: liveState.project || 'Nový projekt', sequence: liveState.sequence || '', day: liveState.day || '',
+      out.projects.unshift({ id: 'current', name: liveState.project || 'Knižnica', sequence: liveState.sequence || '', day: liveState.day || '',
         modified: new Date().toISOString(), count: (liveState.entries || []).length, current: true, unsaved: true });
     }
     return out;
@@ -339,7 +339,7 @@ const projectsForPhone = {
     return askRenderer({ action: 'open', filePath: p.path, data, by });
   },
   async create(fields, by) {
-    if (!fields.project && !fields.sequence) return { ok: false, error: 'Zadajte názov projektu.' };
+    if (!fields.project && !fields.sequence && !fields.day) return { ok: false, error: 'Zadajte názov.' };
     log.info('projekt', `telefón (${by || '?'}) zakladá nový projekt`);
     return askRenderer({ action: 'new', fields, by });
   }
@@ -354,7 +354,7 @@ ipcMain.on('push-state', (_e, s) => {
   if (phone) phone.setState({ ...pub, projectId: fp && projects ? projects.idOf(fp) : 'current' });
   if (relay && phone) {
     const { offsetMs, labels, project, sequence, day } = s;
-    relay.publishState({ offsetMs, labels, project, sequence, day, tzOffsetMin: new Date().getTimezoneOffset(), addrs: phone.addresses() });
+    relay.publishState({ offsetMs, labels, project, sequence, day, projectId: s.filePath && projects ? projects.idOf(s.filePath) : 'current', tzOffsetMin: new Date().getTimezoneOffset(), addrs: phone.addresses() });
   }
 });
 ipcMain.handle('relay-status', () => relayStatus);

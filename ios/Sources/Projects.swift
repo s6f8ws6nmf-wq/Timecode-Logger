@@ -3,7 +3,7 @@ import UIKit
 
 // MARK: - Project browser: data
 
-struct ProjectInfo: Decodable, Identifiable, Equatable {
+struct ProjectInfo: Decodable, Identifiable, Hashable {
     var id: String
     var name: String
     var sequence: String?
@@ -12,7 +12,11 @@ struct ProjectInfo: Decodable, Identifiable, Equatable {
     var count: Int?
     var current: Bool?
     var unsaved: Bool?
-    var title: String { [sequence ?? "", day ?? "", name].filter { !$0.isEmpty }.joined(separator: " · ") }
+    var title: String { [name, sequence ?? "", day ?? ""].filter { !$0.isEmpty }.joined(separator: " › ") }
+    // Mac fields: name = knižnica, sequence = projekt, day = sekvencia
+    var lib: String { name.isEmpty ? Lib.noLib : name }
+    var proj: String { (sequence ?? "").isEmpty ? Lib.noProj : sequence! }
+    var seq: String { (day ?? "").isEmpty ? Lib.noSeq : day! }
 }
 struct ProjectList: Decodable { var current: String?; var projects: [ProjectInfo] }
 struct ProjectDetail: Decodable { var id: String; var name: String; var sequence: String?; var day: String?; var current: Bool?; var entries: [Entry] }
@@ -22,6 +26,17 @@ struct RelayAnswer: Decodable { var from: String; var kind: String; var id: Stri
 struct BrowserError: LocalizedError {
     let message: String
     var errorDescription: String? { message }
+}
+
+enum Lib {
+    static let noLib = "(bez knižnice)", noProj = "(bez projektu)", noSeq = "(bez sekvencie)"
+    static func plural(_ n: Int, _ a: String, _ b: String, _ c: String) -> String { "\(n) " + (n == 1 ? a : (n >= 2 && n <= 4 ? b : c)) }
+    /// distinct keys in first-seen order (the Mac sends newest first)
+    static func keys(_ list: [ProjectInfo], _ f: (ProjectInfo) -> String) -> [String] {
+        var seen = Set<String>(), out: [String] = []
+        for p in list where !seen.contains(f(p)) { seen.insert(f(p)); out.append(f(p)) }
+        return out
+    }
 }
 
 enum Fmt {
@@ -106,7 +121,7 @@ extension Store {
         if code != 200 {
             let msg = (try? JSONDecoder().decode(ErrorBody.self, from: data))?.error ?? "Chyba \(code)"
             if code == 404 && msg == "unknown" {
-                throw BrowserError(message: "Prehliadač projektov potrebuje novšiu aplikáciu na Macu (1.10 alebo novšiu). Aktualizujte ju na Macu.")
+                throw BrowserError(message: "Knižnica potrebuje novšiu aplikáciu na Macu (1.11 alebo novšiu). Aktualizujte ju na Macu.")
             }
             throw BrowserError(message: msg)
         }
@@ -116,50 +131,109 @@ extension Store {
     }
 }
 
-// MARK: - Project browser: screens
+// MARK: - Library browser: Knižnica › Projekt › Sekvencia
+
+enum Route: Hashable {
+    case library(String)
+    case project(String, String)
+    case sequence(ProjectInfo)
+}
+struct NewPrefill: Identifiable { let lib: String; let proj: String; var id: String { lib + "|" + proj } }
 
 struct ProjectsView: View {
     @EnvironmentObject var store: Store
     @Environment(\.dismiss) private var dismiss
-    @State private var list: [ProjectInfo] = []
+    @State private var all: [ProjectInfo] = []
     @State private var loading = false
+    @State private var loaded = false
     @State private var error: String?
-    @State private var creating = false
+    @State private var path: [Route] = []
+    @State private var newPrefill: NewPrefill?
     @State private var showConnections = false
 
     var body: some View {
-        NavigationView {
+        NavigationStack(path: $path) {
             List {
-                if let e = error {
-                    Section { Text(e).foregroundColor(.orange).font(.footnote) }
-                }
-                Section(header: Text(store.active?.name ?? ""),
-                        footer: Text("Ťuknutím na projekt uvidíte jeho zápisy a môžete ich exportovať alebo projekt otvoriť na Macu. Potiahnutím nadol obnovíte.")) {
-                    if loading && list.isEmpty {
-                        HStack(spacing: 10) { ProgressView(); Text("Načítavam projekty z Macu…").foregroundColor(.secondary) }
-                    } else if list.isEmpty && error == nil {
-                        Text("Na Macu zatiaľ nie sú uložené projekty.").foregroundColor(.secondary)
+                errorSection
+                Section(header: Text(store.active?.name ?? "")) {
+                    if loading && all.isEmpty {
+                        HStack(spacing: 10) { ProgressView(); Text("Načítavam z Macu…").foregroundColor(.secondary) }
+                    } else if all.isEmpty && error == nil {
+                        Text("Na Macu zatiaľ nie je nič uložené.").foregroundColor(.secondary)
                     }
-                    ForEach(list) { p in
-                        NavigationLink(destination: ProjectDetailView(info: p, onSwitched: { dismiss() }).environmentObject(store)) {
-                            ProjectRow(p: p)
+                    ForEach(Lib.keys(all) { $0.lib }, id: \.self) { lib in
+                        let items = all.filter { $0.lib == lib }
+                        NavigationLink(value: Route.library(lib)) {
+                            GroupRow(title: lib, subtitle: Lib.plural(Set(items.map { $0.proj }).count, "projekt", "projekty", "projektov"), current: items.contains { $0.current == true })
                         }
                     }
                 }
                 Section {
-                    Button { creating = true } label: { Label("Nový projekt na Macu", systemImage: "plus.circle.fill") }
+                    Button { newPrefill = NewPrefill(lib: "", proj: "") } label: { Label("Nová knižnica", systemImage: "plus.circle.fill") }
                     Button { showConnections = true } label: { Label("Iný Mac alebo odkaz…", systemImage: "link") }
                 }
             }
             .refreshable { await load() }
-            .navigationTitle("Projekty")
+            .navigationTitle("Knižnice")
             .navigationBarTitleDisplayMode(.inline)
             .toolbar { ToolbarItem(placement: .confirmationAction) { Button("Hotovo") { dismiss() } } }
-            .sheet(isPresented: $creating) { NewProjectView(onCreated: { dismiss() }).environmentObject(store) }
-            .sheet(isPresented: $showConnections) { ConnectionsView().environmentObject(store) }
-            .task { await load() }
+            .navigationDestination(for: Route.self) { r in destination(r) }
+        }
+        .sheet(item: $newPrefill) { p in NewProjectView(lib: p.lib, proj: p.proj, onCreated: { dismiss() }).environmentObject(store) }
+        .sheet(isPresented: $showConnections) { ConnectionsView().environmentObject(store) }
+        .task {
+            await load()
+            // open straight in the project that is open on the Mac
+            if !loaded, let cur = all.first(where: { $0.current == true }) {
+                path = [.library(cur.lib), .project(cur.lib, cur.proj)]
+            }
+            loaded = true
         }
         .preferredColorScheme(.dark)
+    }
+
+    @ViewBuilder private var errorSection: some View {
+        if let e = error { Section { Text(e).foregroundColor(.orange).font(.footnote) } }
+    }
+
+    @ViewBuilder private func destination(_ r: Route) -> some View {
+        switch r {
+        case .library(let lib):
+            List {
+                errorSection
+                Section {
+                    ForEach(Lib.keys(all.filter { $0.lib == lib }) { $0.proj }, id: \.self) { proj in
+                        let items = all.filter { $0.lib == lib && $0.proj == proj }
+                        NavigationLink(value: Route.project(lib, proj)) {
+                            GroupRow(title: proj, subtitle: Lib.plural(items.count, "sekvencia", "sekvencie", "sekvencií"), current: items.contains { $0.current == true })
+                        }
+                    }
+                }
+                Section {
+                    Button { newPrefill = NewPrefill(lib: lib == Lib.noLib ? "" : lib, proj: "") } label: { Label("Nový projekt", systemImage: "plus.circle.fill") }
+                }
+            }
+            .refreshable { await load() }
+            .navigationTitle(lib)
+            .navigationBarTitleDisplayMode(.inline)
+        case .project(let lib, let proj):
+            List {
+                errorSection
+                Section(footer: Text("Ťuknutím na sekvenciu uvidíte jej zápisy, môžete ich exportovať alebo sekvenciu otvoriť na Macu.")) {
+                    ForEach(all.filter { $0.lib == lib && $0.proj == proj }.sorted { $0.seq.localizedStandardCompare($1.seq) == .orderedAscending }) { p in
+                        NavigationLink(value: Route.sequence(p)) { ProjectRow(p: p) }
+                    }
+                }
+                Section {
+                    Button { newPrefill = NewPrefill(lib: lib == Lib.noLib ? "" : lib, proj: proj == Lib.noProj ? "" : proj) } label: { Label("Nová sekvencia", systemImage: "plus.circle.fill") }
+                }
+            }
+            .refreshable { await load() }
+            .navigationTitle(proj)
+            .navigationBarTitleDisplayMode(.inline)
+        case .sequence(let p):
+            ProjectDetailView(info: p, onSwitched: { dismiss() })
+        }
     }
 
     private func load() async {
@@ -167,11 +241,36 @@ struct ProjectsView: View {
         defer { loading = false }
         do {
             let r: ProjectList = try await store.macAPI("GET", "/api/projects")
-            list = r.projects
+            all = r.projects
             error = nil
         } catch {
             self.error = error.localizedDescription
         }
+    }
+}
+
+struct GroupRow: View {
+    let title: String
+    let subtitle: String
+    let current: Bool
+    var body: some View {
+        HStack {
+            VStack(alignment: .leading, spacing: 3) {
+                Text(title).font(.body.bold()).foregroundColor(.white).lineLimit(2)
+                Text(subtitle).font(.caption).foregroundColor(.secondary)
+            }
+            Spacer()
+            if current { CurrentBadge() }
+        }
+    }
+}
+
+struct CurrentBadge: View {
+    var body: some View {
+        Text("NA MACU").font(.caption2.bold())
+            .padding(.horizontal, 7).padding(.vertical, 3)
+            .background(Color.green.opacity(0.2)).foregroundColor(.green)
+            .clipShape(Capsule())
     }
 }
 
@@ -180,21 +279,16 @@ struct ProjectRow: View {
     var body: some View {
         HStack {
             VStack(alignment: .leading, spacing: 3) {
-                Text(p.title.ifEmpty("Bez názvu")).font(.body.bold()).foregroundColor(.white).lineLimit(2)
+                Text(p.seq).font(.body.bold()).foregroundColor(.white).lineLimit(2)
                 Text(subtitle).font(.caption).foregroundColor(.secondary)
             }
             Spacer()
-            if p.current == true {
-                Text("NA MACU").font(.caption2.bold())
-                    .padding(.horizontal, 7).padding(.vertical, 3)
-                    .background(Color.green.opacity(0.2)).foregroundColor(.green)
-                    .clipShape(Capsule())
-            }
+            if p.current == true { CurrentBadge() }
         }
     }
     private var subtitle: String {
         var parts = [Fmt.entries(p.count ?? 0)]
-        if p.unsaved == true { parts.append("zatiaľ neuložený") } else if let d = Fmt.date(p.modified) { parts.append(d) }
+        if p.unsaved == true { parts.append("zatiaľ neuložená") } else if let d = Fmt.date(p.modified) { parts.append(d) }
         return parts.joined(separator: " · ")
     }
 }
@@ -214,9 +308,9 @@ struct ProjectDetailView: View {
             if let e = error {
                 Section { Text(e).foregroundColor(.orange).font(.footnote) }
             }
-            Section {
+            Section(header: Text(info.title)) {
                 if info.current == true {
-                    Label("Tento projekt je otvorený na Macu", systemImage: "checkmark.circle.fill").foregroundColor(.green)
+                    Label("Táto sekvencia je otvorená na Macu", systemImage: "checkmark.circle.fill").foregroundColor(.green)
                 } else {
                     Button { confirmOpen = true } label: {
                         HStack {
@@ -255,13 +349,13 @@ struct ProjectDetailView: View {
             }
         }
         .refreshable { await load() }
-        .navigationTitle(info.title.ifEmpty("Projekt"))
+        .navigationTitle(info.seq)
         .navigationBarTitleDisplayMode(.inline)
         .task { await load() }
         .sheet(item: $shareURL) { item in ShareSheet(items: [item.url]) }
-        .confirmationDialog("Otvoriť tento projekt na Macu?", isPresented: $confirmOpen, titleVisibility: .visible) {
+        .confirmationDialog("Otvoriť túto sekvenciu na Macu?", isPresented: $confirmOpen, titleVisibility: .visible) {
             Button("Otvoriť na Macu") { Task { await openOnMac() } }
-        } message: { Text("Mac najprv automaticky uloží projekt, ktorý má teraz otvorený.") }
+        } message: { Text("Mac najprv automaticky uloží to, čo má teraz otvorené.") }
     }
 
     private func sorted(_ e: [Entry]) -> [Entry] { e.sorted { TC.frames($0.tc) < TC.frames($1.tc) } }
@@ -292,7 +386,7 @@ struct ProjectDetailView: View {
                 UINotificationFeedbackGenerator().notificationOccurred(.success)
                 onSwitched()
             } else {
-                error = r.error ?? "Projekt sa nepodarilo otvoriť."
+                error = r.error ?? "Sekvenciu sa nepodarilo otvoriť."
             }
         } catch {
             self.error = error.localizedDescription
@@ -304,23 +398,31 @@ struct NewProjectView: View {
     @EnvironmentObject var store: Store
     @Environment(\.dismiss) private var dismiss
     var onCreated: () -> Void
-    @State private var project = ""
-    @State private var sequence = ""
-    @State private var day = ""
+    @State private var lib: String
+    @State private var proj: String
+    @State private var seq = ""
     @State private var busy = false
     @State private var error: String?
+    private let title: String
+
+    init(lib: String, proj: String, onCreated: @escaping () -> Void) {
+        _lib = State(initialValue: lib)
+        _proj = State(initialValue: proj)
+        self.onCreated = onCreated
+        title = lib.isEmpty ? "Nová knižnica" : (proj.isEmpty ? "Nový projekt" : "Nová sekvencia")
+    }
 
     var body: some View {
         NavigationView {
             Form {
-                Section(footer: Text("Mac najprv uloží projekt, ktorý má otvorený, potom založí a uloží nový. Súbor sa bude volať SEKVENCIA_VÝROBNÝDEŇ_PROJEKT.")) {
-                    TextField("Názov projektu", text: $project)
-                    TextField("Sekvencia", text: $sequence)
-                    TextField("Výrobný deň (napr. DEN01)", text: $day)
+                Section(footer: Text("Mac najprv uloží to, čo má otvorené, potom založí a otvorí novú sekvenciu.")) {
+                    TextField("Knižnica (napr. HOTEL SK)", text: $lib)
+                    TextField("Projekt (napr. Epizóda 3)", text: $proj)
+                    TextField("Sekvencia (napr. SEQ01)", text: $seq)
                 }
                 if let e = error { Section { Text(e).foregroundColor(.orange).font(.footnote) } }
             }
-            .navigationTitle("Nový projekt")
+            .navigationTitle(title)
             .navigationBarTitleDisplayMode(.inline)
             .toolbar {
                 ToolbarItem(placement: .cancellationAction) { Button("Zrušiť") { dismiss() } }
@@ -328,11 +430,10 @@ struct NewProjectView: View {
                     if busy { ProgressView() } else {
                         Button("Založiť") { Task { await create() } }
                             .bold()
-                            .disabled(project.trimmingCharacters(in: .whitespaces).isEmpty && sequence.trimmingCharacters(in: .whitespaces).isEmpty)
+                            .disabled(lib.trimmingCharacters(in: .whitespaces).isEmpty)
                     }
                 }
             }
-            .onAppear { if project.isEmpty { project = store.project } }
         }
         .preferredColorScheme(.dark)
     }
@@ -343,13 +444,13 @@ struct NewProjectView: View {
         let t = { (s: String) in s.trimmingCharacters(in: .whitespaces) }
         do {
             let r: ActionResult = try await store.macAPI("POST", "/api/projects/new",
-                body: ["project": t(project), "sequence": t(sequence), "day": t(day), "by": store.myName])
+                body: ["project": t(lib), "sequence": t(proj), "day": t(seq), "by": store.myName])
             if r.ok {
                 UINotificationFeedbackGenerator().notificationOccurred(.success)
                 dismiss()
                 onCreated()
             } else {
-                error = r.error ?? "Projekt sa nepodarilo založiť."
+                error = r.error ?? "Nepodarilo sa založiť."
             }
         } catch {
             self.error = error.localizedDescription
