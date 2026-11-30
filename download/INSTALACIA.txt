@@ -255,3 +255,8 @@ KĽÚČENKA A MAZANIE PREPISU (od 1.18.7)
   Groq kľúč (prípadne iné) treba po tejto aktualizácii RAZ zadať znova (Živý prepis › ⚙).
 - Kôš v hlavičke stĺpca Živý prepis vymaže celý prepis – tohto dňa alebo všetkých dní v knižnici.
   Zápisy v logu sa nezmenia.
+
+VEĽKOSŤ PANELU PREPISU (od 1.18.9)
+- Bočný panel Živý prepis má nastaviteľnú šírku – ťahajte jeho ľavý okraj (v úzkom okne horný okraj
+  a mení sa výška). Veľkosť sa zapamätá; dvojklik na okraj vráti pôvodnú.
+- Samostatné okno prepisu: ZAPÍSAŤ TC je hneď vedľa timecodu a nikdy nevypadne za okraj okna.

@@ -1675,6 +1675,36 @@ $('trClearBtn').addEventListener('click', async () => {
   status(r === 1 ? 'Prepis vymazaný vo všetkých dňoch knižnice.' : 'Prepis tohto dňa vymazaný.');
   LOG('info', 'prepis', r === 1 ? 'vymazaný celý prepis knižnice' : 'vymazaný prepis dňa');
 });
+// ---------- resizable transcript panel ----------
+(() => {
+  const panel = $('aiPanel'), work = document.querySelector('.work'), split = $('aiSplit');
+  const get = (k) => { try { return Number(localStorage.getItem(k)) || 0; } catch (_) { return 0; } };
+  const put = (k, v) => { try { if (v) localStorage.setItem(k, String(Math.round(v))); else localStorage.removeItem(k); } catch (_) {} };
+  const stacked = () => getComputedStyle(work).flexDirection === 'column';
+  function apply() {
+    const st = stacked();
+    work.classList.toggle('stacked', st);
+    const w = get('aiPanelW'), h = get('aiPanelH');
+    if (st) { panel.style.width = ''; panel.style.height = h ? Math.max(120, Math.min(work.clientHeight * 0.75, h)) + 'px' : ''; }
+    else { panel.style.height = ''; panel.style.width = w ? Math.max(260, Math.min(window.innerWidth * 0.65, w)) + 'px' : ''; }
+  }
+  let drag = null;
+  split.addEventListener('mousedown', (e) => {
+    e.preventDefault();
+    const r = panel.getBoundingClientRect();
+    drag = { st: stacked(), x: e.clientX, y: e.clientY, w: r.width, h: r.height };
+    split.classList.add('drag'); document.body.classList.add('resizing'); document.body.classList.toggle('rows', drag.st);
+  });
+  window.addEventListener('mousemove', (e) => {
+    if (!drag) return;
+    if (drag.st) put('aiPanelH', drag.h - (e.clientY - drag.y)); else put('aiPanelW', drag.w - (e.clientX - drag.x));
+    apply(); if (typeof fitTc === 'function') fitTc();
+  });
+  window.addEventListener('mouseup', () => { if (!drag) return; drag = null; split.classList.remove('drag'); document.body.classList.remove('resizing', 'rows'); });
+  split.addEventListener('dblclick', () => { put(stacked() ? 'aiPanelH' : 'aiPanelW', 0); apply(); });
+  window.addEventListener('resize', apply);
+  apply();
+})();
 function renderColSug() {
   const list = suggestions.filter((x) => x.state === 'new').sort((a, b) => b.f - a.f);
   $('colSug').classList.remove('hidden');

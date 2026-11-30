@@ -478,7 +478,7 @@ h2 > svg.ico, h3 > svg.ico{width:1em;height:1em;margin-right:.4em;opacity:.85}
   .quick-wrap .quick{grid-auto-rows:26px;height:auto}
 }
 @media (max-width: 680px) {
-  .ai-panel{height:36% !important}
+  .ai-panel{height:36%}
   .col-sug:has(.col-sug-empty){display:none}
   .col-note textarea{min-height:0;height:38px}
 }
@@ -486,3 +486,11 @@ h2 > svg.ico, h3 > svg.ico{width:1em;height:1em;margin-right:.4em;opacity:.85}
 .quick-wrap .quick.dense{grid-auto-rows:30px;height:auto;align-content:center;gap:4px}
 .quick-wrap .quick.dense .qbtn{height:30px;min-height:30px;font-size:11px;padding:0 5px;border-radius:6px}
 .quick-wrap .quick.dense .qbtn kbd{font-size:8px;top:1px;right:3px}
+
+/* resizable transcript panel (drag its edge; double-click = default) */
+.ai-panel{position:relative}
+.ai-split{position:absolute;left:-4px;top:0;bottom:0;width:8px;cursor:col-resize;z-index:5}
+.ai-split:hover,.ai-split.drag{background:rgba(10,132,255,.35)}
+.work.stacked .ai-split{left:0;right:0;top:-4px;bottom:auto;width:auto;height:8px;cursor:row-resize}
+body.resizing{user-select:none;cursor:col-resize}
+body.resizing.rows{cursor:row-resize}

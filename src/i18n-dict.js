@@ -366,6 +366,7 @@
     'napr. HOTEL SK – Epizóda 3': 'e.g. HOTEL SK – Episode 3',
     'Nastavenia uložené.': 'Settings saved.',
     'Ukladá sa automaticky': 'Saves automatically',
+    'Ťahaním zmeníte veľkosť panelu prepisu · dvojklik = pôvodná veľkosť': 'Drag to resize the transcript panel · double-click = default size',
     'Vymazať celý prepis (tohto dňa alebo všetkých dní)': 'Delete the whole transcript (this day or all days)',
     'Vymazať živý prepis?': 'Delete the live transcript?',
     'Tento deň': 'This day',

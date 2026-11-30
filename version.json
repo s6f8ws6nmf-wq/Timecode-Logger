@@ -1,6 +1,6 @@
 {
-  "version": "1.18.8",
-  "notes": "• Oprava: živý prepis sa dal po aktualizácii spustiť len so zadaným Groq kľúčom – teraz sa bez kľúča spustí zadarmo cez Apple\n• Bez otázok na kľúčenku, kôš na vymazanie prepisu (z 1.18.7)",
+  "version": "1.18.9",
+  "notes": "• Panel Živý prepis: veľkosť nastavíte ťahaním okraja (zapamätá sa, dvojklik = pôvodná)\n• Samostatné okno prepisu: ZAPÍSAŤ TC vedľa timecodu, už nie za okrajom okna\n• Prepis sa spustí aj bez Groq kľúča (cez Apple)",
   "zip": {
     "x64": "https://media.githubusercontent.com/media/s6f8ws6nmf-wq/Timecode-Logger/main/download/Timecode-Logger-Intel.zip",
     "arm64": "https://media.githubusercontent.com/media/s6f8ws6nmf-wq/Timecode-Logger/main/download/Timecode-Logger-AppleSilicon.zip"

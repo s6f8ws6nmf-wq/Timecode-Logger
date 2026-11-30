@@ -95,6 +95,28 @@ h3 > svg.ico, h4 > svg.ico{width:1em;height:1em;margin-right:.35em}
 .ln-del{position:absolute;right:4px;top:4px;display:none;padding:2px 5px;background:transparent;border:none;color:var(--muted);cursor:pointer}
 .ln:hover .ln-del{display:block}
 .ln-del:hover{color:#ff453a}
+/* header must always fit: ZAPÍSAŤ TC never goes past the window edge (1.18.9) */
+.top{flex-wrap:wrap;row-gap:6px;min-width:0}
+.top > div:first-child{min-width:0;flex:0 1 auto}
+.top .names{white-space:nowrap;overflow:hidden;text-overflow:ellipsis;max-width:42vw}
+.top .grow{flex:1 1 0;min-width:0}
+.top button{flex:none}
+.tc{font-size:min(36px,7.5vw)}
+.log{padding:8px 14px;font-size:15px}
+.log small{display:block;font-size:9px;font-weight:600;opacity:.8}
+@media (max-width: 900px) {
+  #aiBtn .ico-t{display:none}
+  #aiBtn svg.ico{margin-right:0}
+}
+@media (max-width: 700px) {
+  .top{gap:6px;padding:6px 8px}
+}
+/* ZAPÍSAŤ TC sits right next to the timecode; the other buttons follow and wrap if needed */
+.top > div:first-child{order:0}
+.top .log{order:1}
+.top .beta{order:2}
+.top .grow{order:3}
+.top > button:not(.log){order:4}
 </style>
 </head>
 <body>
@@ -105,7 +127,7 @@ h3 > svg.ico, h4 > svg.ico{width:1em;height:1em;margin-right:.35em}
   </div>
   <span class="beta" title="Živý prepis je v beta verzii – môže obsahovať chyby">BETA</span>
   <div class="grow"></div>
-  <button id="aiBtn" data-i="play">Spustiť prepis</button>
+  <button id="aiBtn" data-i="play" title="Spustiť / zastaviť živý prepis"><span class="ico-t">Spustiť prepis</span></button>
   <button id="sideBtn" class="on" title="Zobraziť / skryť návrhy AI" data-i="sparkles"></button>
   <button id="tileBtn" title="Rozložiť: hlavné okno vľavo, Živý prepis vpravo" data-i="split"></button>
   <button id="pinBtn" class="on" title="Okno vždy navrchu" data-i="pin"></button>
