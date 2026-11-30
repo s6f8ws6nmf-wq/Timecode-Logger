@@ -453,7 +453,7 @@ const mapTranscript = (list) => (list || []).filter((t) => parseTc(t.tc) !== nul
 const mapSuggestions = (list) => (list || []).filter((x) => parseTc(x.tc) !== null).map((x) => ({ id: aiNextId++, f: parseTc(x.tc), tc: x.tc, kind: x.kind || 'iné', note: x.note || '', state: x.state || 'new' }));
 function nextDayLabel(q) {
   const nums = (q ? q.days : []).map((d) => { const m = /(\d+)\s*$/.exec(d.label || ''); return m ? Number(m[1]) : -1; });
-  return 'Deň ' + (nums.length ? Math.max(...nums) + 1 : 0);
+  return (window.I18N && I18N.lang === 'en' ? 'Day ' : 'Deň ') + (nums.length ? Math.max(...nums) + 1 : 0);
 }
 function newDayObj(q, label, date) { return { id: rid(), label: label || nextDayLabel(q), date: date || todayIso(), created: new Date().toISOString(), entries: [], transcript: [], suggestions: [] }; }
 function newSeqObj(name) { const q = { id: rid(), name: name || 'Sekvencia', created: new Date().toISOString(), days: [] }; q.days.push(newDayObj(q)); return q; }
@@ -711,6 +711,7 @@ function openSettings() {
   $('setSrc').value = aiPrefs.source || 'mic';
   $('setEngine').value = aiPrefs.engine || 'apple';
   $('setAutoLog').checked = aiPrefs.autoLog === '1';
+  $('setLang').value = (window.I18N && I18N.lang) || 'sk';
   $('setModal').classList.remove('hidden');
 }
 function closeSettings() { $('setModal').classList.add('hidden'); }
@@ -726,6 +727,7 @@ $('setOk').addEventListener('click', () => {
   const src = $('setSrc').value, eng = $('setEngine').value, auto = $('setAutoLog').checked ? '1' : '';
   const restart = aiS.running && (src !== (aiPrefs.source || 'mic') || eng !== (aiPrefs.engine || 'apple'));
   aiPrefs.source = src; aiPrefs.engine = eng; aiPrefs.autoLog = auto; saveAiPrefs();
+  if (window.I18N && $('setLang').value !== I18N.lang) window.api.setLang($('setLang').value);
   closeSettings(); twPush();
   status('Nastavenia uložené.');
   if (restart) aiStart();

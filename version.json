@@ -1,6 +1,6 @@
 {
-  "version": "1.14.1",
-  "notes": "• Nové monochromatické ikony v štýle Apple namiesto farebných emoji\n• Timecode sa prispôsobuje šírke okna – vždy vyplní celý panel\n• Nastavenia (⌘,), vstavaný mikrofón so zapisovaním viet, import TXT (z 1.14.0)",
+  "version": "1.15.0",
+  "notes": "• Aplikácia aj v angličtine – jazyk prepnete v Nastaveniach (⌘,) / English – switch the language in Settings\n• Monochromatické ikony a timecode podľa šírky okna (z 1.14.1)",
   "zip": {
     "x64": "https://media.githubusercontent.com/media/s6f8ws6nmf-wq/Timecode-Logger/main/download/Timecode-Logger-Intel.zip",
     "arm64": "https://media.githubusercontent.com/media/s6f8ws6nmf-wq/Timecode-Logger/main/download/Timecode-Logger-AppleSilicon.zip"

@@ -208,6 +208,10 @@
     <p class="hint">Klávesy 1–9 zapíšu timecode so štítkom v tomto poradí.</p>
     <div id="setLabels" class="set-labels"></div>
     <div class="set-row"><button id="setLabelAdd" class="small" data-i="plus">Pridať štítok</button><button id="setLabelReset" class="small">Obnoviť predvolené</button></div>
+    <h3>Jazyk a timecode</h3>
+    <label class="set-field"><span>Jazyk aplikácie</span><select id="setLang">
+      <option value="sk">Slovenčina</option>
+      <option value="en">English</option></select></label>
     <h3>Živý prepis <span class="beta">BETA</span></h3>
     <label class="set-field"><span>Zdroj zvuku</span><select id="setSrc">
       <option value="mic">Vstavaný mikrofón Macu</option>
@@ -244,6 +248,8 @@
     <p class="hint">Knižnica sa ukladá automaticky. Staré projekty (.tclog) môžete potom importovať cez Súbor › Importovať starý projekt.</p>
   </div>
 </div>
+<script src="i18n-dict.js"></script>
+<script src="i18n.js"></script>
 <script src="icons.js"></script>
 <script src="renderer.js"></script>
 </body>

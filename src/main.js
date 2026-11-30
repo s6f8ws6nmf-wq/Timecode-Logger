@@ -12,6 +12,42 @@ let ocr = null;
 const log = createLogger(app.getPath('logs'));
 process.on('uncaughtException', (e) => { log.error('main', 'uncaughtException: ' + (e && e.stack || e)); });
 process.on('unhandledRejection', (e) => { log.error('main', 'unhandledRejection: ' + (e && e.stack || e)); });
+const I18N = require('./i18n-dict');
+// ---- app language (sk / en): saved in userData, menus and native dialogs follow it ----
+const prefsFile = () => path.join(app.getPath('userData'), 'prefs.json');
+let prefs = {};
+try { prefs = JSON.parse(fs.readFileSync(prefsFile(), 'utf8')) || {}; } catch (_) {}
+const savePrefs = () => { try { fs.writeFileSync(prefsFile(), JSON.stringify(prefs)); } catch (_) {} };
+const L = () => (prefs.lang === 'en' ? 'en' : 'sk');
+const tr = (s) => (L() === 'en' ? I18N.tr(s) : s);
+function trOpts(o) {
+  if (!o || typeof o !== 'object') return o;
+  const c = { ...o };
+  for (const k of ['title', 'message', 'detail', 'buttonLabel']) if (typeof c[k] === 'string') c[k] = tr(c[k]);
+  if (Array.isArray(c.buttons)) c.buttons = c.buttons.map(tr);
+  if (Array.isArray(c.filters)) c.filters = c.filters.map((f) => ({ ...f, name: tr(f.name) }));
+  return c;
+}
+for (const fn of ['showMessageBox', 'showSaveDialog', 'showOpenDialog']) {
+  const orig = dialog[fn].bind(dialog);
+  dialog[fn] = (a, b) => (b === undefined ? orig(trOpts(a)) : orig(a, trOpts(b)));
+}
+{ const orig = dialog.showErrorBox.bind(dialog); dialog.showErrorBox = (t, c) => orig(tr(t), tr(c)); }
+function trMenu(items) {
+  return items.map((it) => {
+    const c = { ...it };
+    if (typeof c.label === 'string') c.label = tr(c.label);
+    if (Array.isArray(c.submenu)) c.submenu = trMenu(c.submenu);
+    return c;
+  });
+}
+ipcMain.on('get-lang', (e) => { e.returnValue = L(); });
+ipcMain.handle('set-lang', (_e, l) => {
+  prefs.lang = l === 'en' ? 'en' : 'sk'; savePrefs();
+  buildMenu();
+  for (const w of BrowserWindow.getAllWindows()) w.webContents.send('lang', L());
+  return L();
+});
 const { createPhoneServer } = require('./phone-server');
 const { createAppleSpeech } = require('./apple-speech');
 const { createRelay } = require('./relay');
@@ -125,7 +161,7 @@ function buildMenu() {
       ]
     }
   ];
-  Menu.setApplicationMenu(Menu.buildFromTemplate(template));
+  Menu.setApplicationMenu(Menu.buildFromTemplate(trMenu(template)));
 }
 
 function createWindow() {
@@ -274,13 +310,13 @@ const exportItems = (scope, pick) => EXPORT_FORMATS.map((f) => (f ? { label: f[1
 ipcMain.handle('marker-menu', (_e, { x, y, day, seq }) => new Promise((resolve) => {
   let picked = null;
   const pick = (v) => { picked = v; };
-  const m = Menu.buildFromTemplate([
+  const m = Menu.buildFromTemplate(trMenu([
     { label: `Tento deň${day ? ' (' + day + ')' : ''}`, enabled: false },
     ...exportItems('day', pick),
     { type: 'separator' },
     { label: `Celá sekvencia${seq ? ' (' + seq + ')' : ''} – súbor za každý deň`, submenu: exportItems('seq', pick) },
     { label: 'Celá knižnica – priečinok za každú sekvenciu', submenu: exportItems('lib', pick) }
-  ]);
+  ]));
   m.popup({ window: win, x: Math.round(x), y: Math.round(y), callback: () => setTimeout(() => resolve(picked), 0) });
 }));
 
