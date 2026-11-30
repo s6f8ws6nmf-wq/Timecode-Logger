@@ -1,6 +1,6 @@
 {
-  "version": "1.18.1",
-  "notes": "• Rýchle tlačidlá: rovnaká veľkosť, pravidelná mriežka, vyplnia priestor\n• Návrhy AI (Groq) vo vlastnej sekcii bočného panela Živý prepis\n• Mazanie viet prepisu (×)",
+  "version": "1.18.2",
+  "notes": "• Rýchle tlačidlá rovnako veľké v pravidelnej mriežke, návrhy AI (Groq) vo vlastnej sekcii bočného panela\n• Ceruzka pri výrobnom dni má rovnakú veľkosť ako rolovacie menu",
   "zip": {
     "x64": "https://media.githubusercontent.com/media/s6f8ws6nmf-wq/Timecode-Logger/main/download/Timecode-Logger-Intel.zip",
     "arm64": "https://media.githubusercontent.com/media/s6f8ws6nmf-wq/Timecode-Logger/main/download/Timecode-Logger-AppleSilicon.zip"
