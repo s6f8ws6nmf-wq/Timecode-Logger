@@ -1105,6 +1105,12 @@ if (ltcPrefs.auto) setTimeout(() => startLtc(), 600);
 
 // ---------- AI: speech-to-text of the programme mix + suggested log entries ----------
 const aiPrefs = (() => { try { return JSON.parse(localStorage.getItem('aiPrefs') || '{}'); } catch (_) { return {}; } })();
+// 1.13: the free Apple engine replaces the slow offline one as the default (once; the user can switch back in ⚙)
+if (!aiPrefs.appleDefault) {
+  if (!aiPrefs.engine || aiPrefs.engine === 'local') aiPrefs.engine = 'apple';
+  aiPrefs.appleDefault = true;
+  try { localStorage.setItem('aiPrefs', JSON.stringify(aiPrefs)); } catch (_) {}
+}
 function saveAiPrefs() { try { localStorage.setItem('aiPrefs', JSON.stringify(aiPrefs)); } catch (_) {} }
 let transcript = [];    // { id, f, tc, text, isNew, logged }
 let suggestions = [];   // { id, f, tc, kind, note, state: 'new'|'accepted'|'dismissed' }
@@ -1162,16 +1168,21 @@ async function aiRefreshStatus() {
 async function aiStart() {
   aiStop(true);
   const st = await aiRefreshStatus();
-  const engine = aiPrefs.engine || 'local';
+  const engine = aiPrefs.engine || 'apple';
   if (engine === 'groq' && (!st || !st.hasGroq)) { setAiState('Chýba Groq kľúč (zadarmo) – zadajte ho v ⚙', 'err'); return; }
   if (engine === 'openai' && (!st || !st.hasOpenAI)) { setAiState(st && st.keyErr ? 'OpenAI kľúč sa nedá načítať z kľúčenky – zadajte ho znova v ⚙' : 'Chýba OpenAI kľúč – zadajte ho v ⚙, alebo prepnite na bezplatný prepis', 'err'); return; }
+  if (engine === 'apple') {
+    setAiState('Pripravujem prepis od Apple… (prvýkrát sa macOS opýta na povolenie)', 'wait');
+    const r = await window.api.applePrepare();
+    if (!r.ok) { setAiState(r.error, 'err'); return; }
+  }
   if (engine === 'local') {
     const model = aiPrefs.model || 'base';
     setAiState('Pripravujem offline prepis…', 'wait');
     const r = await window.api.localPrepare(model);
     if (!r.ok) { setAiState(r.error, 'err'); return; }
   }
-  LOG('info', 'prepis', `štart: zdroj=${aiPrefs.source || 'input'} prepis=${aiPrefs.engine || 'local'} model=${aiPrefs.model || 'base'}` + (aiPrefs.source === 'inferno' ? ` dante=${aiPrefs.danteHost || '192.168.10.122'}:${aiPrefs.dantePort || 5100} kanál ${aiPrefs.danteChannel || 1}` : ''));
+  LOG('info', 'prepis', `štart: zdroj=${aiPrefs.source || 'input'} prepis=${aiPrefs.engine || 'apple'} model=${aiPrefs.model || 'base'}` + (aiPrefs.source === 'inferno' ? ` dante=${aiPrefs.danteHost || '192.168.10.122'}:${aiPrefs.dantePort || 5100} kanál ${aiPrefs.danteChannel || 1}` : ''));
   aiS.sent = 0; aiS.done = 0; aiS.lastAudioAt = Date.now(); aiS.lastSpeechAt = Date.now(); aiS.startedAt = Date.now();
   if (aiPrefs.source === 'inferno') {
     const host = aiPrefs.danteHost || '192.168.10.122', port = Number(aiPrefs.dantePort) || 5100;
@@ -1237,7 +1248,7 @@ function aiOnBlock(m) {
   const speaking = m.rms > Math.max(0.0025, aiS.noise * 3);   // low floor: mic-level jack / quiet desk feeds
   if (speaking) { aiS.speech += 100; aiS.silence = 0; aiS.lastSpeechAt = Date.now(); } else aiS.silence += 100;
   const dur = aiS.chunkLen / 16;   // ms
-  const groq = (aiPrefs.engine || 'local') === 'groq';   // free tier counts requests (min. 10 s each) → longer chunks
+  const groq = (aiPrefs.engine || 'apple') === 'groq' || (aiPrefs.engine || 'apple') === 'apple';   // per-request limits → longer chunks
   if ((dur >= (groq ? 8000 : 4000) && aiS.silence >= 300) || dur >= (groq ? 15000 : 12000)) aiCut();
   else if (!aiS.speech && dur >= 3000) { aiS.chunk = []; aiS.chunkLen = 0; }   // drop leading silence
 }
@@ -1263,7 +1274,7 @@ async function aiPump() {
   while (aiS.queue.length && aiS.busy < 2) {
     const job = aiS.queue.shift(); aiS.busy++; aiS.sent = (aiS.sent || 0) + 1; aiShowCounts();
     const prompt = [projectName(), sequenceName(), ...transcript.slice(-4).map((t) => t.text)].filter(Boolean).join(' ');
-    window.api.aiTranscribe({ wav: job.wav, prompt, language: 'sk', engine: aiPrefs.engine || 'local' }).then((r) => {
+    window.api.aiTranscribe({ wav: job.wav, prompt, language: 'sk', engine: aiPrefs.engine || 'apple' }).then((r) => {
       if (r && r.rtf) aiS.rtf = r.rtf;
       aiS.busy--;
       if (!r.ok) {
@@ -1324,8 +1335,8 @@ setInterval(async () => {
 function aiShowCounts() {
   if (!aiS.running) return;
   const src = aiPrefs.source === 'aes67' ? 'Dante/AES67' : aiPrefs.source === 'inferno' ? 'Dante' : 'zvukový vstup';
-  const eng = { local: 'offline', groq: 'Groq', openai: 'OpenAI' }[aiPrefs.engine || 'local'] || 'offline';
-  const slow = (aiPrefs.engine || 'local') === 'local' && aiS.rtf && aiS.rtf > 0.9 && (aiS.sent - aiS.done) > 1 ? ' · ⚠ Mac nestíha – v ⚙ zvoľte prepis „Zadarmo cez internet (Groq)“' : '';
+  const eng = { apple: 'Apple', local: 'offline', groq: 'Groq', openai: 'OpenAI' }[aiPrefs.engine || 'apple'] || 'Apple';
+  const slow = (aiPrefs.engine || 'apple') === 'local' && aiS.rtf && aiS.rtf > 0.9 && (aiS.sent - aiS.done) > 1 ? ' · ⚠ Mac nestíha – v ⚙ zvoľte prepis „Zadarmo – Apple“' : '';
   setAiState(`Počúvam (${src}, prepis ${eng}) · odoslané ${aiS.sent || 0} · prepísané ${aiS.done || 0} · viet ${transcript.length}${slow}`, slow ? 'wait' : 'locked');
 }
 // watchdog: tell the user why nothing appears
@@ -1484,7 +1495,7 @@ function twPush() {
       active: act ? { uid: act.uid, tc: act.tc, label: act.label || '', note: act.note || '' } : null,
       recent: entries.slice(-8).reverse().map((e) => ({ uid: e.uid, tc: e.tc, label: e.label || '', note: e.note || '' })),
       suggestions: suggestions.filter((s) => s.state !== 'dismissed').slice(-150).map(({ id, tc, f, kind, note, state }) => ({ id, tc, f, kind, note, state })),
-      keys: aiKeyState, prefs: { deviceId: aiPrefs.deviceId || '', channel: aiPrefs.channel || 'mix', focus: aiPrefs.focus || '', source: aiPrefs.source || 'input', aes: aiPrefs.aes || null, aesChannel: aiPrefs.aesChannel || '1', danteHost: aiPrefs.danteHost || '192.168.10.122', dantePort: aiPrefs.dantePort || '5100', danteChannel: aiPrefs.danteChannel || '1', engine: aiPrefs.engine || 'local', model: aiPrefs.model || 'base' }, local: aiLocal
+      keys: aiKeyState, prefs: { deviceId: aiPrefs.deviceId || '', channel: aiPrefs.channel || 'mix', focus: aiPrefs.focus || '', source: aiPrefs.source || 'input', aes: aiPrefs.aes || null, aesChannel: aiPrefs.aesChannel || '1', danteHost: aiPrefs.danteHost || '192.168.10.122', dantePort: aiPrefs.dantePort || '5100', danteChannel: aiPrefs.danteChannel || '1', engine: aiPrefs.engine || 'apple', model: aiPrefs.model || 'base' }, local: aiLocal
     });
   }, 80);
 }

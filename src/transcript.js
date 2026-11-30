@@ -144,11 +144,13 @@ function showSrc() {
   if (v === 'aes67') loadAes();
 }
 function showEngine() {
-  const paid = $('engine').value === 'openai', groq = $('engine').value === 'groq';
+  const paid = $('engine').value === 'openai', groq = $('engine').value === 'groq', apple = $('engine').value === 'apple';
   $('paidKeys').style.display = paid ? '' : 'none';
   $('groqKey').style.display = ''; $('groqHelp').style.display = '';   // Groq key also powers the free suggestions
-  $('modelRow').style.display = paid || groq ? 'none' : '';
-  $('privacy').firstChild.textContent = groq
+  $('modelRow').style.display = paid || groq || apple ? 'none' : '';
+  $('privacy').firstChild.textContent = apple
+    ? 'Prepis robí rozpoznávanie reči od Apple (ako diktovanie v Macu) – zadarmo, bez účtu. Zvuk sa posiela na servery Apple. Prvýkrát sa macOS opýta na povolenie. '
+    : groq
     ? 'Zvuk sa posiela na prepis do služby Groq (bezplatný účet). Kľúč sa ukladá šifrovane v kľúčenke macOS. '
     : paid
     ? 'Zvuk sa posiela na prepis do OpenAI (platené). Kľúče sa ukladajú šifrovane v kľúčenke macOS. '
@@ -156,7 +158,7 @@ function showEngine() {
 }
 function renderSettings() {
   if (st.prefs) {
-    if (document.activeElement !== $('engine')) $('engine').value = st.prefs.engine || 'local';
+    if (document.activeElement !== $('engine')) $('engine').value = st.prefs.engine || 'apple';
     if (document.activeElement !== $('model')) $('model').value = st.prefs.model || 'base';
     showEngine();
   }

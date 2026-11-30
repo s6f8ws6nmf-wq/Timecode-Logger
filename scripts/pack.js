@@ -3,7 +3,7 @@
 const { execSync } = require('child_process');
 const fs = require('fs');
 for (const arch of ['x64', 'arm64']) {
-  const extra = [`vendor/whisper/whisper-server-${arch}`, `vendor/cloudflared/cloudflared-${arch}`].filter((f) => fs.existsSync(f));
+  const extra = [`vendor/whisper/whisper-server-${arch}`, `vendor/cloudflared/cloudflared-${arch}`, 'vendor/speech/tcl-speech'].filter((f) => fs.existsSync(f));
   console.log(`[${arch}] bundling:`, extra.join(', ') || '(none)');
   const cmd = `npx electron-packager . "Timecode Logger" --platform=darwin --arch=${arch} --out=dist --overwrite ` +
     '--app-bundle-id=sk.timecodelogger.app --icon=build/icon.icns --extend-info=build/Info.extra.plist ' +

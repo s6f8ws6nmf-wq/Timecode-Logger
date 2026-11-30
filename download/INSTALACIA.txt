@@ -193,3 +193,10 @@ KNIŽNICA (od verzie 1.12.0) – nahrádza "Knižnica › Projekt › Sekvencia"
 
 NÁVRHY ZÁPISOV ZADARMO (od 1.12.0)
 - Stačí bezplatný Groq kľúč v okne Živý prepis › ⚙ (ten istý ako na prepis). Anthropic kľúč netreba.
+
+ŽIVÝ PREPIS ZADARMO, BEZ ÚČTU (od 1.13.0)
+- V okne Živý prepis › ⚙ › Prepis reči: "Zadarmo – Apple" (je predvolený). Používa rozpoznávanie reči
+  od Apple – to isté ako diktovanie v Macu. Netreba žiadny účet ani kľúč. Potrebuje internet.
+- Pri prvom spustení sa macOS opýta na "Rozpoznávanie reči" – kliknite OK.
+  Ak ste omylom zamietli: Systémové nastavenia › Bezpečnosť a súkromie › Súkromie › Rozpoznávanie reči.
+- Ak hlási "nedostupné": Systémové nastavenia › Klávesnica › Diktovanie › Zapnuté.

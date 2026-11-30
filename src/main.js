@@ -13,6 +13,7 @@ const log = createLogger(app.getPath('logs'));
 process.on('uncaughtException', (e) => { log.error('main', 'uncaughtException: ' + (e && e.stack || e)); });
 process.on('unhandledRejection', (e) => { log.error('main', 'unhandledRejection: ' + (e && e.stack || e)); });
 const { createPhoneServer } = require('./phone-server');
+const { createAppleSpeech } = require('./apple-speech');
 const { createRelay } = require('./relay');
 const { createAI } = require('./ai');
 const { createAes67 } = require('./aes67');
@@ -436,11 +437,18 @@ ipcMain.handle('aes67-start', (_e, cfg) => { getAes().start(cfg); return true; }
 ipcMain.handle('aes67-stop', () => { if (aes) aes.stop(); return true; });
 ipcMain.handle('aes67-stats', () => (aes ? aes.stats() : null));
 ipcMain.handle('ai-set-keys', (_e, keys) => { if (ai) ai.setKeys(keys || {}); return ai ? ai.status() : null; });
+let appleSpeech = null;
 ipcMain.handle('ai-transcribe', (_e, args) => {
+  if (args && args.engine === 'apple') return appleSpeech ? appleSpeech.transcribe(args) : { ok: false, error: 'Apple prepis nie je pripravený' };
   if (args && args.engine === 'local') return lw ? lw.transcribe(args) : { ok: false, error: 'Offline prepis nie je pripravený' };
   return ai ? ai.transcribe(args) : { ok: false, error: 'AI nie je pripravené' };
 });
 ipcMain.handle('local-status', () => (lw ? lw.status() : null));
+ipcMain.handle('apple-prepare', async () => {
+  const r = await appleSpeech.start();
+  if (!r.ok) log.error('prepis', 'Apple prepis: ' + r.error);
+  return r;
+});
 ipcMain.handle('local-prepare', async (_e, model) => {
   try {
     const m = lw.MODELS[model] ? model : 'base';
@@ -508,6 +516,7 @@ app.whenReady().then(async () => {
   createWindow();
   if (twCfg().open) setTimeout(openTranscriptWindow, 800);
   ai = createAI({ file: path.join(app.getPath('userData'), 'ai.json') });
+  appleSpeech = createAppleSpeech({ resourcesPath: process.resourcesPath, devVendorDir: path.join(__dirname, '..', 'vendor', 'speech'), log });
   lw = createLocalWhisper({ userData: app.getPath('userData'), resourcesPath: process.resourcesPath, devVendorDir: path.join(__dirname, '..', 'vendor', 'whisper'), fetchImpl: (u, o) => net.fetch(u, o), log });
   phone = createPhoneServer({
     tokenFile: path.join(app.getPath('userData'), 'phone.json'),
@@ -530,7 +539,7 @@ app.whenReady().then(async () => {
   app.on('activate', () => { if (BrowserWindow.getAllWindows().length === 0) createWindow(); });
 });
 
-app.on('window-all-closed', () => { if (share) share.stop(); if (phone) phone.stop(); if (relay) relay.stop(); if (lw) lw.stop(); app.quit(); });
+app.on('window-all-closed', () => { if (share) share.stop(); if (phone) phone.stop(); if (relay) relay.stop(); if (lw) lw.stop(); if (appleSpeech) appleSpeech.stop(); app.quit(); });
 app.on('will-quit', () => { if (lw) lw.stop(); if (share) share.stop(); });
 
 // ---- update check (GitHub) ----

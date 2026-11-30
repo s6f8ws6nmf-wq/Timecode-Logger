@@ -8,5 +8,7 @@
   <string>Timecode Logger prečíta timecode z displeja (Tentacle Timebar) cez kameru a zosynchronizuje sa.</string>
   <key>NSLocalNetworkUsageDescription</key>
   <string>Timecode Logger komunikuje s aplikáciou TC Logger v iPhone vo vašej sieti.</string>
+  <key>NSSpeechRecognitionUsageDescription</key>
+  <string>Timecode Logger prepisuje programový zvuk na text (živý prepis) pomocou rozpoznávania reči od Apple – zadarmo, bez účtu.</string>
 </dict>
 </plist>
