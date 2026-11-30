@@ -1,6 +1,16 @@
 'use strict';
 // Timecode Logger – iPhone companion (served by the Mac app on the local network)
-const FPS = 25, FRAME_MS = 40, DAY_MS = 86400000, DAY_FRAMES = 86400 * FPS;
+const DAY_MS = 86400000;
+// frame rate of the Mac library (state.fps): 23.976 … 60, drop-frame for 29.97/59.94 DF
+const RATES = { '23.976': [24, 24000 / 1001, 0, '23,976 fps'], '24': [24, 24, 0, '24 fps'], '25': [25, 25, 0, 'PAL 25 fps'], '29.97': [30, 30000 / 1001, 0, '29,97 fps NDF'],
+  '29.97df': [30, 30000 / 1001, 2, '29,97 fps DF'], '30': [30, 30, 0, '30 fps'], '48': [48, 48, 0, '48 fps'], '50': [50, 50, 0, '50 fps'],
+  '59.94': [60, 60000 / 1001, 0, '59,94 fps NDF'], '59.94df': [60, 60000 / 1001, 4, '59,94 fps DF'], '60': [60, 60, 0, '60 fps'] };
+let FPS = 25, FRAME_MS = 40, DROP = 0, DAY_FRAMES = 86400 * 25, RATE_LABEL = 'PAL 25 fps', rateId = '';
+function setRate(id) {
+  const r = RATES[id] || RATES['25']; if (id === rateId) return; rateId = id;
+  [FPS, , DROP, RATE_LABEL] = r; FRAME_MS = 1000 / r[1]; DAY_FRAMES = FPS * 86400 - DROP * (1440 - 144);
+  const el = document.getElementById('rateTag'); if (el) el.textContent = RATE_LABEL;
+}
 const $ = (id) => document.getElementById(id);
 const pad = (n) => String(n).padStart(2, '0');
 
@@ -15,6 +25,7 @@ let token = qs.get('t') || store.get('tcl_token', '');
 if (qs.get('t')) store.set('tcl_token', token);
 
 let state = store.get('tcl_state', { offsetMs: 0, labels: ['PTZ', 'CAM A', 'CAM B', 'CAM C', 'CAM D', 'IBA ZVUK'], entries: [], project: '', sequence: '', day: '', tzOffsetMin: new Date().getTimezoneOffset() });
+setRate(state.fps || '25');
 let clockDelta = store.get('tcl_delta', 0);     // Mac clock − iPhone clock (ms)
 let synced = false;
 let queue = store.get('tcl_queue', []);        // ops waiting to be delivered to the Mac
@@ -29,12 +40,18 @@ const api = (p) => `${p}${p.includes('?') ? '&' : '?'}t=${encodeURIComponent(tok
 // ---------- timecode ----------
 function framesToTc(f) {
   f = ((f % DAY_FRAMES) + DAY_FRAMES) % DAY_FRAMES;
+  if (DROP) { const per10 = FPS * 600 - 9 * DROP, perMin = FPS * 60 - DROP, d = Math.floor(f / per10), m = f % per10; f += 9 * DROP * d + (m > DROP ? DROP * Math.floor((m - DROP) / perMin) : 0); }
   const ff = f % FPS, s = Math.floor(f / FPS);
-  return `${pad(Math.floor(s / 3600))}:${pad(Math.floor(s / 60) % 60)}:${pad(s % 60)}:${pad(ff)}`;
+  return `${pad(Math.floor(s / 3600))}:${pad(Math.floor(s / 60) % 60)}:${pad(s % 60)}${DROP ? ';' : ':'}${pad(ff)}`;
+}
+function partsToFrames(h, m, s, f) {
+  if (DROP && s === 0 && f < DROP && m % 10 !== 0) f = DROP;
+  const mins = h * 60 + m;
+  return (mins * 60 + s) * FPS + f - DROP * (mins - Math.floor(mins / 10));
 }
 function tcToFrames(tc) {
-  const m = /^(\d\d):(\d\d):(\d\d):(\d\d)$/.exec(tc || '');
-  return m ? ((+m[1] * 60 + +m[2]) * 60 + +m[3]) * FPS + +m[4] : 0;
+  const m = /^(\d\d):(\d\d):(\d\d)[:;](\d\d)$/.exec(tc || '');
+  return m ? partsToFrames(+m[1], +m[2], +m[3], +m[4]) : 0;
 }
 // Same formula as the Mac app: Mac local time of day + manual offset.
 function currentFrames() {
@@ -129,7 +146,7 @@ function parseTcIn(s) {
   else { p = s.split(/[:;.,\s]/).filter(Boolean); if (p.length !== 4 || !p.every((x) => /^\d{1,2}$/.test(x))) return null; }
   const [h, m, sec, f] = p.map(Number);
   if (h > 23 || m > 59 || sec > 59 || f >= FPS) return null;
-  return ((h * 60 + m) * 60 + sec) * FPS + f;
+  return partsToFrames(h, m, sec, f);
 }
 function deleteEntry(u) {
   const pendingLog = queue.some((o) => o.type === 'log' && o.uid === u);
@@ -247,7 +264,7 @@ $('sheetDelete').addEventListener('click', () => {
 $('sheetTc').addEventListener('input', (ev) => ev.target.classList.toggle('bad', parseTcIn(ev.target.value) === null));
 document.querySelectorAll('.nudges button').forEach((b) => b.addEventListener('click', () => {
   const f = parseTcIn($('sheetTc').value); if (f === null) return;
-  $('sheetTc').value = framesToTc(f + Number(b.dataset.n)); $('sheetTc').classList.remove('bad');
+  const n = Number(b.dataset.n); $('sheetTc').value = framesToTc(f + (Math.abs(n) === 25 ? Math.sign(n) * FPS : n)); $('sheetTc').classList.remove('bad');
 }));
 $('sheet').addEventListener('click', (ev) => { if (ev.target.id === 'sheet') $('sheetSave').click(); });
 
@@ -274,7 +291,7 @@ function buildExport(kind, entriesIn, meta) {
   } else {
     const w = Math.max(0, ...list.map((e) => (e.label || '').length));
     text = [...(P.date ? [`Dátum: ${fmtDate(P.date)}`] : []), `Knižnica: ${P.project || ''}`, `Sekvencia: ${P.sequence || ''}`, `Výrobný deň: ${P.day || ''}`,
-      'Timecode: PAL 25 fps', `Počet záznamov: ${list.length}`, '-'.repeat(60),
+      `Timecode: ${RATE_LABEL}`, `Počet záznamov: ${list.length}`, '-'.repeat(60),
       ...list.map((e, i) => [String(i + 1).padStart(3, '0'), e.tc, ...(w ? [(e.label || '').padEnd(w)] : []), clean(e.note)].join('  ').trimEnd())].join('\n') + '\n';
     name += '.txt';
   }
@@ -329,6 +346,7 @@ function connect() {
       const labelsChanged = JSON.stringify(s.labels) !== JSON.stringify(state.labels);
       if (s.projectId && state.projectId && s.projectId !== state.projectId) { sentLogs = {}; deleted = []; store.set('tcl_deleted', deleted); }
       state = s;
+      setRate(s.fps || '25');
       const known = new Set((s.entries || []).map((e) => e.uid));
       for (const k of Object.keys(sentLogs)) if (known.has(k)) delete sentLogs[k];
       store.set('tcl_sent', sentLogs);

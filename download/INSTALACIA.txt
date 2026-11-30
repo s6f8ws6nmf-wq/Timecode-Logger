@@ -214,3 +214,12 @@ NASTAVENIA A MIKROFÓN (od 1.14.0)
 - Živý prepis štandardne počúva VSTAVANÝ MIKROFÓN Macu a každú rozpoznanú vetu rovno zapíše do logu
   ako nový zápis s timecodom. Spustíte ho tlačidlom ▶ Spustiť v stĺpci Živý prepis.
   Ak nechcete zapisovať každú vetu, vypnite to v Nastaveniach.
+
+SNÍMKOVÁ FREKVENCIA A JAZYK (od 1.16.0)
+- Nastavenia (⌘,) › Jazyk a timecode: jazyk aplikácie (Slovenčina / English) a snímková frekvencia
+  timecodu: 23,976 · 24 · 25 · 29,97 NDF · 29,97 DF · 30 · 48 · 50 · 59,94 NDF · 59,94 DF · 60 fps.
+- Frekvencia patrí knižnici (uloží sa do súboru .tclib). Rovnakú nastavte aj na kamerách a Tentacle.
+- Drop-frame timecode sa zobrazuje so stredníkom (10:00:00;00). Exporty (Avid, Premiere, Resolve EDL),
+  telefón, web aj iPhone aplikácia (1.6) sa riadia frekvenciou z Macu.
+- Pri 23,976 / 29,97 NDF / 59,94 NDF beží timecode o 0,1 % pomalšie ako hodiny (rovnako ako kamera);
+  "Čas dňa" ho zarovná s hodinami v okamihu stlačenia.

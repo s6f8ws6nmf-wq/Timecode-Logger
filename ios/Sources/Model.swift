@@ -39,6 +39,7 @@ struct MacState: Decodable {
     var sequence: String?
     var day: String?
     var date: String?
+    var fps: String?
     var projectId: String?
     var tzOffsetMin: Int?
     var now: Double?
@@ -86,17 +87,41 @@ struct Connection: Codable, Identifiable, Equatable {
 /// The pre-1.2 single pairing (migrated to a Connection on first start).
 struct LegacyPairing: Codable { var hosts: [String]; var token: String; var topic: String; var key: String }
 
-// MARK: - Timecode (PAL 25)
+// MARK: - Timecode (frame rate of the Mac library: 23.976 … 60, drop-frame for 29.97 / 59.94 DF)
 
 enum TC {
-    static let fps = 25
-    static let dayFrames = 86400 * 25
-    static func string(_ frames: Int) -> String {
-        let f = ((frames % dayFrames) + dayFrames) % dayFrames
-        let ff = f % fps, s = f / fps
-        return String(format: "%02d:%02d:%02d:%02d", s / 3600, (s / 60) % 60, s % 60, ff)
+    static var fps = 25                       // frames per timecode second
+    static var realFps = 25.0                 // frames per wall-clock second
+    static var drop = 0                       // frames dropped per minute (DF)
+    static var label = "PAL 25 fps"
+    static var dayFrames: Int { fps * 86400 - drop * (1440 - 144) }
+    static let rates: [String: (Int, Double, Int, String)] = [
+        "23.976": (24, 24000.0 / 1001, 0, "23,976 fps"), "24": (24, 24, 0, "24 fps"), "25": (25, 25, 0, "PAL 25 fps"),
+        "29.97": (30, 30000.0 / 1001, 0, "29,97 fps NDF"), "29.97df": (30, 30000.0 / 1001, 2, "29,97 fps DF"), "30": (30, 30, 0, "30 fps"),
+        "48": (48, 48, 0, "48 fps"), "50": (50, 50, 0, "50 fps"),
+        "59.94": (60, 60000.0 / 1001, 0, "59,94 fps NDF"), "59.94df": (60, 60000.0 / 1001, 4, "59,94 fps DF"), "60": (60, 60, 0, "60 fps")
+    ]
+    static func setRate(_ id: String) {
+        let r = rates[id] ?? rates["25"]!
+        fps = r.0; realFps = r.1; drop = r.2; label = r.3
     }
-    /// "10:00:05:12", "10.00.05.12" or digits only "10000512"
+    static func string(_ frames: Int) -> String {
+        var f = ((frames % dayFrames) + dayFrames) % dayFrames
+        if drop > 0 {
+            let per10 = fps * 600 - 9 * drop, perMin = fps * 60 - drop
+            let d = f / per10, m = f % per10
+            f += 9 * drop * d + (m > drop ? drop * ((m - drop) / perMin) : 0)
+        }
+        let ff = f % fps, s = f / fps
+        return String(format: "%02d:%02d:%02d", s / 3600, (s / 60) % 60, s % 60) + (drop > 0 ? ";" : ":") + String(format: "%02d", ff)
+    }
+    static func fromParts(_ h: Int, _ m: Int, _ s: Int, _ f: Int) -> Int {
+        var ff = f
+        if drop > 0 && s == 0 && ff < drop && m % 10 != 0 { ff = drop }
+        let mins = h * 60 + m
+        return (mins * 60 + s) * fps + ff - drop * (mins - mins / 10)
+    }
+    /// "10:00:05:12", "10:00:05;12", "10.00.05.12" or digits only "10000512"
     static func parse(_ s: String) -> Int? {
         let t = s.trimmingCharacters(in: .whitespaces)
         var p: [Int]
@@ -110,12 +135,12 @@ enum TC {
             p = parts.compactMap { Int($0) }
         }
         guard p.count == 4, p[0] < 24, p[1] < 60, p[2] < 60, p[3] < fps else { return nil }
-        return ((p[0] * 60 + p[1]) * 60 + p[2]) * fps + p[3]
+        return fromParts(p[0], p[1], p[2], p[3])
     }
     static func frames(_ tc: String) -> Int {
-        let p = tc.split(separator: ":").compactMap { Int($0) }
+        let p = tc.split(whereSeparator: { $0 == ":" || $0 == ";" }).compactMap { Int($0) }
         guard p.count == 4 else { return 0 }
-        return ((p[0] * 60 + p[1]) * 60 + p[2]) * fps + p[3]
+        return fromParts(p[0], p[1], p[2], min(p[3], fps - 1))
     }
 }
 
@@ -150,6 +175,7 @@ final class Store: ObservableObject {
     @Published var project = ""
     @Published var sequence = ""
     @Published var day = ""
+    @Published var fpsId = "25"                      // frame rate of the Mac library
     @Published var date = ""                         // yyyy-MM-dd of the shoot day open on the Mac
     @Published var macProjectId = ""                 // id of the sequence open on the Mac (phone notes are kept per sequence)
     @Published var macEntries: [Entry] = []          // the Mac's table (direct connection)
@@ -225,7 +251,7 @@ final class Store: ObservableObject {
         guard let d = UserDefaults.standard.data(forKey: "tcl." + k) else { return nil }
         return try? JSONDecoder().decode(T.self, from: d)
     }
-    struct SavedState: Codable { var offsetMs: Double?; var labels: [String]?; var project: String?; var sequence: String?; var day: String?; var tzOffsetMin: Int?; var clockDelta: Double?; var projectId: String? }
+    struct SavedState: Codable { var offsetMs: Double?; var labels: [String]?; var project: String?; var sequence: String?; var day: String?; var tzOffsetMin: Int?; var clockDelta: Double?; var projectId: String?; var fps: String? }
 
     private func loadConnectionState() {
         let s: SavedState? = activeId.flatMap { load("macState." + $0) }
@@ -233,6 +259,7 @@ final class Store: ObservableObject {
         labels = s?.labels ?? ["PTZ", "CAM A", "CAM B", "CAM C", "CAM D", "IBA ZVUK"]
         project = s?.project ?? ""; sequence = s?.sequence ?? ""; day = s?.day ?? ""
         macProjectId = s?.projectId ?? ""
+        fpsId = s?.fps ?? "25"; TC.setRate(fpsId)
         tzOffsetMin = s?.tzOffsetMin ?? TimeZone.current.secondsFromGMT() / -60
         clockDelta = s?.clockDelta ?? 0
         macEntries = []
@@ -241,7 +268,7 @@ final class Store: ObservableObject {
     }
     private func saveConnectionState() {
         guard let id = activeId else { return }
-        save("macState." + id, SavedState(offsetMs: offsetMs, labels: labels, project: project, sequence: sequence, day: day, tzOffsetMin: tzOffsetMin, clockDelta: clockDelta, projectId: macProjectId))
+        save("macState." + id, SavedState(offsetMs: offsetMs, labels: labels, project: project, sequence: sequence, day: day, tzOffsetMin: tzOffsetMin, clockDelta: clockDelta, projectId: macProjectId, fps: fpsId))
     }
 
     // MARK: connections
@@ -279,7 +306,7 @@ final class Store: ObservableObject {
         let local = macNow - Double(tzOffsetMin) * 60000
         let day = 86400000.0
         let ms = (local.truncatingRemainder(dividingBy: day) + day).truncatingRemainder(dividingBy: day)
-        let f = Int(floor((ms + offsetMs) / 40))
+        let f = Int(floor((ms + offsetMs) * TC.realFps / 1000))
         return ((f % TC.dayFrames) + TC.dayFrames) % TC.dayFrames
     }
 
@@ -395,7 +422,7 @@ final class Store: ObservableObject {
             var lines: [String] = []
             if !date.isEmpty { lines.append("Dátum: \(Fmt.day(date))") }
             lines += ["Knižnica: \(project)", "Sekvencia: \(sequence)", "Výrobný deň: \(day)"]
-            lines += ["Export: \(f.string(from: Date())) (iPhone)", "Timecode: PAL 25 fps", "Počet záznamov: \(list.count)", String(repeating: "-", count: 60)]
+            lines += ["Export: \(f.string(from: Date())) (iPhone)", "Timecode: \(TC.label)", "Počet záznamov: \(list.count)", String(repeating: "-", count: 60)]
             let w = list.map { $0.label.count }.max() ?? 0
             for (i, e) in list.enumerated() {
                 var parts = [String(format: "%03d", i + 1), e.tc]
@@ -579,6 +606,7 @@ final class Store: ObservableObject {
         if let v = s.sequence { sequence = v }
         if let v = s.day { day = v }
         if let v = s.date { date = v }
+        if let v = s.fps, v != fpsId { fpsId = v; TC.setRate(v) }
         if let v = s.projectId { macProjectId = v }
         if let v = s.tzOffsetMin { tzOffsetMin = v }
         saveConnectionState()

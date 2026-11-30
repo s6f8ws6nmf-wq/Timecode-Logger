@@ -2,9 +2,32 @@
 const LOG = (level, area, msg) => { try { window.api && window.api.log && window.api.log(level, area, msg); } catch (_) {} };
 window.addEventListener('error', (e) => LOG('error', 'ui', `${e.message} @ ${(e.filename || '').split('/').pop()}:${e.lineno}`));
 window.addEventListener('unhandledrejection', (e) => LOG('error', 'ui', 'promise: ' + (e.reason && (e.reason.stack || e.reason.message) || e.reason)));
-const FPS = 25;
-const FRAME_MS = 1000 / FPS;              // 40 ms
-const DAY_FRAMES = 24 * 3600 * FPS;
+// ---------- Frame rates (Settings › Language and timecode; stored in the library) ----------
+// nom = frames per timecode second, real = frames per wall-clock second, drop = drop-frame timecode
+const RATES = {
+  '23.976': { label: '23,976 fps', nom: 24, real: 24000 / 1001 },
+  '24': { label: '24 fps', nom: 24, real: 24 },
+  '25': { label: 'PAL 25 fps', nom: 25, real: 25 },
+  '29.97': { label: '29,97 fps NDF', nom: 30, real: 30000 / 1001 },
+  '29.97df': { label: '29,97 fps DF', nom: 30, real: 30000 / 1001, drop: true },
+  '30': { label: '30 fps', nom: 30, real: 30 },
+  '48': { label: '48 fps', nom: 48, real: 48 },
+  '50': { label: '50 fps', nom: 50, real: 50 },
+  '59.94': { label: '59,94 fps NDF', nom: 60, real: 60000 / 1001 },
+  '59.94df': { label: '59,94 fps DF', nom: 60, real: 60000 / 1001, drop: true },
+  '60': { label: '60 fps', nom: 60, real: 60 }
+};
+let RATE_ID = '25', RATE = RATES['25'];
+let FPS = 25, FRAME_MS = 40, DROP = 0, DAY_FRAMES = 24 * 3600 * 25;
+function setRate(id) {
+  RATE_ID = RATES[id] ? id : '25'; RATE = RATES[RATE_ID];
+  FPS = RATE.nom; FRAME_MS = 1000 / RATE.real;
+  DROP = RATE.drop ? (FPS === 60 ? 4 : 2) : 0;          // frames dropped per minute (except every 10th)
+  DAY_FRAMES = FPS * 86400 - DROP * (1440 - 144);
+  try { localStorage.setItem('tcRate', RATE_ID); } catch (_) {}
+  const el = document.getElementById('rateTag'); if (el) el.textContent = RATE.label;
+}
+try { setRate(localStorage.getItem('tcRate') || '25'); } catch (_) { setRate('25'); }
 
 const $ = (id) => document.getElementById(id);
 const pad = (n) => String(n).padStart(2, '0');
@@ -23,8 +46,25 @@ function currentFrames() {
 }
 function framesToTc(f) {
   f = ((f % DAY_FRAMES) + DAY_FRAMES) % DAY_FRAMES;
+  if (DROP) {                       // drop-frame: label numbers 00 and 01 (and 02, 03 at 59.94) are skipped each minute except every 10th
+    const per10 = FPS * 600 - 9 * DROP, perMin = FPS * 60 - DROP;
+    const d = Math.floor(f / per10), m = f % per10;
+    f += 9 * DROP * d + (m > DROP ? DROP * Math.floor((m - DROP) / perMin) : 0);
+  }
   const ff = f % FPS, s = Math.floor(f / FPS);
-  return `${pad(Math.floor(s / 3600))}:${pad(Math.floor(s / 60) % 60)}:${pad(s % 60)}:${pad(ff)}`;
+  return `${pad(Math.floor(s / 3600))}:${pad(Math.floor(s / 60) % 60)}:${pad(s % 60)}${DROP ? ';' : ':'}${pad(ff)}`;
+}
+// label parts → frame number (drop-frame aware)
+function tcPartsToFrames(h, m, s, f) {
+  if (DROP && s === 0 && f < DROP && m % 10 !== 0) f = DROP;          // labels that do not exist in DF
+  const mins = h * 60 + m;
+  return ((h * 60 + m) * 60 + s) * FPS + f - DROP * (mins - Math.floor(mins / 10));
+}
+// lenient: for timecodes from files / another frame rate (frames above the rate are clamped)
+function parseTcLoose(str) {
+  const p = String(str == null ? '' : str).trim().split(/[:;.,\s]/).filter(Boolean).map(Number);
+  if (p.length !== 4 || p.some((x) => !Number.isFinite(x))) return parseTc(str);
+  return tcPartsToFrames(Math.min(23, p[0]), Math.min(59, p[1]), Math.min(59, p[2]), Math.min(FPS - 1, p[3]));
 }
 // Accepts "HH:MM:SS:FF", "HH:MM:SS.FF", "HHMMSSFF", or shorter right-aligned digits.
 function parseTc(str) {
@@ -40,13 +80,20 @@ function parseTc(str) {
   }
   const [h, m, s, f] = parts.map(Number);
   if (h > 23 || m > 59 || s > 59 || f >= FPS) return null;
-  return ((h * 60 + m) * 60 + s) * FPS + f;
+  return tcPartsToFrames(h, m, s, f);
 }
 function saveOffset() {
   try { localStorage.setItem('tcOffsetMs', String(offsetMs)); } catch (_) {}
   updateSyncLabel();
   pushState();
   if (typeof twPush === 'function') twPush();
+}
+// "Čas dňa": timecode = clock. For 23,976 / 29,97 NDF / 59,94 NDF the timecode runs 0.1 % slower than the
+// clock (like a camera), so it is lined up with the clock at this moment.
+function syncTimeOfDay() {
+  if (RATE.real === RATE.nom || RATE.drop) { offsetMs = 0; saveOffset(); return; }
+  const d = new Date();
+  setTcNow(tcPartsToFrames(d.getHours(), d.getMinutes(), d.getSeconds(), Math.floor(d.getMilliseconds() / 1000 * FPS)));
 }
 function setTcNow(frames) {
   offsetMs = frames * FRAME_MS - msSinceMidnight();
@@ -297,7 +344,7 @@ function buildTxt() {
     `Sekvencia: ${sequenceName()}`,
     `Výrobný deň: ${shootDay()}`,
     `Export: ${d} ${pad(now.getHours())}:${pad(now.getMinutes())}`,
-    `Timecode: PAL 25 fps`,
+    `Timecode: ${RATE.label}`,
     `Počet záznamov: ${entries.length}`,
     '-'.repeat(60)
   ];
@@ -369,7 +416,7 @@ function buildPremiere() {
   const hourF = 3600 * FPS;
   const start = Math.floor(list[0].f / hourF) * hourF;          // sequence starts on the full hour (e.g. 10:00:00:00)
   const dur = list[list.length - 1].f - start + 60 * FPS;       // + 1 min tail
-  const rate = '<rate><timebase>25</timebase><ntsc>FALSE</ntsc></rate>';
+  const rate = `<rate><timebase>${FPS}</timebase><ntsc>${RATE.real === RATE.nom ? 'FALSE' : 'TRUE'}</ntsc></rate>`;
   const markers = list.map((e) => {
     const name = oneLine(e.label) || oneLine(e.note) || e.tc;
     const comment = oneLine(e.label) ? oneLine(e.note) : '';
@@ -391,7 +438,7 @@ function buildPremiere() {
       ${rate}
       <string>${framesToTc(start)}</string>
       <frame>${start}</frame>
-      <displayformat>NDF</displayformat>
+      <displayformat>${DROP ? 'DF' : 'NDF'}</displayformat>
     </timecode>
     <in>-1</in>
     <out>-1</out>
@@ -422,7 +469,7 @@ ${markers}
 // ---------- DaVinci Resolve: timeline markers EDL ----------
 const RESOLVE_COLORS = { red: 'Red', green: 'Green', blue: 'Blue', cyan: 'Cyan', magenta: 'Fuchsia', yellow: 'Yellow', white: 'Cream', black: 'Cocoa' };
 function buildResolve() {
-  const lines = [`TITLE: ${oneLine(exportBase())}`, 'FCM: NON-DROP FRAME', ''];
+  const lines = [`TITLE: ${oneLine(exportBase())}`, DROP ? 'FCM: DROP FRAME' : 'FCM: NON-DROP FRAME', ''];
   sortedEntries().forEach((e, i) => {
     const n = String(i + 1).padStart(3, '0');
     const tin = framesToTc(e.f), tout = framesToTc(e.f + 1);
@@ -448,16 +495,16 @@ const exportPremiere = () => exportMarkers('premiere');
 const exportResolve = () => exportMarkers('resolve');
 
 // ---------- Library: create / open / switch ----------
-const mapEntries = (list) => (list || []).map((e) => ({ id: nextId++, uid: e.uid || newUid(), src: e.src, by: e.by || '', tc: framesToTc(parseTc(e.tc) ?? 0), label: e.label || '', note: e.note || '' }));
-const mapTranscript = (list) => (list || []).filter((t) => parseTc(t.tc) !== null).map((t) => ({ id: aiNextId++, f: parseTc(t.tc), tc: t.tc, text: t.text || '' }));
-const mapSuggestions = (list) => (list || []).filter((x) => parseTc(x.tc) !== null).map((x) => ({ id: aiNextId++, f: parseTc(x.tc), tc: x.tc, kind: x.kind || 'iné', note: x.note || '', state: x.state || 'new' }));
+const mapEntries = (list) => (list || []).map((e) => ({ id: nextId++, uid: e.uid || newUid(), src: e.src, by: e.by || '', tc: framesToTc(parseTcLoose(e.tc) ?? 0), label: e.label || '', note: e.note || '' }));
+const mapTranscript = (list) => (list || []).filter((t) => parseTcLoose(t.tc) !== null).map((t) => ({ id: aiNextId++, f: parseTcLoose(t.tc), tc: framesToTc(parseTcLoose(t.tc)), text: t.text || '' }));
+const mapSuggestions = (list) => (list || []).filter((x) => parseTcLoose(x.tc) !== null).map((x) => ({ id: aiNextId++, f: parseTcLoose(x.tc), tc: framesToTc(parseTcLoose(x.tc)), kind: x.kind || 'iné', note: x.note || '', state: x.state || 'new' }));
 function nextDayLabel(q) {
   const nums = (q ? q.days : []).map((d) => { const m = /(\d+)\s*$/.exec(d.label || ''); return m ? Number(m[1]) : -1; });
   return (window.I18N && I18N.lang === 'en' ? 'Day ' : 'Deň ') + (nums.length ? Math.max(...nums) + 1 : 0);
 }
 function newDayObj(q, label, date) { return { id: rid(), label: label || nextDayLabel(q), date: date || todayIso(), created: new Date().toISOString(), entries: [], transcript: [], suggestions: [] }; }
 function newSeqObj(name) { const q = { id: rid(), name: name || 'Sekvencia', created: new Date().toISOString(), days: [] }; q.days.push(newDayObj(q)); return q; }
-function newLibObj(name) { return { app: 'TimecodeLogger', kind: 'library', version: 2, fps: FPS, id: rid(), name: name || 'Knižnica', created: new Date().toISOString(), modified: new Date().toISOString(), current: null, sequences: [] }; }
+function newLibObj(name) { return { app: 'TimecodeLogger', kind: 'library', version: 2, fps: RATE_ID, id: rid(), name: name || 'Knižnica', created: new Date().toISOString(), modified: new Date().toISOString(), current: null, sequences: [] }; }
 function normalizeLib(d) {
   d.sequences = Array.isArray(d.sequences) ? d.sequences : [];
   if (!d.id) d.id = rid();
@@ -498,6 +545,7 @@ function switchDay(seqId, dayId) {
 }
 function setLibrary(data, path) {
   lib = normalizeLib(data); filePath = path;
+  setRate(String(lib.fps || '25'));      // every library has its frame rate
   if (!lib.sequences.length) lib.sequences.push(newSeqObj('Sekvencia 1'));
   const c = lib.current || {};
   const q = lib.sequences.find((x) => x.id === c.seq) || lib.sequences[lib.sequences.length - 1];
@@ -712,6 +760,7 @@ function openSettings() {
   $('setEngine').value = aiPrefs.engine || 'apple';
   $('setAutoLog').checked = aiPrefs.autoLog === '1';
   $('setLang').value = (window.I18N && I18N.lang) || 'sk';
+  $('setFps').value = RATE_ID;
   $('setModal').classList.remove('hidden');
 }
 function closeSettings() { $('setModal').classList.add('hidden'); }
@@ -720,7 +769,9 @@ $('setLabelReset').addEventListener('click', () => { setDraft = DEFAULT_LABELS.s
 $('setCancel').addEventListener('click', closeSettings);
 $('setModal').addEventListener('mousedown', (e) => { if (e.target.id === 'setModal') closeSettings(); });
 $('setMore').addEventListener('click', () => { closeSettings(); window.api.openTranscriptWindow(); setTimeout(() => window.api.twState({ openSettings: true }), 900); });
-$('setOk').addEventListener('click', () => {
+$('setOk').addEventListener('click', async () => {
+  const fps = $('setFps').value;
+  if (fps !== RATE_ID && !(await changeRate(fps))) return;
   const clean = setDraft.map((l) => String(l).trim()).filter(Boolean);
   labels = clean.length ? clean : DEFAULT_LABELS.slice();
   saveLabels(); renderQuick(); updateLabelList();
@@ -732,6 +783,25 @@ $('setOk').addEventListener('click', () => {
   status('Nastavenia uložené.');
   if (restart) aiStart();
 });
+
+// frame rate of the open library; existing entries keep their timecodes (frames above the new rate are clamped)
+async function changeRate(id) {
+  if (!RATES[id]) return false;
+  const count = lib ? lib.sequences.reduce((a, q) => a + q.days.reduce((b, d) => b + (d.entries || []).length, 0), 0) + entries.length : 0;
+  if (count) {
+    const r = await window.api.confirm({ message: `Zmeniť snímkovú frekvenciu na ${RATES[id].label}?`,
+      detail: 'Platí pre celú knižnicu. Zápisy si ponechajú svoje timecody (snímky nad novú frekvenciu sa zaokrúhlia). Rovnakú frekvenciu nastavte aj na kamerách a Tentacle.',
+      buttons: ['Zmeniť', 'Zrušiť'] });
+    if (r !== 0) return false;
+  }
+  if (lib) stashDay();
+  setRate(id);
+  if (lib) { lib.fps = id; loadDayIntoView(curSeqId, curDayId); setDirty(true); }
+  updateSyncLabel(); pushState(); twPush();
+  LOG('info', 'tc', 'snímková frekvencia ' + RATES[id].label);
+  status('Snímková frekvencia: ' + RATES[id].label);
+  return true;
+}
 
 // ---------- import TXT into the selected shoot day ----------
 // Understands: this app's TXT export ("001  10:00:00:00  CAM A  poznámka"), Avid marker lists (tabs),
@@ -753,7 +823,7 @@ function parseImport(text) {
     const line = raw.replace(/\s+$/, '');
     const m = TC_RE.exec(line);
     if (!m) continue;
-    const f = parseTc(`${m[1].padStart(2, '0')}:${m[2]}:${m[3]}:${m[4]}`);
+    const f = parseTcLoose(`${m[1].padStart(2, '0')}:${m[2]}:${m[3]}:${m[4]}`);
     if (f === null) continue;
     const tc = framesToTc(f);
     let label = '', note = '';
@@ -927,7 +997,7 @@ function runExport(choice) {
   ({ txt: exportTxt, transcript: exportTranscript, avid: exportAvid, premiere: exportPremiere, resolve: exportResolve }[kind] || (() => {}))();
 }
 $('btnSetTc').addEventListener('click', openSetTc);
-$('btnTod').addEventListener('click', () => { offsetMs = 0; saveOffset(); status('Synchronizované na systémový čas dňa.'); });
+$('btnTod').addEventListener('click', () => { syncTimeOfDay(); status('Synchronizované na systémový čas dňa.'); });
 $('btnZero').addEventListener('click', () => { setTcNow(0); status('Timecode beží od 00:00:00:00.'); });
 $('setTcOk').addEventListener('click', applySetTc);
 $('setTcCancel').addEventListener('click', closeSetTc);
@@ -960,7 +1030,7 @@ window.api.onMenu((cmd) => {
     phone: openPhone,
     ai: () => window.api.openTranscriptWindow(),
     ltc: openLtc,
-    tod: () => { offsetMs = 0; saveOffset(); status('Synchronizované na systémový čas dňa.'); }
+    tod: () => { syncTimeOfDay(); status('Synchronizované na systémový čas dňa.'); }
   }[cmd] || (() => {}))();
 });
 
@@ -974,7 +1044,7 @@ function pushState(now) {
     window.api.pushState({
       offsetMs, labels: labels.slice(),
       project: lib ? lib.name : '', sequence: sequenceName(), day: shootDay(), date: dayDate(), filePath: filePath || null,
-      projectId: lib && curDayId ? lib.id + ':' + curDayId : '', seqId: curSeqId || '', tree: libraryTree(),
+      projectId: lib && curDayId ? lib.id + ':' + curDayId : '', seqId: curSeqId || '', tree: libraryTree(), fps: RATE_ID,
       entries: entries.map(({ uid, tc, label, note, src, by }) => ({ uid, tc, label: label || '', note: note || '', src: src || 'mac', by: by || '' }))
     });
   }, now ? 0 : 80);
@@ -1170,12 +1240,12 @@ function onLtcMessage(m) {
     return;
   }
   if (m.type !== 'frame' || !ltc.ctx) return;
-  if (m.f >= 25 || m.drop) {
-    if (!ltc.warned) setLtcState('Tentacle nevysiela 25 fps – v Tentacle Setup nastavte 25 fps', 'err');
+  if (m.f >= FPS || !!m.drop !== !!DROP) {
+    if (!ltc.warned) setLtcState(`Tentacle vysiela inú snímkovú frekvenciu – v Tentacle Setup nastavte ${RATE.label} (alebo ju zmeňte v Nastaveniach)`, 'err');
     ltc.warned = true; return;
   }
   ltc.warned = false;
-  const f = ((m.h * 60 + m.m) * 60 + m.s) * FPS + m.f;
+  const f = tcPartsToFrames(m.h, m.m, m.s, m.f);
   // audio-clock time of the frame end → wall clock
   const ts = ltc.ctx.getOutputTimestamp();
   const perfAt = ts.performanceTime + (m.time - ts.contextTime) * 1000;
@@ -1198,7 +1268,7 @@ function onLtcMessage(m) {
     if (Math.abs(med - offsetMs) > 12) { offsetMs = med; saveOffset(); }   // re-jam only on real drift (< ⅓ frame otherwise)
     if (!ltc.locked) { ltc.locked = true; LOG('info', 'ltc', 'zamknuté na LTC'); status('🔒 Timecode synchronizovaný z Tentacle: ' + framesToTc(f + 1)); }
     ltc.lastLockAt = Date.now();
-    setLtcState('🔒 synchronizované – prijímam LTC 25 fps', 'locked');
+    setLtcState(`🔒 synchronizované – prijímam LTC ${RATE.label}`, 'locked');
   } else if (!ltc.locked) {
     setLtcState('prijímam LTC, overujem…', 'wait');
   }
@@ -1576,7 +1646,7 @@ function renderTranscript() {
 }
 function buildTranscriptTxt() {
   return [`Prepis: ${libPath()}${dayDate() ? ' (' + fmtDate(dayDate()) + ')' : ''}`,
-    'Timecode: PAL 25 fps (automatický prepis – môže obsahovať chyby)', '-'.repeat(60),
+    `Timecode: ${RATE.label} (automatický prepis – môže obsahovať chyby)`, '-'.repeat(60),
     ...transcript.map((t) => `[${t.tc}] ${t.text}`)].join('\n') + '\n';
 }
 async function exportTranscript() {
@@ -1630,7 +1700,7 @@ function twPush() {
     colRender();
     const act = entries.find((e) => e.uid === activeUid) || null;
     window.api.twState({
-      offsetMs, labels: labels.slice(),
+      offsetMs, labels: labels.slice(), rate: { nom: RATE.nom, real: RATE.real, drop: !!RATE.drop },
       names: libPath(),
       ai: { running: aiS.running, text: aiS.stateText || 'AI vypnuté', cls: aiS.stateCls || '' },
       transcript: transcript.slice(-500).map((t) => ({ f: t.f, tc: t.tc, text: t.text })),

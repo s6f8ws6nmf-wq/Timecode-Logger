@@ -4,11 +4,27 @@ window.addEventListener('error', (e) => LOG('error', 'okno', `${e.message} @ ${(
 window.addEventListener('unhandledrejection', (e) => LOG('error', 'okno', 'promise: ' + (e.reason && (e.reason.stack || e.reason.message) || e.reason)));
 // Live transcript window: shows the running speech-to-text with timecodes; the user logs a TC
 // and then clicks a line (or types) to fill the note of that entry. All data lives in the main window.
-const FPS = 25, FRAME_MS = 40, DAY_FRAMES = 86400 * FPS;
+// frame rate comes from the main window (st.rate = { nom, real, drop })
+let FPS = 25, FRAME_MS = 40, DROP = 0, DAY_FRAMES = 86400 * 25;
+function setRate(r) {
+  if (!r) return;
+  FPS = r.nom; FRAME_MS = 1000 / r.real; DROP = r.drop ? (r.nom === 60 ? 4 : 2) : 0;
+  DAY_FRAMES = FPS * 86400 - DROP * (1440 - 144);
+}
 const $ = (id) => document.getElementById(id);
 const pad = (n) => String(n).padStart(2, '0');
-const tcStr = (f) => { f = ((f % DAY_FRAMES) + DAY_FRAMES) % DAY_FRAMES; const s = Math.floor(f / FPS); return `${pad(Math.floor(s / 3600))}:${pad(Math.floor(s / 60) % 60)}:${pad(s % 60)}:${pad(f % FPS)}`; };
-const tcF = (tc) => { const p = String(tc).split(':').map(Number); return p.length === 4 ? ((p[0] * 60 + p[1]) * 60 + p[2]) * FPS + p[3] : 0; };
+const tcStr = (f) => {
+  f = ((f % DAY_FRAMES) + DAY_FRAMES) % DAY_FRAMES;
+  if (DROP) { const per10 = FPS * 600 - 9 * DROP, perMin = FPS * 60 - DROP, d = Math.floor(f / per10), m = f % per10; f += 9 * DROP * d + (m > DROP ? DROP * Math.floor((m - DROP) / perMin) : 0); }
+  const s = Math.floor(f / FPS);
+  return `${pad(Math.floor(s / 3600))}:${pad(Math.floor(s / 60) % 60)}:${pad(s % 60)}${DROP ? ';' : ':'}${pad(f % FPS)}`;
+};
+const tcF = (tc) => {
+  const p = String(tc).split(/[:;]/).map(Number);
+  if (p.length !== 4) return 0;
+  const mins = p[0] * 60 + p[1];
+  return (mins * 60 + p[2]) * FPS + p[3] - DROP * (mins - Math.floor(mins / 10));
+};
 
 let st = { offsetMs: 0, labels: [], transcript: [], active: null, recent: [], suggestions: [], keys: {}, prefs: {}, ai: { running: false, text: 'Prepis vypnutý', cls: '' }, names: '' };
 let follow = true;
@@ -187,6 +203,7 @@ window.api.onTwState((s) => {
   if (s.openSettings) { openSettings(); return; }
   const prevLen = st.transcript.length, prevActive = st.active && st.active.uid;
   st = s;
+  if (s.rate) setRate(s.rate);
   $('names').textContent = s.names || 'Živý prepis';
   if (JSON.stringify(s.labels) !== lastLabels) { lastLabels = JSON.stringify(s.labels); renderQuick(); }
   renderAi();

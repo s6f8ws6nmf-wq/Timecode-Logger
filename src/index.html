@@ -27,7 +27,7 @@
 
 <section class="tc-panel">
   <div class="tc-wrap">
-    <div class="tc-label"><span id="modeTag">FREERUN</span> · PAL 25 fps · <span id="syncMode">čas dňa</span>
+    <div class="tc-label"><span id="modeTag">FREERUN</span> · <span id="rateTag">PAL 25 fps</span> · <span id="syncMode">čas dňa</span>
       <button id="btnCompact" class="compact-btn" data-i="compact" title="Kompaktné / veľké zobrazenie timecodu"></button></div>
     <div id="tc" class="tc">00:00:00:00</div>
     <div class="nudge">
@@ -212,6 +212,11 @@
     <label class="set-field"><span>Jazyk aplikácie</span><select id="setLang">
       <option value="sk">Slovenčina</option>
       <option value="en">English</option></select></label>
+    <label class="set-field"><span>Snímková frekvencia timecodu</span><select id="setFps">
+      <option value="23.976">23,976 fps</option><option value="24">24 fps</option><option value="25">25 fps (PAL)</option>
+      <option value="29.97">29,97 fps NDF</option><option value="29.97df">29,97 fps DF (drop-frame)</option><option value="30">30 fps</option>
+      <option value="48">48 fps</option><option value="50">50 fps</option>
+      <option value="59.94">59,94 fps NDF</option><option value="59.94df">59,94 fps DF (drop-frame)</option><option value="60">60 fps</option></select></label>
     <h3>Živý prepis <span class="beta">BETA</span></h3>
     <label class="set-field"><span>Zdroj zvuku</span><select id="setSrc">
       <option value="mic">Vstavaný mikrofón Macu</option>

@@ -247,7 +247,7 @@ struct MainView: View {
 
     private var tcBox: some View {
         VStack(spacing: 0) {
-            Text("PAL 25 fps · \(store.syncText)").font(.caption2).foregroundColor(.secondary).textCase(.uppercase).lineLimit(1)
+            Text("\(TC.label) · \(store.syncText)").font(.caption2).foregroundColor(.secondary).textCase(.uppercase).lineLimit(1)
             TimelineView(.periodic(from: .now, by: 0.02)) { _ in
                 Text(TC.string(store.currentFrames()))
                     .font(.system(size: 64, weight: .bold, design: .monospaced))
@@ -367,7 +367,7 @@ struct EditSheet: View {
                         .clipShape(RoundedRectangle(cornerRadius: 12))
                     HStack(spacing: 6) {
                         ForEach(EditSheet.nudges, id: \.step) { item in
-                            Button(item.title) { if let f = TC.parse(tcText) { tcText = TC.string(f + item.step) } }
+                            Button(item.title) { if let f = TC.parse(tcText) { tcText = TC.string(f + (abs(item.step) == 25 ? item.step / 25 * TC.fps : item.step)) } }
                                 .font(.subheadline.bold()).frame(maxWidth: .infinity, minHeight: 36)
                                 .background(Color.panel2).foregroundColor(.white)
                                 .clipShape(RoundedRectangle(cornerRadius: 9))

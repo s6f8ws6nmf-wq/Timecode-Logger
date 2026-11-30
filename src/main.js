@@ -439,8 +439,8 @@ ipcMain.on('push-state', (_e, s) => {
   const { filePath: _fp, tree: _tree, ...pub } = s;
   if (phone) phone.setState(pub);
   if (relay && phone) {
-    const { offsetMs, labels, project, sequence, day, date, projectId, seqId } = s;
-    relay.publishState({ offsetMs, labels, project, sequence, day, date, projectId, seqId, tzOffsetMin: new Date().getTimezoneOffset(), addrs: phone.addresses() });
+    const { offsetMs, labels, project, sequence, day, date, projectId, seqId, fps } = s;
+    relay.publishState({ offsetMs, labels, project, sequence, day, date, projectId, seqId, fps, tzOffsetMin: new Date().getTimezoneOffset(), addrs: phone.addresses() });
   }
 });
 ipcMain.handle('relay-status', () => relayStatus);

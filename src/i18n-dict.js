@@ -366,6 +366,9 @@
     'napr. HOTEL SK – Epizóda 3': 'e.g. HOTEL SK – Episode 3',
     'Nastavenia uložené.': 'Settings saved.',
     'Ukladá sa automaticky': 'Saves automatically',
+    'Platí pre celú knižnicu. Zápisy si ponechajú svoje timecody (snímky nad novú frekvenciu sa zaokrúhlia). Rovnakú frekvenciu nastavte aj na kamerách a Tentacle.': 'Applies to the whole library. Entries keep their timecodes (frames above the new rate are clamped). Set the same rate on the cameras and the Tentacle.',
+    'Zmeniť': 'Change',
+    '25 fps (PAL)': '25 fps (PAL)',
     'AI vypnuté': 'AI off',
     'Linux počítač s Dante prijímačom (Inferno) musí byť v Dante sieti (návod v INSTALACIA.txt).': 'A Linux computer with the Dante receiver (Inferno) must be on the Dante network (guide in INSTALACIA.txt).',
     '– prijímač sa sám prihlási na kanál, ktorý vyberiete vyššie.': '– the receiver subscribes itself to the channel you choose above.',
@@ -394,6 +397,10 @@
   // [Slovak pattern, English replacement] – for texts with changing parts
   const RULES = [
     [/^Zapísaný timecode (.+)$/, 'Logged timecode $1'],
+    [/^Zmeniť snímkovú frekvenciu na (.+)\?$/, 'Change the frame rate to $1?'],
+    [/^Snímková frekvencia: (.+)$/, 'Frame rate: $1'],
+    [/^Tentacle vysiela inú snímkovú frekvenciu – v Tentacle Setup nastavte (.+) \(alebo ju zmeňte v Nastaveniach\)$/, 'Tentacle sends a different frame rate – set $1 in Tentacle Setup (or change it in Settings)'],
+    [/^🔒 synchronizované – prijímam LTC (.+)$/, '🔒 synced – receiving LTC $1'],
     [/^Zapísať TC so štítkom (.+) \(kláves (\d+)\)$/, 'Log TC with label $1 (key $2)'],
     [/^Táto relácia: prepis (\S+) min, návrhy (\S+)× \((\S+) tis\. tokenov\)\.$/, 'This session: transcript $1 min, suggestions $2× ($3k tokens).'],
     [/^🌐 Internet: pripojené – iPhone môže posielať poznámky odkiaľkoľvek$/, '🌐 Internet: connected – the iPhone can send notes from anywhere'],
