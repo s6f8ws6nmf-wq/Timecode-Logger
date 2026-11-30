@@ -1,6 +1,6 @@
 {
-  "version": "1.5.1",
-  "notes": "• Príjem zvuku z Dante cez sieť (AES67) ako zdroj živého prepisu – zadarmo, bez Dante Virtual Soundcard\n• Opravy prepisu: citlivejšie rozpoznanie reči pri tichom signáli, záložný model prepisu, jasné hlásenia čo nefunguje\n• Počítadlo odoslaných a prepísaných úsekov v okne Živý prepis",
+  "version": "1.6.0",
+  "notes": "• Bezplatný živý prepis priamo v Macu (offline, bez kľúčov a poplatkov)\n• Živý prepis ako stĺpec vpravo v hlavnom okne – klik na vetu = poznámka\n• Timecode sa prispôsobuje veľkosti okna, kompaktné zobrazenie (▭)\n• Okno s priebehom aktualizácie",
   "zip": {
     "x64": "https://media.githubusercontent.com/media/s6f8ws6nmf-wq/Timecode-Logger/main/download/Timecode-Logger-Intel.zip",
     "arm64": "https://media.githubusercontent.com/media/s6f8ws6nmf-wq/Timecode-Logger/main/download/Timecode-Logger-AppleSilicon.zip"

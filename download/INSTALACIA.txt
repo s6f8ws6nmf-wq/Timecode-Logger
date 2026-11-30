@@ -88,3 +88,14 @@ ANTHROPIC API KĽÚČ (návrhy AI)
 2. Settings > Billing – dobiť kredit (napr. 5–10 $; predplatné Claude.ai sa na API nevzťahuje)
 3. Settings > API Keys > Create Key – skopírovať kľúč (sk-ant-…), zobrazí sa len raz
 4. Timecode Logger > Živý prepis > ⚙ > Anthropic API kľúč > Uložiť kľúče
+
+BEZPLATNÝ ŽIVÝ PREPIS (od verzie 1.6.0)
+- Prepis beží priamo v Macu, offline – bez API kľúčov a poplatkov, nič sa neposiela na internet.
+- Pri prvom spustení sa raz stiahne model prepisu (60 MB, potrebný internet).
+- Živý prepis je stĺpec vpravo v hlavnom okne (tlačidlo "🎙 Živý prepis" ho skryje/zobrazí):
+  ZAPÍSAŤ TC (medzerník) > klik na vetu = vloží ju do poznámky, Shift+klik = pripojí,
+  alebo napíšte vlastnú poznámku do poľa pod prepisom.
+- ⚙ v stĺpci: zdroj zvuku (vstup Macu alebo Dante/AES67 cez sieť), model prepisu
+  (Rýchlejší / Presnejší). Ak píše "Mac nestíha", zvoľte Rýchlejší model.
+- Návrhy AI (Anthropic) sú voliteľné a platené – prepis funguje aj bez nich.
+- Veľkosť timecodu sa prispôsobuje oknu; tlačidlo ▭ prepne kompaktné zobrazenie.
