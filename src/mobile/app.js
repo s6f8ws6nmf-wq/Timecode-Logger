@@ -252,10 +252,11 @@ document.querySelectorAll('.nudges button').forEach((b) => b.addEventListener('c
 $('sheet').addEventListener('click', (ev) => { if (ev.target.id === 'sheet') $('sheetSave').click(); });
 
 // ---------- export (same formats as the Mac app) ----------
-function exportFile(kind) {
-  const list = viewEntries().slice().sort((a, b) => tcToFrames(a.tc) - tcToFrames(b.tc));
+function exportFile(kind, entriesIn, meta) {
+  const P = meta || { project: state.project, sequence: state.sequence, day: state.day };
+  const list = (entriesIn || viewEntries()).slice().sort((a, b) => tcToFrames(a.tc) - tcToFrames(b.tc));
   const clean = (s) => String(s || '').replace(/[\t\r\n]+/g, ' ').trim();
-  const base = [state.sequence, state.day, state.project].filter(Boolean).join('_').replace(/[\/\\:*?"<>|]/g, '-') || 'TC Logger';
+  const base = [P.sequence, P.day, P.project].filter(Boolean).join('_').replace(/[\/\\:*?"<>|]/g, '-') || 'TC Logger';
   let text, name = base, type = 'text/plain';
   if (kind === 'avid') {
     const colors = ['red', 'green', 'blue', 'cyan', 'magenta', 'yellow', 'white', 'black'];
@@ -271,7 +272,7 @@ function exportFile(kind) {
     name += '.csv'; type = 'text/csv';
   } else {
     const w = Math.max(0, ...list.map((e) => (e.label || '').length));
-    text = [`Projekt: ${state.project || ''}`, ...(state.sequence ? [`Sekvencia: ${state.sequence}`] : []), ...(state.day ? [`Výrobný deň: ${state.day}`] : []),
+    text = [`Projekt: ${P.project || ''}`, ...(P.sequence ? [`Sekvencia: ${P.sequence}`] : []), ...(P.day ? [`Výrobný deň: ${P.day}`] : []),
       'Timecode: PAL 25 fps', `Počet záznamov: ${list.length}`, '-'.repeat(60),
       ...list.map((e, i) => [String(i + 1).padStart(3, '0'), e.tc, ...(w ? [(e.label || '').padEnd(w)] : []), clean(e.note)].join('  ').trimEnd())].join('\n') + '\n';
     name += '.txt';
@@ -335,6 +336,69 @@ setInterval(() => { if (online) syncTime(); }, 5 * 60 * 1000);
 document.addEventListener('visibilitychange', () => {
   if (document.visibilityState === 'visible') { if (!es || es.readyState === 2) connect(); flush(); }
 });
+
+// ---------- project browser (projects on the Mac) ----------
+const esc = (t) => String(t == null ? '' : t).replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
+const nEntries = (n) => n === 1 ? '1 zápis' : (n >= 2 && n <= 4 ? `${n} zápisy` : `${n} zápisov`);
+const pTitle = (p) => [p.sequence, p.day, p.name].filter(Boolean).join(' · ') || 'Bez názvu';
+async function papi(method, path, body) {
+  const r = await fetch(api(path), { method, headers: body ? { 'Content-Type': 'application/json' } : {}, body: body ? JSON.stringify(body) : undefined });
+  let j = {}; try { j = await r.json(); } catch (_) {}
+  if (r.status === 404 && j.error === 'unknown') throw new Error('Prehliadač projektov potrebuje aplikáciu na Macu 1.10 alebo novšiu.');
+  if (!r.ok) throw new Error(j.error || ('Chyba ' + r.status));
+  return j;
+}
+function pShow(html) { $('projBody').innerHTML = html; $('proj').classList.remove('hidden'); }
+function pClose() { $('proj').classList.add('hidden'); }
+async function pList() {
+  $('projTitle').textContent = 'Projekty na Macu'; $('projBack').classList.add('hidden');
+  pShow('<div class="pmsg">Načítavam projekty z Macu…</div>');
+  try {
+    const r = await papi('GET', '/api/projects');
+    pShow((r.projects.length ? r.projects.map((p) => `<button class="prow" data-id="${esc(p.id)}"><span class="pt">${esc(pTitle(p))}</span>` +
+      `<span class="ps">${nEntries(p.count || 0)}${p.unsaved ? ' · zatiaľ neuložený' : (p.modified ? ' · ' + esc(new Date(p.modified).toLocaleString('sk-SK', { day: 'numeric', month: 'numeric', year: 'numeric', hour: '2-digit', minute: '2-digit' })) : '')}</span>` +
+      (p.current ? '<span class="pcur">NA MACU</span>' : '') + '</button>').join('') : '<div class="pmsg">Na Macu zatiaľ nie sú uložené projekty.</div>') +
+      '<button class="pnew primary" id="pNewBtn">＋ Nový projekt na Macu</button>');
+    document.querySelectorAll('.prow').forEach((b) => b.addEventListener('click', () => pDetail(r.projects.find((p) => p.id === b.dataset.id))));
+    $('pNewBtn').addEventListener('click', pNewForm);
+  } catch (err) { pShow(`<div class="pmsg err">${esc(err.message)}</div>`); }
+}
+async function pDetail(p) {
+  $('projTitle').textContent = pTitle(p); $('projBack').classList.remove('hidden');
+  pShow('<div class="pmsg">Načítavam…</div>');
+  try {
+    const d = await papi('GET', '/api/projects/' + encodeURIComponent(p.id));
+    const list = d.entries.slice().sort((a, b) => tcToFrames(a.tc) - tcToFrames(b.tc));
+    pShow((p.current ? '<div class="pmsg ok">✓ Tento projekt je otvorený na Macu</div>' : '<button class="pnew primary" id="pOpen">Otvoriť na Macu</button>') +
+      '<div class="pexp">Export: <button data-k="txt">TXT</button><button data-k="avid">Avid</button><button data-k="csv">CSV</button></div>' +
+      `<div class="listhead"><span>Zápisy · ${nEntries(list.length)}</span></div>` +
+      (list.length ? list.map((e) => `<div class="row"><span class="rtc">${esc(e.tc)}</span><span class="rlab">${esc(e.label)}</span>` +
+        (e.note ? `<span class="rnote">${esc(e.note)}</span>` : '') + (e.by ? `<span class="rsrc">📱 ${esc(e.by)}</span>` : '') + '</div>').join('') : '<div class="pmsg">Žiadne zápisy.</div>'));
+    document.querySelectorAll('.pexp button').forEach((b) => b.addEventListener('click', () => exportFile(b.dataset.k, list, { project: d.name, sequence: d.sequence, day: d.day })));
+    if ($('pOpen')) $('pOpen').addEventListener('click', async () => {
+      if (!confirm('Otvoriť tento projekt na Macu?\n\nMac najprv automaticky uloží projekt, ktorý má teraz otvorený.')) return;
+      $('pOpen').disabled = true; $('pOpen').textContent = 'Otváram…';
+      try { const r = await papi('POST', '/api/projects/open', { id: p.id, by: myName || '' }); if (!r.ok) throw new Error(r.error || 'Nepodarilo sa.'); pClose(); }
+      catch (err) { alert(err.message); $('pOpen').disabled = false; $('pOpen').textContent = 'Otvoriť na Macu'; }
+    });
+  } catch (err) { pShow(`<div class="pmsg err">${esc(err.message)}</div>`); }
+}
+function pNewForm() {
+  $('projTitle').textContent = 'Nový projekt'; $('projBack').classList.remove('hidden');
+  pShow(`<label class="pl">Názov projektu<input id="npProject" value="${esc(state.project || '')}"></label>` +
+    '<label class="pl">Sekvencia<input id="npSeq"></label><label class="pl">Výrobný deň<input id="npDay" placeholder="napr. DEN01"></label>' +
+    '<div class="pmsg">Mac najprv uloží projekt, ktorý má otvorený, potom založí a uloží nový.</div><button class="pnew primary" id="npGo">Založiť</button>');
+  $('npGo').addEventListener('click', async () => {
+    const body = { project: $('npProject').value.trim(), sequence: $('npSeq').value.trim(), day: $('npDay').value.trim(), by: myName || '' };
+    if (!body.project && !body.sequence) { alert('Zadajte názov projektu.'); return; }
+    $('npGo').disabled = true; $('npGo').textContent = 'Zakladám…';
+    try { const r = await papi('POST', '/api/projects/new', body); if (!r.ok) throw new Error(r.error || 'Nepodarilo sa.'); pClose(); }
+    catch (err) { alert(err.message); $('npGo').disabled = false; $('npGo').textContent = 'Založiť'; }
+  });
+}
+$('names').addEventListener('click', pList);
+$('projClose').addEventListener('click', pClose);
+$('projBack').addEventListener('click', pList);
 
 renderNames(); renderQuick(); renderList(); updateConn(); renderWho();
 $('who').addEventListener('click', () => askName(true));

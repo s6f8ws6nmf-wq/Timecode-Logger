@@ -15,7 +15,7 @@
 </head>
 <body>
 <header class="bar">
-  <div id="names" class="names">Timecode Logger</div>
+  <button id="names" class="names" title="Projekty na Macu">Timecode Logger</button>
   <button id="who" class="who" title="Vaše meno – uvidia ho ostatní pri vašich zápisoch">👤</button>
   <div id="conn" class="conn off">Pripájam…</div>
 </header>
@@ -46,6 +46,11 @@
       <button id="sheetSave" class="primary">Uložiť</button>
     </div>
   </div>
+</div>
+
+<div id="proj" class="proj hidden">
+  <div class="projbar"><button id="projBack" class="hidden">‹ Projekty</button><span id="projTitle"></span><button id="projClose">Hotovo</button></div>
+  <div id="projBody"></div>
 </div>
 
 <div id="fatal" class="fatal hidden"></div>
