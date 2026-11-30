@@ -1416,9 +1416,15 @@ async function aiRefreshStatus() {
 async function aiStart() {
   aiStop(true);
   const st = await aiRefreshStatus();
-  const engine = aiPrefs.engine || 'apple';
-  if (engine === 'groq' && (!st || !st.hasGroq)) { setAiState('Chýba Groq kľúč (zadarmo) – zadajte ho v ⚙', 'err'); return; }
-  if (engine === 'openai' && (!st || !st.hasOpenAI)) { setAiState(st && st.keyErr ? 'OpenAI kľúč treba po aktualizácii zadať znova v ⚙ (už sa neukladá do kľúčenky macOS)' : 'Chýba OpenAI kľúč – zadajte ho v ⚙, alebo prepnite na bezplatný prepis', 'err'); return; }
+  let engine = aiPrefs.engine || 'apple';
+  // a missing key never blocks the live transcript: fall back to the free Apple engine for this run
+  if ((engine === 'groq' && (!st || !st.hasGroq)) || (engine === 'openai' && (!st || !st.hasOpenAI))) {
+    const who = engine === 'groq' ? 'Groq' : 'OpenAI';
+    engine = 'apple';
+    status(`Chýba ${who} kľúč (po aktualizácii ho zadajte znova v ⚙) – zatiaľ prepisujem zadarmo cez Apple.`);
+    LOG('warn', 'prepis', `chýba ${who} kľúč – prepis cez Apple`);
+  }
+  aiS.engine = engine;
   if (engine === 'apple') {
     setAiState('Pripravujem prepis od Apple… (prvýkrát sa macOS opýta na povolenie)', 'wait');
     const r = await window.api.applePrepare();
@@ -1504,7 +1510,7 @@ function aiOnBlock(m) {
   const speaking = m.rms > Math.max(0.0025, aiS.noise * 3);   // low floor: mic-level jack / quiet desk feeds
   if (speaking) { aiS.speech += 100; aiS.silence = 0; aiS.lastSpeechAt = Date.now(); } else aiS.silence += 100;
   const dur = aiS.chunkLen / 16;   // ms
-  const groq = (aiPrefs.engine || 'apple') === 'groq' || (aiPrefs.engine || 'apple') === 'apple';   // per-request limits → longer chunks
+  const groq = (aiS.engine || aiPrefs.engine || 'apple') !== 'local';   // per-request limits → longer chunks
   if ((dur >= (groq ? 8000 : 4000) && aiS.silence >= 300) || dur >= (groq ? 15000 : 12000)) aiCut();
   else if (!aiS.speech && dur >= 3000) { aiS.chunk = []; aiS.chunkLen = 0; }   // drop leading silence
 }
@@ -1530,7 +1536,7 @@ async function aiPump() {
   while (aiS.queue.length && aiS.busy < 2) {
     const job = aiS.queue.shift(); aiS.busy++; aiS.sent = (aiS.sent || 0) + 1; aiShowCounts();
     const prompt = [projectName(), sequenceName(), ...transcript.slice(-4).map((t) => t.text)].filter(Boolean).join(' ');
-    window.api.aiTranscribe({ wav: job.wav, prompt, language: 'sk', engine: aiPrefs.engine || 'apple' }).then((r) => {
+    window.api.aiTranscribe({ wav: job.wav, prompt, language: 'sk', engine: aiS.engine || aiPrefs.engine || 'apple' }).then((r) => {
       if (r && r.rtf) aiS.rtf = r.rtf;
       aiS.busy--;
       if (!r.ok) {
@@ -1606,7 +1612,7 @@ setInterval(async () => {
 function aiShowCounts() {
   if (!aiS.running) return;
   const src = aiPrefs.source === 'aes67' ? 'Dante/AES67' : aiPrefs.source === 'inferno' ? 'Dante' : aiPrefs.source === 'mic' ? 'vstavaný mikrofón' : 'zvukový vstup';
-  const eng = { apple: 'Apple', local: 'offline', groq: 'Groq', openai: 'OpenAI' }[aiPrefs.engine || 'apple'] || 'Apple';
+  const eng = { apple: 'Apple', local: 'offline', groq: 'Groq', openai: 'OpenAI' }[aiS.engine || aiPrefs.engine || 'apple'] || 'Apple';
   const slow = (aiPrefs.engine || 'apple') === 'local' && aiS.rtf && aiS.rtf > 0.9 && (aiS.sent - aiS.done) > 1 ? ' · ⚠ Mac nestíha – v ⚙ zvoľte prepis „Zadarmo – Apple“' : '';
   setAiState(`Počúvam (${src}, prepis ${eng}) · odoslané ${aiS.sent || 0} · prepísané ${aiS.done || 0} · viet ${transcript.length}${slow}`, slow ? 'wait' : 'locked');
 }

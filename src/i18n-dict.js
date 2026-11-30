@@ -497,6 +497,7 @@
   // [Slovak pattern, English replacement] – for texts with changing parts
   const RULES = [
     [/^Zapísaný timecode (.+)$/, 'Logged timecode $1'],
+    [/^Chýba (Groq|OpenAI) kľúč \(po aktualizácii ho zadajte znova v ⚙\) – zatiaľ prepisujem zadarmo cez Apple\.$/, 'The $1 key is missing (enter it again in settings after the update) – transcribing for free via Apple for now.'],
     [/^Tento deň: (\d+) viet · celá knižnica: (\d+) viet\. Zápisy v logu sa nezmenia\. Vymazanie sa nedá vrátiť\.$/, 'This day: $1 sentences · whole library: $2 sentences. The log is not changed. This cannot be undone.'],
     [/^Video na stránke: (prehráva sa|pauza) · (.+)$/, (m, st, t) => `Video on the page: ${st === 'pauza' ? 'paused' : 'playing'} · ${t}`],
     [/^📱 (.+?): timecode nastavený z kamery iPhonu – (.+)$/, '📱 $1: timecode set from the iPhone camera – $2'],

@@ -1,6 +1,6 @@
 {
-  "version": "1.18.7",
-  "notes": "• Už žiadna otázka na heslo kľúčenky („Timecode Logger Safe Storage“) – Groq kľúč zadajte po aktualizácii raz znova\n• Kôš v stĺpci Živý prepis: vymaže celý prepis tohto dňa alebo všetkých dní",
+  "version": "1.18.8",
+  "notes": "• Oprava: živý prepis sa dal po aktualizácii spustiť len so zadaným Groq kľúčom – teraz sa bez kľúča spustí zadarmo cez Apple\n• Bez otázok na kľúčenku, kôš na vymazanie prepisu (z 1.18.7)",
   "zip": {
     "x64": "https://media.githubusercontent.com/media/s6f8ws6nmf-wq/Timecode-Logger/main/download/Timecode-Logger-Intel.zip",
     "arm64": "https://media.githubusercontent.com/media/s6f8ws6nmf-wq/Timecode-Logger/main/download/Timecode-Logger-AppleSilicon.zip"
