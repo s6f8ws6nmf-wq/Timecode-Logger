@@ -75,20 +75,20 @@
   <div id="addZone" class="add-zone" title="Kliknutím zapíšete aktuálny timecode">+ kliknite pre zápis timecode</div>
 </section>
 
-<aside id="aiPanel" class="ai-panel hidden" style="display:none">
+<aside id="aiPanel" class="ai-panel">
   <div class="ai-head">
-    <span id="aiDot" class="dot"></span><span id="aiState" class="ai-state">AI vypnuté</span>
+    <span id="aiDot" class="dot"></span><span id="aiState" class="ai-state">Živý prepis vypnutý</span>
     <span class="grow"></span>
-    <button id="aiStartStop" class="small primary">Spustiť</button>
-    <button id="aiTwBtn" class="small" title="Otvoriť samostatné okno so živým prepisom (⇧⌘T)">⧉ Okno</button>
-    <button id="aiSettingsBtn" class="small" title="Nastavenia AI">⚙</button>
+    <button id="aiStartStop" class="small primary">▶ Spustiť</button>
+    <button id="aiSettingsBtn" class="small" title="Nastavenia prepisu (zdroj Dante/AES67, model)">⚙</button>
+    <button id="aiTwBtn" class="small" title="Otvoriť prepis aj v samostatnom okne (⇧⌘T)">⧉</button>
   </div>
-  <div class="ai-tabs">
-    <button id="tabSug" class="on">Návrhy <span id="sugCount" class="badge"></span></button>
-    <button id="tabTr">Prepis</button>
+  <div id="trList" class="ai-list"><div class="ai-empty">Tu beží živý prepis s timecodmi.<br><br>Stlačte <b>ZAPÍSAŤ TC</b> a potom <b>kliknite na vetu</b> – vloží sa do poznámky (⇧+klik ju pripojí). Alebo píšte vlastnú poznámku dole.</div></div>
+  <div class="col-note">
+    <div class="col-note-h"><span>Poznámka k zápisu</span><span id="colTc" class="col-tc">—</span><span id="colLab" class="col-lab"></span></div>
+    <textarea id="colNote" rows="3" placeholder="Najprv zapíšte timecode…" disabled></textarea>
   </div>
-  <div id="sugList" class="ai-list"><div class="ai-empty">Návrhy zápisov sa objavia tu, keď AI počúva programový zvuk.</div></div>
-  <div id="trList" class="ai-list hidden"><div class="ai-empty">Prepis reči s timecodmi. Kliknutím na vetu ju zapíšete do tabuľky.</div></div>
+  <div style="display:none"><button id="tabSug"></button><button id="tabTr"></button><span id="sugCount"></span><div id="sugList"></div></div>
 </aside>
 </div>
 

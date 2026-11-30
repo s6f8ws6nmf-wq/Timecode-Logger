@@ -172,6 +172,7 @@ async function listDevices() {
 let lastLabels = '';
 window.api.onTwState((s) => {
   if (s.levelOnly) { $('lvl').style.width = s.level + '%'; return; }
+  if (s.openSettings) { openSettings(); return; }
   const prevLen = st.transcript.length, prevActive = st.active && st.active.uid;
   st = s;
   $('names').textContent = s.names || 'Živý prepis';

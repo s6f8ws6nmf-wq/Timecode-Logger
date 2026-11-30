@@ -839,7 +839,7 @@ function setAiState(text, cls) {
   $('aiDot').className = 'dot ' + (cls || '');
   aiS.stateText = text; aiS.stateCls = cls || '';
   twPush();
-  $('aiStartStop').textContent = aiS.running ? 'Zastaviť' : 'Spustiť';
+  $('aiStartStop').textContent = aiS.running ? '■ Zastaviť' : '▶ Spustiť';
   $('aiStartStop').classList.toggle('primary', !aiS.running);
   $('aiToggle').textContent = aiS.running ? 'Zastaviť počúvanie' : 'Spustiť počúvanie';
 }
@@ -892,8 +892,7 @@ async function aiStart() {
     aiS.running = true; aiS.chunk = []; aiS.chunkLen = 0; aiS.speech = 0; aiS.silence = 0; aiS.noise = 0.01;
     await window.api.aes67Start({ ...s, channel: Number(aiPrefs.aesChannel) || 1 });
     setAiState(`Počúvam Dante/AES67 – ${s.name || s.group}, kanál ${aiPrefs.aesChannel || 1}`, 'locked');
-    $('btnAi').classList.add('on');
-    return;
+      return;
   }
   if (window.api.micAccess && !(await window.api.micAccess())) { setAiState('macOS nepovolil prístup k zvukovému vstupu', 'err'); return; }
   try {
@@ -912,7 +911,6 @@ async function aiStart() {
   aiS.ctx.createMediaStreamSource(aiS.stream).connect(aiS.node);
   aiS.running = true; aiS.chunk = []; aiS.chunkLen = 0; aiS.speech = 0; aiS.silence = 0;
   setAiState(st.hasAnthropic ? 'Počúvam… (prepis + návrhy)' : 'Počúvam… (len prepis – chýba Anthropic kľúč)', 'locked');
-  $('btnAi').classList.add('on');
 }
 function aiStop(silent) {
   if (aiS.running && aiS.chunkLen) aiCut();           // send what was said last
@@ -921,7 +919,6 @@ function aiStop(silent) {
   if (aiS.stream) aiS.stream.getTracks().forEach((t) => t.stop());
   if (aiS.ctx) aiS.ctx.close().catch(() => {});
   aiS.stream = aiS.ctx = aiS.node = null; aiS.running = false;
-  $('btnAi').classList.remove('on');
   $('aiMeter').style.width = '0%';
   if (!silent) setAiState('AI zastavené', '');
 }
@@ -1096,12 +1093,22 @@ function renderTranscript() {
   const atBottom = box.scrollTop + box.clientHeight >= box.scrollHeight - 30;
   box.innerHTML = '';
   if (!transcript.length) { box.innerHTML = '<div class="ai-empty">Prepis reči s timecodmi. Kliknutím na vetu ju zapíšete do tabuľky.</div>'; return; }
+  const act = entries.find((x) => x.uid === activeUid);
+  const af = act ? parseTc(act.tc) : null;
   for (const t of transcript.slice(-600)) {
-    const d = document.createElement('div'); d.className = 'tr' + (t.logged ? ' logged' : '');
+    const near = af !== null && t.f >= af - 15 * FPS && t.f <= af + 10 * FPS;
+    const d = document.createElement('div'); d.className = 'tr' + (t.logged ? ' logged' : '') + (near ? ' near' : '');
     const a = document.createElement('span'); a.className = 't'; a.textContent = t.tc;
     const b = document.createElement('span'); b.textContent = t.text;
-    d.append(a, b); d.title = 'Kliknutím zapíšete do tabuľky';
-    d.addEventListener('click', () => {
+    d.append(a, b); d.title = 'Klik = vložiť do poznámky aktívneho zápisu · ⇧+klik = pripojiť';
+    d.addEventListener('click', (ev) => {
+      const cur = entries.find((x) => x.uid === activeUid);
+      if (cur) {
+        cur.note = ev.shiftKey && cur.note ? `${cur.note} ${t.text}` : t.text;
+        t.logged = true; d.classList.add('logged', 'flash');
+        setDirty(true); render(); colRender(true); status(`Poznámka ${cur.tc}: ${cur.note}`);
+        return;
+      }
       const e = { id: nextId++, uid: newUid(), src: 'ai', tc: t.tc, label: '', note: t.text };
       insertEntry(e); t.logged = true; activeUid = e.uid; setDirty(true); render(e.id); renderTranscript();
       status(`Zapísaná veta z prepisu ${t.tc}`);
@@ -1130,10 +1137,16 @@ async function openAiSettings() {
   aiListInputs(); aiRefreshStatus();
 }
 function closeAiSettings() { $('aiModal').classList.add('hidden'); }
-$('btnAi').addEventListener('click', () => window.api.openTranscriptWindow());
+function setColumn(show) {
+  $('aiPanel').classList.toggle('hidden', !show);
+  $('btnAi').classList.toggle('on', show);
+  aiPrefs.col = show ? 1 : 0; saveAiPrefs();
+}
+$('btnAi').addEventListener('click', () => setColumn($('aiPanel').classList.contains('hidden')));
+setColumn(aiPrefs.col !== 0);
 $('aiStartStop').addEventListener('click', () => (aiS.running ? aiStop() : aiStart()));
 $('aiToggle').addEventListener('click', () => (aiS.running ? aiStop() : aiStart()));
-$('aiSettingsBtn').addEventListener('click', openAiSettings);
+$('aiSettingsBtn').addEventListener('click', () => { window.api.openTranscriptWindow(); setTimeout(() => window.api.twState({ openSettings: true }), 900); });
 $('aiClose').addEventListener('click', closeAiSettings);
 $('aiModal').addEventListener('mousedown', (e) => { if (e.target.id === 'aiModal') closeAiSettings(); });
 $('aiSaveKeys').addEventListener('click', async () => {
@@ -1158,6 +1171,7 @@ function twPush() {
   if (twTimer) return;                    // throttle: at most every 80 ms, never starved by audio updates
   twTimer = setTimeout(() => {
     twTimer = null;
+    colRender();
     const act = entries.find((e) => e.uid === activeUid) || null;
     window.api.twState({
       offsetMs, labels: labels.slice(),
@@ -1215,6 +1229,23 @@ if (window.api && window.api.onTwCmd) window.api.onTwCmd((c) => {
   }
 });
 $('aiTwBtn').addEventListener('click', () => window.api.openTranscriptWindow());
+// note box at the bottom of the column – always edits the active (last logged / clicked) entry
+let colUid = null, colTranscriptLen = -1;
+function colRender(force) {
+  const e = entries.find((x) => x.uid === activeUid);
+  const n = $('colNote');
+  $('colTc').textContent = e ? e.tc : '—';
+  $('colLab').textContent = e && e.label ? e.label : '';
+  n.disabled = !e;
+  n.placeholder = e ? 'Vlastná poznámka – alebo kliknite na vetu v prepise…' : 'Najprv zapíšte timecode…';
+  if (e && (force || colUid !== e.uid || document.activeElement !== n)) n.value = e.note || '';
+  if (colUid !== activeUid) { colUid = activeUid; renderTranscript(); }
+}
+$('colNote').addEventListener('input', () => {
+  const e = entries.find((x) => x.uid === activeUid); if (!e) return;
+  e.note = $('colNote').value; setDirty(true); render();
+});
+$('colNote').addEventListener('keydown', (ev) => { if (ev.key === 'Enter' && !ev.shiftKey) { ev.preventDefault(); $('colNote').blur(); } if (ev.key === 'Escape') $('colNote').blur(); });
 document.addEventListener('focusin', (ev) => {   // clicking a row in the table makes it the active entry
   const tr = ev.target.closest && ev.target.closest('tr[data-id]');
   if (tr) { const e = entries.find((x) => String(x.id) === tr.dataset.id); if (e && e.uid !== activeUid) { activeUid = e.uid; twPush(); } }

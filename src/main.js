@@ -83,9 +83,9 @@ function buildMenu() {
 
 function createWindow() {
   win = new BrowserWindow({
-    width: 1000,
-    height: 840,
-    minWidth: 720,
+    width: 1380,
+    height: 860,
+    minWidth: 900,
     minHeight: 600,
     title: 'Timecode Logger',
     backgroundColor: '#111317',
