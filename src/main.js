@@ -326,6 +326,41 @@ ipcMain.handle('marker-menu', (_e, { x, y, day, seq }) => new Promise((resolve) 
   m.popup({ window: win, x: Math.round(x), y: Math.round(y), callback: () => setTimeout(() => resolve(picked), 0) });
 }));
 
+// ---- Player window: any web page with a video (Vimeo, YouTube, …); the app follows the video position ----
+let pw = null, pwTimer = null;
+const FIND_VIDEO = `(() => {
+  const vs = [...document.querySelectorAll('video')].filter((v) => v.readyState > 0 || v.currentTime > 0);
+  if (!vs.length) return null;
+  vs.sort((a, b) => (b.clientWidth * b.clientHeight) - (a.clientWidth * a.clientHeight));
+  const v = vs.find((x) => !x.paused) || vs[0];
+  return { t: v.currentTime, playing: !v.paused && !v.ended && v.readyState > 2, rate: v.playbackRate, duration: isFinite(v.duration) ? v.duration : 0 };
+})()`;
+async function pollPlayer() {
+  if (!pw || pw.isDestroyed() || !win) return;
+  let res = null;
+  try {
+    const frames = pw.webContents.mainFrame.framesInSubtree;
+    for (const f of frames) {
+      try { const r = await f.executeJavaScript(FIND_VIDEO); if (r && (!res || (r.playing && !res.playing))) res = r; } catch (_) {}
+    }
+  } catch (_) {}
+  if (win && !win.isDestroyed()) win.webContents.send('web-player', res ? { ...res, at: Date.now() } : { found: false });
+}
+ipcMain.on('web-player-open', (_e, url) => {
+  if (!/^https?:\/\//i.test(url)) return;
+  if (!pw || pw.isDestroyed()) {
+    pw = new BrowserWindow({ width: 960, height: 600, title: 'Prehrávač – Timecode Logger', backgroundColor: '#000',
+      webPreferences: { contextIsolation: true, nodeIntegration: false, sandbox: true } });
+    pw.webContents.setWindowOpenHandler(({ url: u }) => { pw.loadURL(u); return { action: 'deny' }; });
+    pw.on('closed', () => { clearInterval(pwTimer); pwTimer = null; pw = null; if (win && !win.isDestroyed()) win.webContents.send('web-player', { closed: true }); });
+  }
+  pw.loadURL(url).catch((err) => log.warn('video', 'stránka sa nenačítala: ' + err.message));
+  pw.show();
+  clearInterval(pwTimer); pwTimer = setInterval(pollPlayer, 120);
+  log.info('video', 'prehrávač – webová stránka');
+});
+ipcMain.on('web-player-close', () => { if (pw && !pw.isDestroyed()) pw.close(); });
+
 ipcMain.handle('tc-menu', (_e, { x, y, ltc, video, compact }) => new Promise((resolve) => {
   let picked = null;
   const p = (v) => () => { picked = v; };

@@ -366,6 +366,12 @@
     'napr. HOTEL SK – Epizóda 3': 'e.g. HOTEL SK – Episode 3',
     'Nastavenia uložené.': 'Settings saved.',
     'Ukladá sa automaticky': 'Saves automatically',
+    'alebo odkaz – Vimeo, YouTube, akákoľvek stránka s videom': 'or a link – Vimeo, YouTube, any page with a video',
+    'Video sa prehráva v samostatnom okne „Prehrávač“.': 'The video plays in the separate “Player” window.',
+    'Ovládajte ho tam – timecode ide podľa neho.': 'Control it there – the timecode follows it.',
+    'Načítavam stránku s videom… začiatok TC zadajte ručne': 'Loading the page with the video… enter the start TC manually',
+    'Okno prehrávača je zatvorené.': 'The player window is closed.',
+    'Na stránke zatiaľ nevidím video – spustite ho v okne prehrávača.': 'No video found on the page yet – start it in the player window.',
     'Návrhy AI (zadarmo cez Groq): zadajte Groq kľúč v nastaveniach prepisu.': 'AI suggestions (free via Groq): enter a Groq key in the transcript settings.',
     'AI počúva prepis – návrhy zápisov sa objavia tu.': 'The AI is listening to the transcript – suggested entries appear here.',
     'Spustite živý prepis – AI (Groq) bude navrhovať zápisy.': 'Start the live transcript – the AI (Groq) will suggest entries.',
@@ -484,6 +490,7 @@
   // [Slovak pattern, English replacement] – for texts with changing parts
   const RULES = [
     [/^Zapísaný timecode (.+)$/, 'Logged timecode $1'],
+    [/^Video na stránke: (prehráva sa|pauza) · (.+)$/, (m, st, t) => `Video on the page: ${st === 'pauza' ? 'paused' : 'playing'} · ${t}`],
     [/^📱 (.+?): timecode nastavený z kamery iPhonu – (.+)$/, '📱 $1: timecode set from the iPhone camera – $2'],
     [/^Odosielam… \((\d+)\)$/, 'Sending… ($1)'],
     [/^Offline · (\d+) čaká$/, 'Offline · $1 waiting'],

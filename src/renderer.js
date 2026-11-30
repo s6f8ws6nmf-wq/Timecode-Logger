@@ -1925,7 +1925,7 @@ fitTc();
 const pl = window.__pl = {
   on: false, kind: '', startF: 0, yt: { t: 0, at: 0, playing: false, rate: 1 },
   pos() {                                     // seconds
-    if (this.kind === 'yt') return this.yt.t + (this.yt.playing ? (performance.now() - this.yt.at) / 1000 * this.yt.rate : 0);
+    if (this.kind === 'yt' || this.kind === 'web') return this.yt.t + (this.yt.playing ? (performance.now() - this.yt.at) / 1000 * this.yt.rate : 0);
     return $('plVideo').currentTime || 0;
   },
   frames() { const f = this.startF + Math.floor(this.pos() * RATE.real + 1e-4); return ((f % DAY_FRAMES) + DAY_FRAMES) % DAY_FRAMES; }
@@ -1943,7 +1943,8 @@ function plShow(kind) {
   pl.kind = kind;
   $('plVideo').classList.toggle('hidden', kind !== 'video');
   $('plYt').classList.toggle('hidden', kind !== 'yt');
-  $('plEmpty').classList.toggle('hidden', !!kind);
+  $('plEmpty').classList.toggle('hidden', !!kind && kind !== 'web');
+  if (kind === 'web') $('plEmpty').innerHTML = 'Video sa prehráva v samostatnom okne „Prehrávač“.<br>Ovládajte ho tam – timecode ide podľa neho.';
   plSetOn(true);
 }
 // start timecode stored in a QuickTime / MP4 "tmcd" track (cameras, Avid/Premiere/Resolve exports)
@@ -2025,8 +2026,20 @@ function ytId(u) {
 }
 function plOpenUrl(u) {
   u = String(u || '').trim(); if (!u) return;
-  const id = ytId(u);
+  if (!/^https?:\/\//i.test(u)) u = 'https://' + u;
   const v = $('plVideo');
+  // a direct video file plays here; any web page (Vimeo, YouTube, news site…) opens in the player window,
+  // where the app reads the position of the video on the page
+  if (!/\.(mp4|m4v|mov|webm|ogv)(\?|#|$)/i.test(u)) {
+    v.pause(); v.removeAttribute('src'); v.load(); $('plYt').src = 'about:blank';
+    pl.yt = { t: 0, at: performance.now(), playing: false, rate: 1 };
+    plShow('web');
+    $('plInfo').textContent = 'Načítavam stránku s videom… začiatok TC zadajte ručne';
+    window.api.webPlayerOpen(u);
+    status('Timecode ide podľa prehrávača.');
+    return;
+  }
+  const id = ytId(u);
   if (id) {
     v.pause(); v.removeAttribute('src'); v.load();
     pl.yt = { t: 0, at: performance.now(), playing: false, rate: 1 };
@@ -2040,6 +2053,14 @@ function plOpenUrl(u) {
   }
   status('Timecode ide podľa prehrávača.');
 }
+// position of the video in the player window (sent by the main process ~8× per second)
+if (window.api && window.api.onWebPlayer) window.api.onWebPlayer((m) => {
+  if (pl.kind !== 'web') return;
+  if (m.closed) { $('plInfo').textContent = 'Okno prehrávača je zatvorené.'; pl.yt.playing = false; return; }
+  if (m.found === false) { $('plInfo').textContent = 'Na stránke zatiaľ nevidím video – spustite ho v okne prehrávača.'; return; }
+  pl.yt = { t: m.t, at: performance.now() - (Date.now() - m.at), playing: m.playing, rate: m.rate || 1 };
+  $('plInfo').textContent = `Video na stránke: ${m.playing ? 'prehráva sa' : 'pauza'} · ${Math.floor(m.t / 60)}:${String(Math.floor(m.t % 60)).padStart(2, '0')}${m.duration ? ' / ' + Math.floor(m.duration / 60) + ':' + String(Math.floor(m.duration % 60)).padStart(2, '0') : ''}`;
+});
 // YouTube player state via its postMessage API (no external script needed)
 $('plYt').addEventListener('load', () => {
   const w = $('plYt').contentWindow; if (!w || pl.kind !== 'yt') return;
@@ -2055,7 +2076,7 @@ window.addEventListener('message', (e) => {
   if (typeof info.playerState === 'number') pl.yt.playing = info.playerState === 1;
 });
 $('btnPlayer').addEventListener('click', () => { $('player').classList.remove('hidden'); if (pl.kind) plSetOn(true); });
-$('plClose').addEventListener('click', () => { $('player').classList.add('hidden'); $('plVideo').pause(); plSetOn(false); status('Prehrávač zatvorený – timecode beží sám (freerun).'); });
+$('plClose').addEventListener('click', () => { $('player').classList.add('hidden'); $('plVideo').pause(); if (pl.kind === 'web') window.api.webPlayerClose(); plSetOn(false); status('Prehrávač zatvorený – timecode beží sám (freerun).'); });
 $('plFile').addEventListener('click', () => $('plInput').click());
 $('plInput').addEventListener('change', (e) => { plOpenFile(e.target.files[0]); e.target.value = ''; });
 $('plGo').addEventListener('click', () => plOpenUrl($('plUrl').value));
