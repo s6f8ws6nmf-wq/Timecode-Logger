@@ -128,9 +128,11 @@ kbd{font:11px Menlo,monospace;border:1px solid var(--line);border-radius:4px;pad
   <div class="box">
     <h3>⚙ Nastavenia živého prepisu</h3>
     <label class="row"><span>Zdroj zvuku</span><select id="src">
+      <option value="mic">Vstavaný mikrofón Macu</option>
       <option value="input">Zvukový vstup Macu (jack, USB, Bluetooth)</option>
       <option value="inferno">Dante (Inferno prijímač na Linuxe)</option>
       <option value="aes67">Dante / AES67 cez sieť (IP)</option></select></label>
+    <label class="row" style="gap:8px"><input type="checkbox" id="autoLog" style="width:auto"><span>Každú vetu z prepisu rovno zapísať do logu (ako nový zápis s timecodom)</span></label>
     <div id="srcInferno" style="display:none">
       <div class="row"><span>IP adresa prijímača</span><input id="infIp" placeholder="192.168.10.122" inputmode="decimal"><input id="infPort" placeholder="5100" style="max-width:70px"><button id="infGo" class="primary">Pripojiť</button></div>
       <div id="iconn" class="conn hidden">

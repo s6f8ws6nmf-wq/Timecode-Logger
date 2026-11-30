@@ -163,7 +163,8 @@ function renderSettings() {
     showEngine();
   }
   if (st.local && st.local.models) $('modelS').textContent = st.local.models[$('model').value] ? 'stiahnutý ✓' : '';
-  if (document.activeElement !== $('src') && st.prefs) { $('src').value = st.prefs.source || 'input'; }
+  if (document.activeElement !== $('src') && st.prefs) { $('src').value = st.prefs.source || 'mic'; }
+  if (st.prefs) $('autoLog').checked = st.prefs.autoLog === '1';
   if (st.keys && st.keys.keyErr) $('kOpenS').textContent = 'zadajte znova';
   $('kOpenS').textContent = st.keys && st.keys.openai ? 'uložený ✓' : '';
   $('kGroqS').textContent = st.keys && st.keys.groq ? 'uložený ✓' : '';
@@ -449,6 +450,7 @@ $('settings').addEventListener('mousedown', (e) => { if (e.target.id === 'settin
 $('dev').addEventListener('change', (e) => send({ type: 'aiPrefs', deviceId: e.target.value }));
 $('chan').addEventListener('change', (e) => send({ type: 'aiPrefs', channel: e.target.value }));
 $('focus').addEventListener('input', (e) => send({ type: 'aiPrefs', focus: e.target.value }));
+$('autoLog').addEventListener('change', (e) => send({ type: 'aiPrefs', autoLog: e.target.checked ? '1' : '' }));
 $('saveKeys').addEventListener('click', () => {
   const k = { type: 'aiKeys' };
   if ($('kOpen').value.trim()) k.openai = $('kOpen').value.trim();

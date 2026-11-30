@@ -692,6 +692,45 @@ async function exportMany(scope, kind) {
   if (r.ok) status(`Exportovaných ${files.length} súborov (každý deň zvlášť) do: ${r.dir}`);
 }
 
+// ---------- Nastavenia (⌘,) ----------
+let setDraft = [];
+function setRenderLabels() {
+  const box = $('setLabels'); box.innerHTML = '';
+  setDraft.forEach((l, i) => {
+    const row = document.createElement('div'); row.className = 'set-lab';
+    const n = document.createElement('b'); n.textContent = i < 9 ? String(i + 1) : '';
+    const inp = document.createElement('input'); inp.value = l; inp.maxLength = 30; inp.spellcheck = false;
+    inp.addEventListener('input', () => { setDraft[i] = inp.value; });
+    const del = document.createElement('button'); del.className = 'small'; del.textContent = '✕'; del.title = 'Odstrániť';
+    del.addEventListener('click', () => { setDraft.splice(i, 1); setRenderLabels(); });
+    row.append(n, inp, del); box.appendChild(row);
+  });
+}
+function openSettings() {
+  setDraft = labels.slice(); setRenderLabels();
+  $('setSrc').value = aiPrefs.source || 'mic';
+  $('setEngine').value = aiPrefs.engine || 'apple';
+  $('setAutoLog').checked = aiPrefs.autoLog === '1';
+  $('setModal').classList.remove('hidden');
+}
+function closeSettings() { $('setModal').classList.add('hidden'); }
+$('setLabelAdd').addEventListener('click', () => { setDraft.push(''); setRenderLabels(); const ins = $('setLabels').querySelectorAll('input'); ins[ins.length - 1].focus(); });
+$('setLabelReset').addEventListener('click', () => { setDraft = DEFAULT_LABELS.slice(); setRenderLabels(); });
+$('setCancel').addEventListener('click', closeSettings);
+$('setModal').addEventListener('mousedown', (e) => { if (e.target.id === 'setModal') closeSettings(); });
+$('setMore').addEventListener('click', () => { closeSettings(); window.api.openTranscriptWindow(); setTimeout(() => window.api.twState({ openSettings: true }), 900); });
+$('setOk').addEventListener('click', () => {
+  const clean = setDraft.map((l) => String(l).trim()).filter(Boolean);
+  labels = clean.length ? clean : DEFAULT_LABELS.slice();
+  saveLabels(); renderQuick(); updateLabelList();
+  const src = $('setSrc').value, eng = $('setEngine').value, auto = $('setAutoLog').checked ? '1' : '';
+  const restart = aiS.running && (src !== (aiPrefs.source || 'mic') || eng !== (aiPrefs.engine || 'apple'));
+  aiPrefs.source = src; aiPrefs.engine = eng; aiPrefs.autoLog = auto; saveAiPrefs();
+  closeSettings(); twPush();
+  status('Nastavenia uložené.');
+  if (restart) aiStart();
+});
+
 // ---------- import TXT into the selected shoot day ----------
 // Understands: this app's TXT export ("001  10:00:00:00  CAM A  poznámka"), Avid marker lists (tabs),
 // the phone's CSV ("Timecode;Štítok;Poznámka;Zapísal") and any text with a timecode followed by a note.
@@ -833,6 +872,8 @@ document.addEventListener('keydown', (ev) => {
   if (!$('phoneModal').classList.contains('hidden')) { if (ev.key === 'Escape') closePhone(); return; }
   if (!$('ltcModal').classList.contains('hidden')) { if (ev.key === 'Escape') closeLtc(); return; }
   if (!$('aiModal').classList.contains('hidden')) { if (ev.key === 'Escape') closeAiSettings(); return; }
+  if (!$('setModal').classList.contains('hidden')) { if (ev.key === 'Escape') closeSettings(); return; }
+  if (formOpen() || !$('welcome').classList.contains('hidden')) return;
   if (modalOpen()) {
     if (ev.key === 'Escape') closeSetTc();
     if (ev.key === 'Enter') { ev.preventDefault(); applySetTc(); }
@@ -910,9 +951,9 @@ window.api.onMenu((cmd) => {
     return;
   }
   if (typeof cmd === 'string' && /^(day|seq|lib):/.test(cmd)) { if (lib) runExport(cmd); else showWelcome(); return; }
-  if ((modalOpen() || formOpen()) && cmd !== 'setTc') return;
+  if ((modalOpen() || formOpen() || !$('setModal').classList.contains('hidden')) && cmd !== 'setTc') return;
   ({
-    newLibrary: createLibrary, importTxt: () => importTxt(), newSeq: () => newSequence(), new: () => newDay(), open: openLibrary, importOld: openLibrary, rename: editNames, save: () => save(),
+    newLibrary: createLibrary, importTxt: () => importTxt(), editQuick: openSettings, settings: openSettings, newSeq: () => newSequence(), new: () => newDay(), open: openLibrary, importOld: openLibrary, rename: editNames, save: () => save(),
     export: exportTxt, exportAvid, exportPremiere, exportResolve, log: () => logTc(), setTc: openSetTc,
     phone: openPhone,
     ai: () => window.api.openTranscriptWindow(),
@@ -1187,6 +1228,12 @@ const aiPrefs = (() => { try { return JSON.parse(localStorage.getItem('aiPrefs')
 if (!aiPrefs.appleDefault) {
   if (!aiPrefs.engine || aiPrefs.engine === 'local') aiPrefs.engine = 'apple';
   aiPrefs.appleDefault = true;
+}
+// 1.14: the built-in microphone with sentences written straight into the log (once; changeable in Nastavenia)
+if (!aiPrefs.micDefault) {
+  if (!aiPrefs.source || aiPrefs.source === 'input') aiPrefs.source = 'mic';
+  aiPrefs.autoLog = '1';
+  aiPrefs.micDefault = true;
   try { localStorage.setItem('aiPrefs', JSON.stringify(aiPrefs)); } catch (_) {}
 }
 function saveAiPrefs() { try { localStorage.setItem('aiPrefs', JSON.stringify(aiPrefs)); } catch (_) {} }
@@ -1280,7 +1327,7 @@ async function aiStart() {
   if (window.api.micAccess && !(await window.api.micAccess())) { setAiState('macOS nepovolil prístup k zvukovému vstupu', 'err'); return; }
   try {
     aiS.stream = await navigator.mediaDevices.getUserMedia({ audio: {
-      deviceId: aiPrefs.deviceId ? { exact: aiPrefs.deviceId } : undefined,
+      deviceId: aiPrefs.source === 'mic' ? ((await builtInMicId()) ? { exact: await builtInMicId() } : undefined) : (aiPrefs.deviceId ? { exact: aiPrefs.deviceId } : undefined),
       echoCancellation: false, noiseSuppression: false, autoGainControl: false, channelCount: { ideal: 2 } } });
   } catch (_) {
     try { aiS.stream = await navigator.mediaDevices.getUserMedia({ audio: { echoCancellation: false, noiseSuppression: false, autoGainControl: false } }); }
@@ -1368,12 +1415,27 @@ async function aiPump() {
     });
   }
 }
+// the Mac's own microphone (not a USB / Bluetooth / jack input)
+async function builtInMicId() {
+  try {
+    const devs = (await navigator.mediaDevices.enumerateDevices()).filter((d) => d.kind === 'audioinput' && d.deviceId !== 'default' && d.deviceId !== 'communications');
+    const d = devs.find((x) => /built-?in|intern|vstavan|macbook.*(mic|mikro)/i.test(x.label));
+    return d ? d.deviceId : null;
+  } catch (_) { return null; }
+}
 function aiAddTranscript(startF, segs) {
+  let logged = 0, lastE = null;
   for (const s of segs) {
     const f = startF + Math.round(s.start * FPS);
-    transcript.push({ id: aiNextId++, f, tc: framesToTc(f), text: s.text, isNew: true });
+    const t = { id: aiNextId++, f, tc: framesToTc(f), text: s.text, isNew: true };
+    transcript.push(t);
     aiS.newLines++;
+    if (aiPrefs.autoLog === '1' && lib) {           // write what the microphone hears straight into the log
+      const e = { id: nextId++, uid: newUid(), src: 'ai', tc: t.tc, label: '', note: s.text };
+      insertEntry(e); t.logged = true; lastE = e; logged++;
+    }
   }
+  if (logged) { render(lastE.id); status(`🎙 Zapísané z prepisu: ${lastE.tc} – ${lastE.note}`); }
   transcript.sort((a, b) => a.f - b.f);
   if (transcript.length > 5000) transcript = transcript.slice(-5000);
   if (segs.length) { setDirty(true); renderTranscript(); }
@@ -1412,7 +1474,7 @@ setInterval(async () => {
 
 function aiShowCounts() {
   if (!aiS.running) return;
-  const src = aiPrefs.source === 'aes67' ? 'Dante/AES67' : aiPrefs.source === 'inferno' ? 'Dante' : 'zvukový vstup';
+  const src = aiPrefs.source === 'aes67' ? 'Dante/AES67' : aiPrefs.source === 'inferno' ? 'Dante' : aiPrefs.source === 'mic' ? 'vstavaný mikrofón' : 'zvukový vstup';
   const eng = { apple: 'Apple', local: 'offline', groq: 'Groq', openai: 'OpenAI' }[aiPrefs.engine || 'apple'] || 'Apple';
   const slow = (aiPrefs.engine || 'apple') === 'local' && aiS.rtf && aiS.rtf > 0.9 && (aiS.sent - aiS.done) > 1 ? ' · ⚠ Mac nestíha – v ⚙ zvoľte prepis „Zadarmo – Apple“' : '';
   setAiState(`Počúvam (${src}, prepis ${eng}) · odoslané ${aiS.sent || 0} · prepísané ${aiS.done || 0} · viet ${transcript.length}${slow}`, slow ? 'wait' : 'locked');
@@ -1573,7 +1635,7 @@ function twPush() {
       active: act ? { uid: act.uid, tc: act.tc, label: act.label || '', note: act.note || '' } : null,
       recent: entries.slice(-8).reverse().map((e) => ({ uid: e.uid, tc: e.tc, label: e.label || '', note: e.note || '' })),
       suggestions: suggestions.filter((s) => s.state !== 'dismissed').slice(-150).map(({ id, tc, f, kind, note, state }) => ({ id, tc, f, kind, note, state })),
-      keys: aiKeyState, prefs: { deviceId: aiPrefs.deviceId || '', channel: aiPrefs.channel || 'mix', focus: aiPrefs.focus || '', source: aiPrefs.source || 'input', aes: aiPrefs.aes || null, aesChannel: aiPrefs.aesChannel || '1', danteHost: aiPrefs.danteHost || '192.168.10.122', dantePort: aiPrefs.dantePort || '5100', danteChannel: aiPrefs.danteChannel || '1', engine: aiPrefs.engine || 'apple', model: aiPrefs.model || 'base' }, local: aiLocal
+      keys: aiKeyState, prefs: { deviceId: aiPrefs.deviceId || '', channel: aiPrefs.channel || 'mix', focus: aiPrefs.focus || '', source: aiPrefs.source || 'mic', autoLog: aiPrefs.autoLog || '', aes: aiPrefs.aes || null, aesChannel: aiPrefs.aesChannel || '1', danteHost: aiPrefs.danteHost || '192.168.10.122', dantePort: aiPrefs.dantePort || '5100', danteChannel: aiPrefs.danteChannel || '1', engine: aiPrefs.engine || 'apple', model: aiPrefs.model || 'base' }, local: aiLocal
     });
   }, 80);
 }
@@ -1601,7 +1663,7 @@ if (window.api && window.api.onTwCmd) window.api.onTwCmd((c) => {
   if (c.type === 'aiStop') aiStop();
   if (c.type === 'aiPrefs') {
     const devChanged = typeof c.deviceId === 'string' && c.deviceId !== aiPrefs.deviceId;
-    ['deviceId', 'channel', 'focus', 'source', 'aesChannel', 'engine', 'model', 'danteHost', 'dantePort', 'danteChannel'].forEach((k) => { if (typeof c[k] === 'string') aiPrefs[k] = c[k]; });
+    ['deviceId', 'channel', 'focus', 'source', 'aesChannel', 'engine', 'model', 'danteHost', 'dantePort', 'danteChannel', 'autoLog'].forEach((k) => { if (typeof c[k] === 'string') aiPrefs[k] = c[k]; });
     if (c.aes && typeof c.aes === 'object') aiPrefs.aes = c.aes;
     const srcChanged = (typeof c.source === 'string') || c.aes || typeof c.aesChannel === 'string' || typeof c.engine === 'string' || typeof c.model === 'string' || typeof c.danteHost === 'string' || typeof c.danteChannel === 'string';
     if (srcChanged && aiS.running) { saveAiPrefs(); aiStart(); }

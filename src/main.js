@@ -48,6 +48,8 @@ function buildMenu() {
         { role: 'about', label: 'O aplikácii Timecode Logger' },
         { label: 'Skontrolovať aktualizácie…', click: () => checkForUpdates(true) },
         { type: 'separator' },
+        { label: 'Nastavenia…', accelerator: 'CmdOrCtrl+,', click: () => send('settings') },
+        { type: 'separator' },
         { role: 'hide', label: 'Skryť Timecode Logger' },
         { role: 'hideOthers', label: 'Skryť ostatné' },
         { type: 'separator' },
@@ -84,6 +86,8 @@ function buildMenu() {
     {
       label: 'Timecode',
       submenu: [
+        { label: 'Nastavenia (štítky, živý prepis)…', accelerator: isMac ? undefined : 'CmdOrCtrl+,', click: () => send('settings') },
+        { type: 'separator' },
         { label: 'Zapísať timecode', accelerator: 'CmdOrCtrl+Enter', click: () => send('log') },
         { label: 'Nastaviť timecode…', accelerator: 'CmdOrCtrl+T', click: () => send('setTc') },
         { type: 'separator' },

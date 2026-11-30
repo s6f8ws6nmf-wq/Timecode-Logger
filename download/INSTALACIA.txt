@@ -207,3 +207,10 @@ IMPORT TXT DO VÝROBNÉHO DŇA (od 1.13.1)
 - Načíta každý riadok s timecodom (10:00:05:12, aj s bodkami) a text za ním. Štítky (CAM A, PTZ…)
   rozpozná podľa tlačidiel. Funguje s TXT a Avid exportom z tejto aplikácie, CSV z telefónu aj inými textami.
 - Rovnaké zápisy, ktoré už v dni sú, sa preskočia.
+
+NASTAVENIA A MIKROFÓN (od 1.14.0)
+- Timecode Logger › Nastavenia… (⌘,): rýchle tlačidlá/štítky (premenovať, pridať, odstrániť, poradie = klávesy 1–9)
+  a živý prepis (zdroj zvuku, spôsob prepisu, zapisovanie viet do logu).
+- Živý prepis štandardne počúva VSTAVANÝ MIKROFÓN Macu a každú rozpoznanú vetu rovno zapíše do logu
+  ako nový zápis s timecodom. Spustíte ho tlačidlom ▶ Spustiť v stĺpci Živý prepis.
+  Ak nechcete zapisovať každú vetu, vypnite to v Nastaveniach.

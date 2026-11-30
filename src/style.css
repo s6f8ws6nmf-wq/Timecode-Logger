@@ -209,7 +209,8 @@ body.compact .log-btn{font-size:16px;padding:6px 16px;flex:none}
 body.compact .log-btn small{display:none}
 body.compact .tc-side .sync{display:none}
 body.compact .quick-panel{padding:6px 16px 8px}
-body.compact .quick-head{display:none}
+body.compact .quick-title{display:none}
+body.compact .quick-head{margin-bottom:4px;justify-content:flex-end}
 body.compact .qbtn{height:38px;font-size:14px;min-width:90px}
 @media (max-height:760px){.nudge button{padding:2px 6px}}
 
@@ -247,7 +248,8 @@ body.compact .qbtn{height:38px;font-size:14px;min-width:90px}
   .ai-panel { width: auto; height: 42%; border-left: none; border-top: 1px solid var(--line); }
 }
 @media (max-width: 680px) {
-  .nudge, .quick-head { display: none; }
+  .nudge, .quick-title { display: none; }
+  .quick-head { margin-bottom: 4px; justify-content: flex-end; }
   .tc-panel { padding: 8px 10px; gap: 8px; }
   .tc-wrap { padding: 6px 12px; }
   .tc-side .log-btn { min-height: 46px; font-size: 18px; }
@@ -294,3 +296,23 @@ td.c-n[data-by]::after{content:' ' attr(data-by);font-size:10px;color:var(--mute
 .form-extra.hidden{display:none}
 button.danger{color:#ff453a;border-color:rgba(255,69,58,.4)}
 #formModal{z-index:70}
+
+/* ---- settings ---- */
+#setModal{z-index:65}
+.set-box{width:min(520px,92vw);max-height:88vh;overflow:auto}
+.set-box h3{margin:16px 0 4px;font-size:14px}
+.set-box .hint{margin:0 0 8px;font-size:12px;opacity:.7}
+.set-labels{display:grid;grid-template-columns:1fr 1fr;gap:6px}
+.set-lab{display:flex;gap:4px;align-items:center}
+.set-lab b{width:16px;font-size:11px;opacity:.6;text-align:right}
+.set-lab input{flex:1;min-width:0;font-size:14px;padding:6px 8px}
+.set-lab button{padding:4px 8px}
+.set-row{display:flex;gap:8px;margin:8px 0}
+.set-field{display:flex;justify-content:space-between;align-items:center;gap:10px;margin:8px 0}
+.set-field span{font-size:13px}
+.set-field select{max-width:62%}
+.set-check{display:flex;gap:8px;align-items:center;margin:10px 0;font-size:13px}
+.set-box{box-sizing:border-box;overflow-x:hidden}
+.set-labels{grid-template-columns:minmax(0,1fr) minmax(0,1fr)}
+.set-lab input{width:100%;box-sizing:border-box}
+.set-lab button{flex:none}

@@ -201,6 +201,30 @@
   </div>
 </div>
 
+<div id="setModal" class="modal hidden">
+  <div class="modal-box set-box">
+    <h2>⚙ Nastavenia</h2>
+    <h3>Rýchle tlačidlá (štítky)</h3>
+    <p class="hint">Klávesy 1–9 zapíšu timecode so štítkom v tomto poradí.</p>
+    <div id="setLabels" class="set-labels"></div>
+    <div class="set-row"><button id="setLabelAdd" class="small">＋ Pridať štítok</button><button id="setLabelReset" class="small">Obnoviť predvolené</button></div>
+    <h3>Živý prepis <span class="beta">BETA</span></h3>
+    <label class="set-field"><span>Zdroj zvuku</span><select id="setSrc">
+      <option value="mic">Vstavaný mikrofón Macu</option>
+      <option value="input">Zvukový vstup Macu (jack, USB, Bluetooth)</option>
+      <option value="inferno">Dante (Inferno prijímač)</option>
+      <option value="aes67">Dante / AES67 cez sieť</option></select></label>
+    <label class="set-field"><span>Prepis reči</span><select id="setEngine">
+      <option value="apple">Zadarmo – Apple (bez účtu)</option>
+      <option value="local">Zadarmo – offline v Macu</option>
+      <option value="groq">Zadarmo – Groq (účet)</option>
+      <option value="openai">OpenAI (platené)</option></select></label>
+    <label class="set-check"><input type="checkbox" id="setAutoLog"><span>Každú vetu z prepisu rovno zapísať do logu</span></label>
+    <div class="set-row"><button id="setMore" class="small">Ďalšie nastavenia prepisu (Dante, kľúče, vstup)…</button></div>
+    <div class="modal-btns"><button id="setCancel">Zrušiť</button><button id="setOk" class="primary">Uložiť</button></div>
+  </div>
+</div>
+
 <div id="formModal" class="modal hidden">
   <div class="modal-box">
     <h2 id="formTitle"></h2>

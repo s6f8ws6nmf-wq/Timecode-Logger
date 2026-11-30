@@ -1,6 +1,6 @@
 {
-  "version": "1.13.1",
-  "notes": "• Import TXT do vybraného výrobného dňa (Súbor › Importovať TXT, ⌘I, alebo v menu výrobného dňa) – TXT z tejto aplikácie, Avid markery, CSV z telefónu aj iné texty s timecodmi\n• Živý prepis zadarmo a bez účtu cez Apple (z verzie 1.13.0)",
+  "version": "1.14.0",
+  "notes": "• Nastavenia (⌘,): úprava rýchlych tlačidiel / štítkov a živého prepisu na jednom mieste\n• Tlačidlo „Upraviť tlačidlá“ je späť aj v úzkom okne a v kompaktnom režime\n• Živý prepis cez vstavaný mikrofón Macu a každá veta sa rovno zapíše do logu (dá sa vypnúť v Nastaveniach)\n• Import TXT do vybraného výrobného dňa (⌘I)",
   "zip": {
     "x64": "https://media.githubusercontent.com/media/s6f8ws6nmf-wq/Timecode-Logger/main/download/Timecode-Logger-Intel.zip",
     "arm64": "https://media.githubusercontent.com/media/s6f8ws6nmf-wq/Timecode-Logger/main/download/Timecode-Logger-AppleSilicon.zip"
