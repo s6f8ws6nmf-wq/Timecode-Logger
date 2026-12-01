@@ -747,7 +747,8 @@ async function exportMany(scope, kind) {
   if (r.ok) status(`Exportovaných ${files.length} súborov (každý deň zvlášť) do: ${r.dir}`);
 }
 
-// ---------- Nastavenia (⌘,) ----------
+// ---------- Nastavenia (⌘,): every setting of the app, in tabs ----------
+// openSettings('ai', true) = only the live transcript part (button in the transcript column)
 let setDraft = [];
 function setRenderLabels() {
   const box = $('setLabels'); box.innerHTML = '';
@@ -756,39 +757,118 @@ function setRenderLabels() {
     const n = document.createElement('b'); n.textContent = i < 9 ? String(i + 1) : '';
     const inp = document.createElement('input'); inp.value = l; inp.maxLength = 30; inp.spellcheck = false;
     inp.addEventListener('input', () => { setDraft[i] = inp.value; });
-    const del = document.createElement('button'); del.className = 'small'; del.textContent = '✕'; del.title = 'Odstrániť';
+    const del = document.createElement('button'); del.className = 'small'; del.innerHTML = ico('x'); del.title = 'Odstrániť';
     del.addEventListener('click', () => { setDraft.splice(i, 1); setRenderLabels(); });
     row.append(n, inp, del); box.appendChild(row);
   });
 }
-function openSettings() {
+function setTab(t) {
+  document.querySelectorAll('#setTabs button').forEach((b) => b.classList.toggle('on', b.dataset.tab === t));
+  document.querySelectorAll('#setModal .set-page').forEach((p) => p.classList.toggle('on', p.dataset.page === t));
+  try { localStorage.setItem('setTab', t); } catch (_) {}
+}
+function setShowFields() {
+  const src = $('setSrc').value, eng = $('setEngine').value;
+  document.querySelectorAll('#setModal [data-show]').forEach((el) => el.classList.toggle('hidden', !el.dataset.show.split(' ').includes(src)));
+  document.querySelectorAll('#setModal [data-show-engine]').forEach((el) => el.classList.toggle('hidden', el.dataset.showEngine !== eng));
+}
+async function fillDevices(sel, current) {
+  sel.innerHTML = '';
+  sel.add(new Option('Predvolený vstup systému', ''));
+  try {
+    for (const d of (await navigator.mediaDevices.enumerateDevices()).filter((x) => x.kind === 'audioinput' && x.deviceId !== 'default' && x.deviceId !== 'communications')) {
+      sel.add(new Option(d.label || 'Zvukový vstup', d.deviceId, false, d.deviceId === current));
+    }
+  } catch (_) {}
+  sel.value = current || '';
+}
+async function openSettings(tab, only) {
   setDraft = labels.slice(); setRenderLabels();
+  $('setLang').value = (window.I18N && I18N.lang) || 'sk';
+  $('setCompact').checked = document.body.classList.contains('compact');
+  try { $('setTwTop').checked = (await window.api.twCfg()).onTop !== false; } catch (_) {}
   $('setSrc').value = aiPrefs.source || 'mic';
+  $('setAiCh').value = aiPrefs.channel || 'mix';
+  $('setDanteHost').value = aiPrefs.danteHost || ''; $('setDantePort').value = aiPrefs.dantePort || ''; $('setDanteCh').value = aiPrefs.danteChannel || '1';
   $('setEngine').value = aiPrefs.engine || 'apple';
+  $('setModel').value = aiPrefs.model || 'base';
   $('setAutoLog').checked = aiPrefs.autoLog === '1';
   $('setSugAmount').value = aiPrefs.sugAmount || 'high';
-  $('setLang').value = (window.I18N && I18N.lang) || 'sk';
+  $('setFocus').value = aiPrefs.focus || '';
+  ['setKeyGroq', 'setKeyOpenAI', 'setKeyAnt'].forEach((id) => { $(id).value = ''; });
+  try {
+    const st = await window.api.aiStatus();
+    $('setKeyGroqS').textContent = st && st.hasGroq ? 'uložený ✓' : '';
+    $('setKeyOpenAIS').textContent = st && st.hasOpenAI ? 'uložený ✓' : '';
+    $('setKeyAntS').textContent = st && st.hasAnthropic ? 'uložený ✓' : '';
+  } catch (_) {}
   $('setFps').value = RATE_ID;
+  $('setLtcAuto').checked = !!ltcPrefs.auto;
+  fillDevices($('setAiDev'), aiPrefs.deviceId || ''); fillDevices($('setLtcDev'), ltcPrefs.deviceId || '');
+  try { const i = await window.api.appInfo(); $('setVer').textContent = 'Verzia ' + i.version; $('setAbout').textContent = `Timecode Logger ${i.version} · © CREATIVISION s. r. o. · info@creativision.sk`; } catch (_) {}
+  setShowFields();
+  $('setModal').querySelector('.set-box').classList.toggle('only', !!only);
+  $('setTitle').lastChild.textContent = only ? 'Nastavenia živého prepisu' : 'Nastavenia';
+  let t = tab; if (!t) { try { t = localStorage.getItem('setTab'); } catch (_) {} }
+  setTab(t || 'gen');
   $('setModal').classList.remove('hidden');
 }
 function closeSettings() { $('setModal').classList.add('hidden'); }
+document.querySelectorAll('#setTabs button').forEach((b) => b.addEventListener('click', () => setTab(b.dataset.tab)));
+$('setSrc').addEventListener('change', setShowFields);
+$('setEngine').addEventListener('change', setShowFields);
 $('setLabelAdd').addEventListener('click', () => { setDraft.push(''); setRenderLabels(); const ins = $('setLabels').querySelectorAll('input'); ins[ins.length - 1].focus(); });
 $('setLabelReset').addEventListener('click', () => { setDraft = DEFAULT_LABELS.slice(); setRenderLabels(); });
 $('setCancel').addEventListener('click', closeSettings);
 $('setModal').addEventListener('mousedown', (e) => { if (e.target.id === 'setModal') closeSettings(); });
 $('setMore').addEventListener('click', () => { closeSettings(); window.api.openTranscriptWindow(); setTimeout(() => window.api.twState({ openSettings: true }), 900); });
+// buttons that open other windows / dialogs
+const setGo = (fn) => () => { closeSettings(); setTimeout(fn, 50); };
+$('setLtcOpen').addEventListener('click', setGo(() => $('btnLtc').click()));
+$('setCamOpen').addEventListener('click', setGo(() => $('btnCam').click()));
+$('setVidOpen').addEventListener('click', setGo(() => $('btnPlayer').click()));
+$('setPhoneOpen').addEventListener('click', setGo(() => $('btnPhone').click()));
+$('setShareOpen').addEventListener('click', setGo(() => $('btnShare').click()));
+$('setShareNew').addEventListener('click', () => $('shareNew').click());
+$('setUpd').addEventListener('click', () => window.api.helpAction('updates'));
+$('setDiag').addEventListener('click', () => window.api.saveDiagnostics());
+$('setLogs').addEventListener('click', () => window.api.helpAction('logs'));
+$('setGuide').addEventListener('click', () => window.api.helpAction('guide'));
+$('setMail').addEventListener('click', () => window.api.helpAction('mail'));
 $('setOk').addEventListener('click', async () => {
   const fps = $('setFps').value;
   if (fps !== RATE_ID && !(await changeRate(fps))) return;
+  // quick buttons
   const clean = setDraft.map((l) => String(l).trim()).filter(Boolean);
   labels = clean.length ? clean : DEFAULT_LABELS.slice();
   saveLabels(); renderQuick(); updateLabelList();
-  const src = $('setSrc').value, eng = $('setEngine').value, auto = $('setAutoLog').checked ? '1' : '';
-  const restart = aiS.running && (src !== (aiPrefs.source || 'mic') || eng !== (aiPrefs.engine || 'apple'));
-  aiPrefs.source = src; aiPrefs.engine = eng; aiPrefs.autoLog = auto; aiPrefs.sugAmount = $('setSugAmount').value; saveAiPrefs();
+  // general
+  if ($('setCompact').checked !== document.body.classList.contains('compact')) $('btnCompact').click();
+  try { await window.api.twOnTop($('setTwTop').checked); } catch (_) {}
+  // Tentacle
+  const ltcDev = $('setLtcDev').value;
+  const ltcChanged = ltcDev !== (ltcPrefs.deviceId || '');
+  ltcPrefs.deviceId = ltcDev; ltcPrefs.auto = $('setLtcAuto').checked; saveLtcPrefs();
+  if ($('ltcAuto')) $('ltcAuto').checked = ltcPrefs.auto;
+  if (ltcChanged && ltc.running) startLtc();
+  // live transcript
+  const before = JSON.stringify([aiPrefs.source, aiPrefs.engine, aiPrefs.deviceId, aiPrefs.channel, aiPrefs.model, aiPrefs.danteHost, aiPrefs.dantePort, aiPrefs.danteChannel]);
+  aiPrefs.source = $('setSrc').value; aiPrefs.engine = $('setEngine').value;
+  aiPrefs.deviceId = $('setAiDev').value; aiPrefs.channel = $('setAiCh').value; aiPrefs.model = $('setModel').value;
+  if ($('setDanteHost').value.trim()) aiPrefs.danteHost = $('setDanteHost').value.trim();
+  if ($('setDantePort').value.trim()) aiPrefs.dantePort = $('setDantePort').value.trim();
+  aiPrefs.danteChannel = $('setDanteCh').value;
+  aiPrefs.autoLog = $('setAutoLog').checked ? '1' : ''; aiPrefs.sugAmount = $('setSugAmount').value; aiPrefs.focus = $('setFocus').value.trim();
+  saveAiPrefs();
+  const keys = {};
+  if ($('setKeyGroq').value.trim()) keys.groq = $('setKeyGroq').value.trim();
+  if ($('setKeyOpenAI').value.trim()) keys.openai = $('setKeyOpenAI').value.trim();
+  if ($('setKeyAnt').value.trim()) keys.anthropic = $('setKeyAnt').value.trim();
+  if (Object.keys(keys).length) { await window.api.aiSetKeys(keys); await aiRefreshStatus(); }
+  const restart = aiS.running && before !== JSON.stringify([aiPrefs.source, aiPrefs.engine, aiPrefs.deviceId, aiPrefs.channel, aiPrefs.model, aiPrefs.danteHost, aiPrefs.dantePort, aiPrefs.danteChannel]);
   if (window.I18N && $('setLang').value !== I18N.lang) window.api.setLang($('setLang').value);
   closeSettings(); twPush();
-  status('Nastavenia uložené.');
+  status('Nastavenia uložené.' + (Object.keys(keys).length ? ' Kľúče uložené.' : ''));
   if (restart) aiStart();
 });
 
@@ -1082,7 +1162,7 @@ window.api.onMenu((cmd) => {
   if (typeof cmd === 'string' && /^(day|seq|lib):/.test(cmd)) { if (lib) runExport(cmd); else showWelcome(); return; }
   if ((modalOpen() || formOpen() || !$('setModal').classList.contains('hidden')) && cmd !== 'setTc') return;
   ({
-    newLibrary: createLibrary, importTxt: () => importTxt(), editQuick: openSettings, settings: openSettings, newSeq: () => newSequence(), new: () => newDay(), open: openLibrary, importOld: openLibrary, rename: editNames, save: () => save(),
+    newLibrary: createLibrary, importTxt: () => importTxt(), editQuick: () => openSettings('quick'), settings: () => openSettings(), newSeq: () => newSequence(), new: () => newDay(), open: openLibrary, importOld: openLibrary, rename: editNames, save: () => save(),
     export: exportTxt, exportAvid, exportPremiere, exportResolve, log: () => logTc(), setTc: openSetTc,
     phone: openPhone,
     ai: () => window.api.openTranscriptWindow(),
@@ -1862,7 +1942,7 @@ setColumn(aiPrefs.col !== 0);
 $('aiStartStop').addEventListener('click', () => (aiS.running ? aiStop() : aiStart()));
 $('aiToggle').addEventListener('click', () => (aiS.running ? aiStop() : aiStart()));
 // header of the transcript column: settings (in this window), separate window, hide the column
-$('aiSettingsBtn').addEventListener('click', () => { openSettings(); setTimeout(() => { const h = document.querySelector('#setModal .set-ai'); if (h) h.scrollIntoView({ block: 'start' }); }, 50); });
+$('aiSettingsBtn').addEventListener('click', () => openSettings('ai', true));
 $('aiHideBtn').addEventListener('click', () => { setColumn(false); status('Panel Živý prepis je skrytý – zobrazíte ho tlačidlom Živý prepis hore.'); });
 $('aiClose').addEventListener('click', closeAiSettings);
 $('aiModal').addEventListener('mousedown', (e) => { if (e.target.id === 'aiModal') closeAiSettings(); });

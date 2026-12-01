@@ -6,6 +6,8 @@ contextBridge.exposeInMainWorld('api', {
   exportTxt: (args) => ipcRenderer.invoke('export-txt', args),
   markerMenu: (pos) => ipcRenderer.invoke('marker-menu', pos),
   tcMenu: (o) => ipcRenderer.invoke('tc-menu', o),
+  appInfo: () => ipcRenderer.invoke('app-info'),
+  helpAction: (w) => ipcRenderer.invoke('help-action', w),
   webPlayerOpen: (u) => ipcRenderer.send('web-player-open', u),
   webPlayerClose: () => ipcRenderer.send('web-player-close'),
   onWebPlayer: (cb) => ipcRenderer.on('web-player', (_e, m) => cb(m)),

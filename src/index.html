@@ -194,37 +194,82 @@
 
 <div id="setModal" class="modal hidden">
   <div class="modal-box set-box">
-    <h2 data-i="sliders">Nastavenia</h2>
-    <h3>Rýchle tlačidlá (štítky)</h3>
-    <p class="hint">Klávesy 1–9 zapíšu timecode so štítkom v tomto poradí.</p>
-    <div id="setLabels" class="set-labels"></div>
-    <div class="set-row"><button id="setLabelAdd" class="small" data-i="plus">Pridať štítok</button><button id="setLabelReset" class="small">Obnoviť predvolené</button></div>
-    <h3>Jazyk a timecode</h3>
-    <label class="set-field"><span>Jazyk aplikácie</span><select id="setLang">
-      <option value="sk">Slovenčina</option>
-      <option value="en">English</option></select></label>
-    <label class="set-field"><span>Snímková frekvencia timecodu</span><select id="setFps">
-      <option value="23.976">23,976 fps</option><option value="24">24 fps</option><option value="25">25 fps (PAL)</option>
-      <option value="29.97">29,97 fps NDF</option><option value="29.97df">29,97 fps DF (drop-frame)</option><option value="30">30 fps</option>
-      <option value="48">48 fps</option><option value="50">50 fps</option>
-      <option value="59.94">59,94 fps NDF</option><option value="59.94df">59,94 fps DF (drop-frame)</option><option value="60">60 fps</option></select></label>
-    <h3 class="set-ai">Živý prepis <span class="beta">BETA</span></h3>
-    <label class="set-field"><span>Zdroj zvuku</span><select id="setSrc">
-      <option value="mic">Vstavaný mikrofón Macu</option>
-      <option value="input">Zvukový vstup Macu (jack, USB, Bluetooth)</option>
-      <option value="inferno">Dante (Inferno prijímač)</option>
-      <option value="aes67">Dante / AES67 cez sieť</option></select></label>
-    <label class="set-field"><span>Prepis reči</span><select id="setEngine">
-      <option value="apple">Zadarmo – Apple (bez účtu)</option>
-      <option value="local">Zadarmo – offline v Macu</option>
-      <option value="groq">Zadarmo – Groq (účet)</option>
-      <option value="openai">OpenAI (platené)</option></select></label>
-    <label class="set-field"><span>Množstvo návrhov AI (Groq)</span><select id="setSugAmount">
-      <option value="high">Veľa – každý zaujímavý moment</option>
-      <option value="mid">Stredne</option>
-      <option value="low">Málo – len výrazné momenty</option></select></label>
-    <label class="set-check"><input type="checkbox" id="setAutoLog"><span>Každú vetu z prepisu rovno zapísať do logu</span></label>
-    <div class="set-row"><button id="setMore" class="small">Ďalšie nastavenia prepisu (Dante, kľúče, vstup)…</button></div>
+    <h2 id="setTitle" data-i="sliders">Nastavenia</h2>
+    <div id="setTabs" class="set-tabs">
+      <button data-tab="gen">Všeobecné</button><button data-tab="quick">Rýchle tlačidlá</button><button data-tab="ai">Živý prepis</button>
+      <button data-tab="tc">Timecode a Tentacle</button><button data-tab="phone">Telefón a zdieľanie</button><button data-tab="help">Pomoc</button>
+    </div>
+    <div class="set-pages">
+      <section class="set-page" data-page="gen">
+        <label class="set-field"><span>Jazyk aplikácie</span><select id="setLang"><option value="sk">Slovenčina</option><option value="en">English</option></select></label>
+        <label class="set-check"><input type="checkbox" id="setCompact"><span>Kompaktné zobrazenie timecodu</span></label>
+        <label class="set-check"><input type="checkbox" id="setTwTop"><span>Samostatné okno prepisu vždy navrchu</span></label>
+        <div class="set-row"><button id="setUpd" class="small" data-i="download">Skontrolovať aktualizácie</button><span id="setVer" class="hint"></span></div>
+        <p class="hint">Knižnica sa ukladá automaticky. Novú knižnicu, sekvenciu a deň založíte v menu Súbor.</p>
+      </section>
+      <section class="set-page" data-page="quick">
+        <p class="hint">Klávesy 1–9 zapíšu timecode so štítkom v tomto poradí. Poradie zmeníte aj v iPhone aplikácii ťahaním.</p>
+        <div id="setLabels" class="set-labels"></div>
+        <div class="set-row"><button id="setLabelAdd" class="small" data-i="plus">Pridať štítok</button><button id="setLabelReset" class="small">Obnoviť predvolené</button></div>
+      </section>
+      <section class="set-page" data-page="ai">
+        <h3 class="set-ai">Zvuk</h3>
+        <label class="set-field"><span>Zdroj zvuku</span><select id="setSrc">
+          <option value="mic">Vstavaný mikrofón Macu</option>
+          <option value="input">Zvukový vstup Macu (jack, USB, Bluetooth)</option>
+          <option value="inferno">Dante (Inferno prijímač)</option>
+          <option value="aes67">Dante / AES67 cez sieť</option></select></label>
+        <label class="set-field" data-show="input"><span>Zvukový vstup</span><select id="setAiDev"></select></label>
+        <label class="set-field" data-show="input mic"><span>Kanál</span><select id="setAiCh"><option value="mix">Oba kanály (mix)</option><option value="left">Len ľavý</option><option value="right">Len pravý</option></select></label>
+        <div data-show="inferno">
+          <label class="set-field"><span>IP adresa prijímača</span><input id="setDanteHost" placeholder="192.168.10.122" spellcheck="false"></label>
+          <label class="set-field"><span>Port</span><input id="setDantePort" placeholder="5100" spellcheck="false"></label>
+          <label class="set-field"><span>Kanál prijímača</span><select id="setDanteCh"><option value="1">Kanál 1</option><option value="2">Kanál 2</option><option value="mix">Oba kanály</option></select></label>
+        </div>
+        <div class="set-row" data-show="inferno aes67"><button id="setMore" class="small">Pripojiť Dante / AES67 (sprievodca)…</button></div>
+        <h3>Prepis reči</h3>
+        <label class="set-field"><span>Spôsob prepisu</span><select id="setEngine">
+          <option value="apple">Zadarmo – Apple (bez účtu)</option>
+          <option value="local">Zadarmo – offline v Macu</option>
+          <option value="groq">Zadarmo – Groq (účet)</option>
+          <option value="openai">OpenAI (platené)</option></select></label>
+        <label class="set-field" data-show-engine="local"><span>Model prepisu</span><select id="setModel">
+          <option value="tiny">Najrýchlejší (31 MB) – slabšia kvalita</option><option value="base">Rýchlejší (60 MB)</option><option value="small">Presnejší (190 MB) – potrebuje výkonnejší Mac</option></select></label>
+        <label class="set-check"><input type="checkbox" id="setAutoLog"><span>Každú vetu z prepisu rovno zapísať do logu</span></label>
+        <h3>Návrhy AI</h3>
+        <label class="set-field"><span>Množstvo návrhov AI (Groq)</span><select id="setSugAmount">
+          <option value="high">Veľa – každý zaujímavý moment</option><option value="mid">Stredne</option><option value="low">Málo – len výrazné momenty</option></select></label>
+        <label class="set-field col"><span>Na čo sa majú návrhy zamerať (nepovinné)</span><textarea id="setFocus" rows="2" placeholder="napr. ceny jedál, výroky moderátora, zmeny miestností…"></textarea></label>
+        <h3>Kľúče</h3>
+        <label class="set-field"><span>Groq API kľúč (zadarmo – prepis aj návrhy)</span><input id="setKeyGroq" type="password" placeholder="gsk_…" autocomplete="off"></label><small id="setKeyGroqS" class="key-s"></small>
+        <label class="set-field"><span>OpenAI API kľúč (platené)</span><input id="setKeyOpenAI" type="password" placeholder="sk-…" autocomplete="off"></label><small id="setKeyOpenAIS" class="key-s"></small>
+        <label class="set-field"><span>Anthropic API kľúč (nepovinné)</span><input id="setKeyAnt" type="password" placeholder="sk-ant-…" autocomplete="off"></label><small id="setKeyAntS" class="key-s"></small>
+        <p class="hint">Bezplatný Groq kľúč: console.groq.com → API Keys → Create API Key. Kľúče sa ukladajú šifrovane v aplikácii. Prázdne pole = kľúč sa nemení.</p>
+      </section>
+      <section class="set-page" data-page="tc">
+        <label class="set-field"><span>Snímková frekvencia timecodu</span><select id="setFps">
+          <option value="23.976">23,976 fps</option><option value="24">24 fps</option><option value="25">25 fps (PAL)</option>
+          <option value="29.97">29,97 fps NDF</option><option value="29.97df">29,97 fps DF (drop-frame)</option><option value="30">30 fps</option>
+          <option value="48">48 fps</option><option value="50">50 fps</option>
+          <option value="59.94">59,94 fps NDF</option><option value="59.94df">59,94 fps DF (drop-frame)</option><option value="60">60 fps</option></select></label>
+        <p class="hint">Frekvencia patrí knižnici. Rovnakú nastavte aj na kamerách a Tentacle.</p>
+        <h3>Tentacle (LTC)</h3>
+        <label class="set-field"><span>Zvukový vstup pre Tentacle</span><select id="setLtcDev"></select></label>
+        <label class="set-check"><input type="checkbox" id="setLtcAuto"><span>Automaticky čítať Tentacle pri spustení aplikácie</span></label>
+        <div class="set-row"><button id="setLtcOpen" class="small" data-i="wave">Otvoriť Tentacle (LTC)…</button><button id="setCamOpen" class="small" data-i="camera">TC z kamery…</button><button id="setVidOpen" class="small" data-i="film">TC z videa…</button></div>
+      </section>
+      <section class="set-page" data-page="phone">
+        <p class="hint">iPhone aplikácia TC Logger alebo web v telefóne – zápisy, úpravy a knižnica.</p>
+        <div class="set-row"><button id="setPhoneOpen" class="small" data-i="phone">Pripojiť iPhone (QR kód)…</button></div>
+        <h3>Zdieľaný odkaz</h3>
+        <p class="hint">Odkaz na živý log pre kohokoľvek – môže čítať aj dopisovať, odkiaľkoľvek.</p>
+        <div class="set-row"><button id="setShareOpen" class="small" data-i="globe">Zdieľať odkaz…</button><button id="setShareNew" class="small danger">Nový odkaz – zneplatniť staré</button></div>
+      </section>
+      <section class="set-page" data-page="help">
+        <div class="set-row wrap"><button id="setDiag" class="small" data-i="doc">Uložiť diagnostiku na plochu</button><button id="setLogs" class="small" data-i="folder">Zobraziť logy</button><button id="setGuide" class="small">Návod</button><button id="setMail" class="small">Napísať vývojárovi</button></div>
+        <p class="hint" id="setAbout">Timecode Logger · © CREATIVISION s. r. o. · info@creativision.sk</p>
+      </section>
+    </div>
     <div class="modal-btns"><button id="setCancel">Zrušiť</button><button id="setOk" class="primary">Uložiť</button></div>
   </div>
 </div>

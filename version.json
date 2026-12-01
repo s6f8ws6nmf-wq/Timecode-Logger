@@ -1,6 +1,6 @@
 {
-  "version": "1.19.1",
-  "notes": "• Podpora iPhone 1.10: poradie rýchlych tlačidiel z iPhonu, timecode z iPhonu (nastaviť, čas dňa, od nuly, posuny)\n• Panel Živý prepis a viac návrhov AI (z 1.19.0)",
+  "version": "1.20.0",
+  "notes": "• Nastavenia (⌘,) so všetkými možnosťami v záložkách: Všeobecné, Rýchle tlačidlá, Živý prepis (vrátane kľúčov a Dante), Timecode a Tentacle, Telefón a zdieľanie, Pomoc\n• Tlačidlo nastavení v paneli Živý prepis otvorí len nastavenia živého prepisu",
   "zip": {
     "x64": "https://media.githubusercontent.com/media/s6f8ws6nmf-wq/Timecode-Logger/main/download/Timecode-Logger-Intel.zip",
     "arm64": "https://media.githubusercontent.com/media/s6f8ws6nmf-wq/Timecode-Logger/main/download/Timecode-Logger-AppleSilicon.zip"

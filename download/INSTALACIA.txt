@@ -266,3 +266,10 @@ PANEL ŽIVÝ PREPIS (od 1.19.0)
   samostatné okno prepisu | × skryť panel. Panel znova zobrazí tlačidlo "Živý prepis" na hornej lište.
 - Nastavenia › Množstvo návrhov AI (Groq): Veľa (predvolené, každý zaujímavý moment, návrhy každých ~15 s),
   Stredne, Málo.
+
+NASTAVENIA (od 1.20.0)
+- Timecode Logger › Nastavenia… (⌘,) obsahuje všetky nastavenia v záložkách: Všeobecné (jazyk, kompaktný
+  timecode, okno prepisu navrchu, aktualizácie), Rýchle tlačidlá, Živý prepis (zdroj, vstup, kanál, Dante,
+  spôsob prepisu, model, návrhy AI, zameranie, kľúče Groq/OpenAI/Anthropic), Timecode a Tentacle
+  (snímková frekvencia, vstup Tentacle, automatické čítanie), Telefón a zdieľanie, Pomoc.
+- Tlačidlo nastavení v paneli Živý prepis otvorí len nastavenia živého prepisu.

@@ -377,6 +377,16 @@ ipcMain.on('web-player-open', (_e, url) => {
 });
 ipcMain.on('web-player-close', () => { if (pw && !pw.isDestroyed()) pw.close(); });
 
+// actions from Settings › Pomoc / Všeobecné
+ipcMain.handle('app-info', () => ({ version: app.getVersion() }));
+ipcMain.handle('help-action', (_e, what) => {
+  if (what === 'updates') return checkForUpdates(true);
+  if (what === 'logs') return shell.openPath(log.dir);
+  if (what === 'guide') return shell.openExternal('https://github.com/s6f8ws6nmf-wq/Timecode-Logger/blob/main/download/INSTALACIA.txt');
+  if (what === 'mail') return shell.openExternal('mailto:info@creativision.sk?subject=' + encodeURIComponent('Timecode Logger ' + app.getVersion()));
+  return null;
+});
+
 ipcMain.handle('tc-menu', (_e, { x, y, ltc, video, compact }) => new Promise((resolve) => {
   let picked = null;
   const p = (v) => () => { picked = v; };
