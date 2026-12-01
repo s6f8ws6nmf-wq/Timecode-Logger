@@ -16,7 +16,7 @@
     <span id="dirtyMark" class="dirty" title="Ukladá sa…">●</span>
   </div>
   <div class="toolbar">
-    <button id="btnAi" class="icon-only-narrow" data-i="wave" title="Otvoriť okno Živý prepis (⇧⌘T) – beta verzia">Živý prepis <span class="beta">BETA</span></button>
+    <button id="btnAi" class="icon-only-narrow" data-i="wave" title="Zobraziť / skryť panel Živý prepis – beta verzia">Živý prepis <span class="beta">BETA</span></button>
     <button id="btnShare" class="icon-only-narrow" data-i="globe" title="Zdieľať živý log cez internet – odkaz pre kohokoľvek">Zdieľať</button>
     <button id="btnPhone" class="icon-only-narrow" data-i="phone" title="Pripojiť iPhone (⇧⌘I)">iPhone</button>
     <button id="btnImport" class="icon-only-narrow" data-i="download" title="Importovať TXT (aj Avid markery, CSV) do vybraného výrobného dňa (⌘I)">Import</button>
@@ -66,9 +66,9 @@
     <span class="grow"></span>
     <button id="aiStartStop" class="small primary" data-i="play">Spustiť</button>
     <button id="trClearBtn" class="small" data-i="trash" title="Vymazať celý prepis (tohto dňa alebo všetkých dní)"></button>
-    <button id="aiSettingsBtn" class="small" data-i="sliders" title="Nastavenia prepisu (zdroj Dante/AES67, model)"></button>
-    <button id="aiTwBtn" class="small" data-i="window" title="Otvoriť prepis aj v samostatnom okne (⇧⌘T)"></button>
-    <button id="tileBtn" class="small" data-i="split" title="Rozložiť okná: hlavné vľavo, Živý prepis vpravo (⌥⌘→)"></button>
+    <button id="aiSettingsBtn" class="small" data-i="sliders" title="Nastavenia živého prepisu a návrhov AI"></button>
+    <button id="aiTwBtn" class="small" data-i="window" title="Otvoriť samostatné okno prepisu (⇧⌘T)"></button>
+    <button id="aiHideBtn" class="small" data-i="x" title="Skryť panel Živý prepis (zobrazíte ho tlačidlom Živý prepis hore)"></button>
   </div>
   <div class="col-level" title="Koľko zvuku ide do počítača (úroveň vstupu pre živý prepis)"><span class="col-level-t">Zvuk na vstupe</span><div class="lvlbar"><div id="colMeter"></div><i class="lvl-ok"></i></div><span id="colDb">vypnuté</span></div>
   <div id="trList" class="ai-list"><div class="ai-empty">Tu beží živý prepis s timecodmi.<br><br><b>Kliknite na vetu</b> – zapíše sa do logu s jej timecodom. ⌥+klik ju vloží do poznámky vybraného zápisu.</div></div>
@@ -208,7 +208,7 @@
       <option value="29.97">29,97 fps NDF</option><option value="29.97df">29,97 fps DF (drop-frame)</option><option value="30">30 fps</option>
       <option value="48">48 fps</option><option value="50">50 fps</option>
       <option value="59.94">59,94 fps NDF</option><option value="59.94df">59,94 fps DF (drop-frame)</option><option value="60">60 fps</option></select></label>
-    <h3>Živý prepis <span class="beta">BETA</span></h3>
+    <h3 class="set-ai">Živý prepis <span class="beta">BETA</span></h3>
     <label class="set-field"><span>Zdroj zvuku</span><select id="setSrc">
       <option value="mic">Vstavaný mikrofón Macu</option>
       <option value="input">Zvukový vstup Macu (jack, USB, Bluetooth)</option>
@@ -219,6 +219,10 @@
       <option value="local">Zadarmo – offline v Macu</option>
       <option value="groq">Zadarmo – Groq (účet)</option>
       <option value="openai">OpenAI (platené)</option></select></label>
+    <label class="set-field"><span>Množstvo návrhov AI (Groq)</span><select id="setSugAmount">
+      <option value="high">Veľa – každý zaujímavý moment</option>
+      <option value="mid">Stredne</option>
+      <option value="low">Málo – len výrazné momenty</option></select></label>
     <label class="set-check"><input type="checkbox" id="setAutoLog"><span>Každú vetu z prepisu rovno zapísať do logu</span></label>
     <div class="set-row"><button id="setMore" class="small">Ďalšie nastavenia prepisu (Dante, kľúče, vstup)…</button></div>
     <div class="modal-btns"><button id="setCancel">Zrušiť</button><button id="setOk" class="primary">Uložiť</button></div>

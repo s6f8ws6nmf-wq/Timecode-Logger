@@ -260,3 +260,9 @@ VEĽKOSŤ PANELU PREPISU (od 1.18.9)
 - Bočný panel Živý prepis má nastaviteľnú šírku – ťahajte jeho ľavý okraj (v úzkom okne horný okraj
   a mení sa výška). Veľkosť sa zapamätá; dvojklik na okraj vráti pôvodnú.
 - Samostatné okno prepisu: ZAPÍSAŤ TC je hneď vedľa timecodu a nikdy nevypadne za okraj okna.
+
+PANEL ŽIVÝ PREPIS (od 1.19.0)
+- Hlavička: Spustiť | kôš (vymazať celý prepis) | nastavenia (otvoria Nastavenia v tomto okne) |
+  samostatné okno prepisu | × skryť panel. Panel znova zobrazí tlačidlo "Živý prepis" na hornej lište.
+- Nastavenia › Množstvo návrhov AI (Groq): Veľa (predvolené, každý zaujímavý moment, návrhy každých ~15 s),
+  Stredne, Málo.

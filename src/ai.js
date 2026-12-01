@@ -155,7 +155,7 @@ Pravidlá:
 - Timecode prevezmi presne zo začiatku riadku prepisu, kde moment začína. Nevymýšľaj timecody.
 - Poznámky píš po slovensky, stručne (max. ~15 slov), v štýle logu: kto – čo.
 - Nenavrhuj nič, čo je už v zozname „Už zapísané alebo navrhnuté“ (ani s inými slovami).
-- Navrhni len skutočne užitočné momenty; ak v novom úseku nič také nie je, vráť prázdny zoznam.
+- Drž sa pokynu „Množstvo“ v správe; prázdny zoznam vráť len vtedy, keď v novom úseku naozaj nič nezaznelo.
 - Prepis je automatický a môže obsahovať chyby – mená a slová opravuj len ak je to zrejmé z kontextu.`;
 
   // Suggestions: free Groq (same free key as the transcription) first; Claude only if someone set a key for it.
@@ -167,12 +167,18 @@ Pravidlá:
     if (anthropicKey()) return suggestClaude(args);
     return { ok: false, error: 'Návrhy potrebujú bezplatný Groq kľúč (⚙ – ten istý ako na prepis).' };
   }
-  function suggestPrompt({ transcript, already, context, focus }) {
+  const AMOUNT = {
+    low: 'Množstvo: navrhuj len skutočne výrazné momenty (citáty, zmeny tém, dôležité akcie).',
+    mid: 'Množstvo: navrhuj zaujímavé momenty – približne 1 návrh na minútu reči, ak sa niečo deje.',
+    high: 'Množstvo: navrhuj ŠTEDRO – každý zaujímavý výrok, zmenu témy, akciu, reakciu, predstavenie aj problém. Približne 2–4 návrhy na minútu reči. Skriptka nepotrebné návrhy jednoducho zahodí, chýbajúci moment je horší ako navyše.'
+  };
+  function suggestPrompt({ transcript, already, context, focus, amount }) {
     const lines = transcript.map((t) => `[${t.tc}] ${t.text}`).join('\n');
     const known = already.length ? already.map((a) => `[${a.tc}] ${a.note}`).join('\n') : '(nič)';
     const user =
 `Relácia: ${context.project || '-'} · sekvencia: ${context.sequence || '-'} · výrobný deň: ${context.day || '-'}
 Štítky kamier v logu: ${(context.labels || []).join(', ') || '-'}
+${AMOUNT[amount] || AMOUNT.high}
 ${focus ? `Pokyn od skriptky – na čo sa zamerať: ${focus}\n` : ''}
 Už zapísané alebo navrhnuté:
 ${known}

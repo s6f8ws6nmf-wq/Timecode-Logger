@@ -766,6 +766,7 @@ function openSettings() {
   $('setSrc').value = aiPrefs.source || 'mic';
   $('setEngine').value = aiPrefs.engine || 'apple';
   $('setAutoLog').checked = aiPrefs.autoLog === '1';
+  $('setSugAmount').value = aiPrefs.sugAmount || 'high';
   $('setLang').value = (window.I18N && I18N.lang) || 'sk';
   $('setFps').value = RATE_ID;
   $('setModal').classList.remove('hidden');
@@ -784,7 +785,7 @@ $('setOk').addEventListener('click', async () => {
   saveLabels(); renderQuick(); updateLabelList();
   const src = $('setSrc').value, eng = $('setEngine').value, auto = $('setAutoLog').checked ? '1' : '';
   const restart = aiS.running && (src !== (aiPrefs.source || 'mic') || eng !== (aiPrefs.engine || 'apple'));
-  aiPrefs.source = src; aiPrefs.engine = eng; aiPrefs.autoLog = auto; saveAiPrefs();
+  aiPrefs.source = src; aiPrefs.engine = eng; aiPrefs.autoLog = auto; aiPrefs.sugAmount = $('setSugAmount').value; saveAiPrefs();
   if (window.I18N && $('setLang').value !== I18N.lang) window.api.setLang($('setLang').value);
   closeSettings(); twPush();
   status('Nastavenia uložené.');
@@ -1581,7 +1582,10 @@ function aiAddTranscript(startF, segs) {
 // ask Claude for suggestions every ~45 s of new speech
 setInterval(async () => {
   if (aiS.suggestBusy || !aiS.newLines) return;
-  if (Date.now() - aiS.lastSuggestAt < 45000 && aiS.newLines < 10) return;
+  // how often: Veľa = every ~15 s or 3 new sentences, Stredne = 25 s / 5, Málo = 45 s / 10
+  const amt = aiPrefs.sugAmount || 'high';
+  const [waitMs, lines] = { low: [45000, 10], mid: [25000, 5], high: [15000, 3] }[amt] || [15000, 3];
+  if (Date.now() - aiS.lastSuggestAt < waitMs && aiS.newLines < lines) return;
   const st = await window.api.aiStatus(); if (!st || !st.canSuggest) return;
   aiS.suggestBusy = true; aiS.lastSuggestAt = Date.now(); aiS.newLines = 0;
   const last = transcript.length ? transcript[transcript.length - 1].f : 0;
@@ -1594,7 +1598,7 @@ setInterval(async () => {
   const r = await window.api.aiSuggest({
     transcript: win.map((t) => ({ tc: t.tc, text: t.text, isNew: t.isNew })), already,
     context: { project: projectName(), sequence: sequenceName(), day: shootDay(), labels },
-    focus: aiPrefs.focus || ''
+    focus: aiPrefs.focus || '', amount: aiPrefs.sugAmount || 'high'
   });
   win.forEach((t) => { t.isNew = false; });
   aiS.suggestBusy = false;
@@ -1849,7 +1853,9 @@ $('btnAi').addEventListener('click', () => setColumn($('aiPanel').classList.cont
 setColumn(aiPrefs.col !== 0);
 $('aiStartStop').addEventListener('click', () => (aiS.running ? aiStop() : aiStart()));
 $('aiToggle').addEventListener('click', () => (aiS.running ? aiStop() : aiStart()));
-$('aiSettingsBtn').addEventListener('click', () => { window.api.openTranscriptWindow(); setTimeout(() => window.api.twState({ openSettings: true }), 900); });
+// header of the transcript column: settings (in this window), separate window, hide the column
+$('aiSettingsBtn').addEventListener('click', () => { openSettings(); setTimeout(() => { const h = document.querySelector('#setModal .set-ai'); if (h) h.scrollIntoView({ block: 'start' }); }, 50); });
+$('aiHideBtn').addEventListener('click', () => { setColumn(false); status('Panel Živý prepis je skrytý – zobrazíte ho tlačidlom Živý prepis hore.'); });
 $('aiClose').addEventListener('click', closeAiSettings);
 $('aiModal').addEventListener('mousedown', (e) => { if (e.target.id === 'aiModal') closeAiSettings(); });
 $('aiSaveKeys').addEventListener('click', async () => {
@@ -1933,7 +1939,7 @@ if (window.api && window.api.onTwCmd) window.api.onTwCmd((c) => {
   }
 });
 $('aiTwBtn').addEventListener('click', () => window.api.openTranscriptWindow());
-$('tileBtn').addEventListener('click', () => window.api.tileWindows('mainLeft'));
+
 // note box at the bottom of the column – always edits the active (last logged / clicked) entry
 let colUid = null, colTranscriptLen = -1;
 function colRender(force) {
