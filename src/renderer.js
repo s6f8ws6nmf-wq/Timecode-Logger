@@ -2309,7 +2309,10 @@ $('player').addEventListener('drop', (e) => { e.preventDefault(); const f = e.da
 const cam = { stream: null, busy: false, reads: [], lo: -Infinity, hi: Infinity, fr: [], running: false, canvas: document.createElement('canvas') };
 const msOfDay = (epoch) => { const d = new Date(epoch); return ((d.getHours() * 60 + d.getMinutes()) * 60 + d.getSeconds()) * 1000 + d.getMilliseconds(); };
 function parseOcrTc(t) {
-  const m = /(\d{1,2})\s*[:;.]\s*(\d{2})\s*[:;.]\s*(\d{2})(?:\s*[:;.]\s*(\d{2}))?/.exec(t);
+  // LED / 7-segment digits: colons are often missed and some digits read as letters
+  const x = String(t || '').replace(/[Oo]/g, '0').replace(/[Il|!]/g, '1').replace(/[Ss]/g, '5').replace(/B/g, '8').replace(/Z/g, '2');
+  const m = /(\d{1,2})\s*[:;.,'’]\s*(\d{2})\s*[:;.,'’]\s*(\d{2})(?:\s*[:;.,'’]\s*(\d{2}))?/.exec(x)
+    || /(?<!\d)(\d{2})\s?(\d{2})\s?(\d{2})(?:\s?(\d{2}))?(?!\d)/.exec(x);
   if (!m) return null;
   const h = +m[1], mi = +m[2], s = +m[3], f = m[4] !== undefined ? +m[4] : null;
   if (h > 23 || mi > 59 || s > 59 || (f !== null && f >= FPS)) return null;
@@ -2378,11 +2381,17 @@ async function camFrame(v, epoch) {
     const mean = sum / (d.length / 4), invert = mean < 110;          // light digits on dark screen → invert
     for (let i = 0; i < d.length; i += 4) { let y = invert ? 255 - d[i] : d[i]; y = y < (invert ? 255 - mean : mean) * 0.85 ? 0 : 255; d[i] = d[i + 1] = d[i + 2] = y; }
     g.putImageData(img, 0, 0);
-    const r = await window.api.ocrRead({ raw, bw: c.toDataURL('image/png') });
+    // Apple Vision reads the whole picture (holding the phone exactly in the box is not needed); Tesseract the box
+    const fc = cam.full || (cam.full = document.createElement('canvas'));
+    const fk = Math.min(1, 1280 / v.videoWidth);
+    fc.width = Math.round(v.videoWidth * fk); fc.height = Math.round(v.videoHeight * fk);
+    fc.getContext('2d').drawImage(v, 0, 0, fc.width, fc.height);
+    const r = await window.api.ocrRead({ raw: fc.toDataURL('image/jpeg', 0.92), bw: c.toDataURL('image/png') });
+    if (r.ok && !parseOcrTc(r.text) && (cam.diag = (cam.diag || 0) + 1) <= 5) LOG('info', 'kamera', `OCR (${r.engine}) nenašlo TC v: "${(r.text || '').slice(0, 80)}"`);
     if (r.ok && r.engine === 'tesseract' && !parseOcrTc(r.text) && ++cam.miss % 6 === 0) cam.flip = !cam.flip;
     if (!cam.running) return;
     const tc = r.ok ? parseOcrTc(r.text) : null;
-    if (!tc) { $('camInfo').textContent = r.ok ? 'hľadám timecode v rámčeku…' : ('OCR chyba: ' + r.error); return; }
+    if (!tc) { $('camInfo').textContent = r.ok ? (r.text ? `hľadám timecode… (vidím: ${r.text.slice(0, 40)})` : 'hľadám timecode v rámčeku…') : ('OCR chyba: ' + r.error); return; }
     $('camTc').textContent = `${pad(tc.h)}:${pad(tc.mi)}:${pad(tc.s)}:${tc.f === null ? '--' : pad(tc.f)}`;
     camAdd(tc, epoch);
     const est = camEstimate();

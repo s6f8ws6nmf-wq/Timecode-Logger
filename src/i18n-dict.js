@@ -553,6 +553,7 @@
     [/^Verzia (\S+)$/, 'Version $1'],
     [/^Nastavenia uložené\. Kľúče uložené\.$/, 'Settings saved. Keys saved.'],
     [/^Chýba (Groq|OpenAI) kľúč \(po aktualizácii ho zadajte znova v ⚙\) – zatiaľ prepisujem zadarmo cez Apple\.$/, 'The $1 key is missing (enter it again in settings after the update) – transcribing for free via Apple for now.'],
+    [/^hľadám timecode… \(vidím: (.*)\)$/, 'looking for the timecode… (I see: $1)'],
     [/^Tento deň: (\d+) viet, (\d+) návrhov AI · celá knižnica: (\d+) viet, (\d+) návrhov AI\. Zápisy v logu sa nezmenia\. Vymazanie sa nedá vrátiť\.$/, 'This day: $1 sentences, $2 AI suggestions · whole library: $3 sentences, $4 AI suggestions. The log is not changed. This cannot be undone.'],
     [/^V knižnici je (\d+) viet živého prepisu a (\d+) návrhov AI\. Zápisy v logu ostanú v oboch prípadoch\.$/, 'The library has $1 live transcript sentences and $2 AI suggestions. The log entries stay either way.'],
     [/^Tento deň: (\d+) viet · celá knižnica: (\d+) viet\. Zápisy v logu sa nezmenia\. Vymazanie sa nedá vrátiť\.$/, 'This day: $1 sentences · whole library: $2 sentences. The log is not changed. This cannot be undone.'],

@@ -37,7 +37,7 @@ if args.contains("--ocr") {
         ctx.draw(img, in: CGRect(x: 0, y: 0, width: img.width, height: img.height))
         return ctx.makeImage()
     }
-    let tcRe = try! NSRegularExpression(pattern: "\\d{1,2}\\s*[:;.]\\s*\\d{2}\\s*[:;.]\\s*\\d{2}")
+    let tcRe = try! NSRegularExpression(pattern: "\\d{2}\\D{0,2}\\d{2}\\D{0,2}\\d{2}")
     func looksLikeTc(_ s: String) -> Bool { tcRe.firstMatch(in: s, range: NSRange(s.startIndex..., in: s)) != nil }
     emit(["event": "ready", "mode": "ocr"])
     while let line = readLine() {
