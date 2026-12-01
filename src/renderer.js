@@ -1755,21 +1755,35 @@ function sugRow(sg) {
 $('trClearBtn').addEventListener('click', async () => {
   if (!lib) return;
   stashDay();
-  const all = lib.sequences.reduce((a, q) => a + q.days.reduce((b, d) => b + (d.transcript || []).length, 0), 0);
-  if (!transcript.length && !all) { status('Prepis je prázdny.'); return; }
+  const c = trCounts();
+  if (!transcript.length && !suggestions.length && !c.tr && !c.sug) { status('Prepis je prázdny.'); return; }
   const r = await window.api.confirm({
-    message: 'Vymazať živý prepis?',
-    detail: `Tento deň: ${transcript.length} viet · celá knižnica: ${all} viet. Zápisy v logu sa nezmenia. Vymazanie sa nedá vrátiť.`,
+    message: 'Vymazať živý prepis a návrhy AI?',
+    detail: `Tento deň: ${transcript.length} viet, ${suggestions.length} návrhov AI · celá knižnica: ${c.tr} viet, ${c.sug} návrhov AI. Zápisy v logu sa nezmenia. Vymazanie sa nedá vrátiť.`,
     buttons: ['Tento deň', 'Všetky dni v knižnici', 'Zrušiť']
   });
   if (r === 2 || r == null) return;
-  if (r === 1) for (const q of lib.sequences) for (const d of q.days) d.transcript = [];
-  transcript = [];
-  const d = curDay(); if (d) d.transcript = [];
-  setDirty(true); renderTranscript();
-  status(r === 1 ? 'Prepis vymazaný vo všetkých dňoch knižnice.' : 'Prepis tohto dňa vymazaný.');
-  LOG('info', 'prepis', r === 1 ? 'vymazaný celý prepis knižnice' : 'vymazaný prepis dňa');
+  if (r === 1) clearAllTranscripts();
+  else { transcript = []; suggestions = []; const d = curDay(); if (d) { d.transcript = []; d.suggestions = []; } }
+  setDirty(true); renderTranscript(); renderSuggestions();
+  status(r === 1 ? 'Prepis a návrhy AI vymazané vo všetkých dňoch knižnice.' : 'Prepis a návrhy AI tohto dňa vymazané.');
+  LOG('info', 'prepis', r === 1 ? 'vymazaný celý prepis a návrhy knižnice' : 'vymazaný prepis a návrhy dňa');
 });
+// live transcript + AI suggestions across the whole library (asked about when the app closes)
+function trCounts() {
+  if (!lib) return { tr: 0, sug: 0 };
+  stashDay();
+  let tr = 0, sug = 0;
+  for (const q of lib.sequences) for (const d of q.days) { tr += (d.transcript || []).length; sug += (d.suggestions || []).length; }
+  return { tr, sug };
+}
+function clearAllTranscripts() {
+  if (!lib) return;
+  for (const q of lib.sequences) for (const d of q.days) { d.transcript = []; d.suggestions = []; }
+  transcript = []; suggestions = [];
+}
+window.__trCounts = () => trCounts();
+window.__clearTranscripts = async () => { clearAllTranscripts(); setDirty(true); renderTranscript(); renderSuggestions(); await saveLibrary(); return true; };
 // ---------- resizable transcript panel ----------
 (() => {
   const panel = $('aiPanel'), work = document.querySelector('.work'), split = $('aiSplit');

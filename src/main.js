@@ -199,6 +199,19 @@ function createWindow() {
   win.on('close', async (e) => {
     if (forceClose) return;
     e.preventDefault();
+    // ask whether to keep the live transcript and AI suggestions
+    const tc = await win.webContents.executeJavaScript('window.__trCounts && window.__trCounts()').catch(() => null);
+    if (tc && (tc.tr || tc.sug)) {
+      const q = await dialog.showMessageBox(win, {
+        type: 'question',
+        buttons: ['Zachovať', 'Vymazať', 'Zrušiť'],
+        defaultId: 0, cancelId: 2,
+        message: 'Zachovať živý prepis a návrhy AI?',
+        detail: `V knižnici je ${tc.tr} viet živého prepisu a ${tc.sug} návrhov AI. Zápisy v logu ostanú v oboch prípadoch.`
+      });
+      if (q.response === 2) return;
+      if (q.response === 1) await win.webContents.executeJavaScript('window.__clearTranscripts()').catch(() => false);
+    }
     const dirty = await win.webContents.executeJavaScript('window.__isDirty && window.__isDirty()').catch(() => false);
     if (!dirty) { forceClose = true; win.close(); return; }
     const r = await dialog.showMessageBox(win, {
