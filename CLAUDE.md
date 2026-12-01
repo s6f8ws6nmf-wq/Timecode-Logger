@@ -46,6 +46,8 @@ Cieľový Mac používateľa: 12" MacBook (Intel Core M, macOS 11.7 Big Sur) –
 - Mac s 12" displejom: okno musí fungovať od ~560 px (Split View), horná časť kompaktná; log musí byť dobre vidieť.
   Rýchle tlačidlá: rovnaká veľkosť, `layoutQuick()` vyvažuje riadky podľa najdlhšieho štítka (bez „…“),
   pri ≥3 riadkoch „dense“; v úzkom okne (≤900 px) sú malé pod timecodom. Používateľ neznáša neporiadok v UI.
+  Okno s TC sa rozširuje ťahaním pravého okraja (`#tcGrip`, localStorage `tcBoxW`), `fitTc()` zväčší TC na šírku;
+  možnosti TC = malá ikonka `#btnTcMenu` v rohu + Nastavenia › Timecode.
 - Používateľ nechce nič platiť (Anthropic/OpenAI len voliteľne); prepis zadarmo = Apple (tcl-speech), Groq voliteľne.
 - Na Dante zariadení sa nesmie nič meniť.
 - Žiadna kľúčenka macOS (ad-hoc podpis → otázka na heslo po každej aktualizácii): `use-mock-keychain`,
