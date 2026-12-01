@@ -32,6 +32,13 @@ jobs:
         run: |
           L=$(tools/speech/tcl-speech --locales); echo "$L"
           echo "$L" | tr ' ' '\n' | grep -E '^sk[-_]SK$' || { echo "::warning::sk-SK not in supported locales"; }
+      - name: OCR test (Apple Vision reads a timecode, also mirrored)
+        run: |
+          cd tools/speech
+          for p in test-tc.png test-tc-mirror.png; do
+            R=$(printf '{"id":"1","png":"%s"}\n' "$(base64 -i $p | tr -d '\n')" | ./tcl-speech --ocr); echo "$p: $R"
+            echo "$R" | grep -q '15:20:31' || { echo "::error::OCR failed for $p"; exit 1; }
+          done
       - name: Commit binary
         env:
           GIT_LFS_SKIP_SMUDGE: "1"
