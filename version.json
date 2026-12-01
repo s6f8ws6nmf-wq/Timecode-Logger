@@ -1,6 +1,6 @@
 {
-  "version": "1.19.0",
-  "notes": "• Panel Živý prepis: kôš, nastavenia, samostatné okno a skrytie panelu – každé tlačidlo robí niečo iné\n• Viac návrhov AI (Groq): častejšie a štedrejšie; množstvo nastavíte v Nastaveniach (Veľa / Stredne / Málo)",
+  "version": "1.19.1",
+  "notes": "• Podpora iPhone 1.10: poradie rýchlych tlačidiel z iPhonu, timecode z iPhonu (nastaviť, čas dňa, od nuly, posuny)\n• Panel Živý prepis a viac návrhov AI (z 1.19.0)",
   "zip": {
     "x64": "https://media.githubusercontent.com/media/s6f8ws6nmf-wq/Timecode-Logger/main/download/Timecode-Logger-Intel.zip",
     "arm64": "https://media.githubusercontent.com/media/s6f8ws6nmf-wq/Timecode-Logger/main/download/Timecode-Logger-AppleSilicon.zip"

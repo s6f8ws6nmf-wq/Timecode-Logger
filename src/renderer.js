@@ -917,7 +917,15 @@ function libraryTree() {
 async function handleRemoteProject(m) {
   const done = (r) => window.api.remoteProjectDone({ reqId: m.reqId, ...r });
   try {
-    if (m.action === 'setTc') {          // timecode read by the iPhone camera → the whole project follows it
+    if (m.action === 'setLabels') {     // quick buttons reordered / edited on the iPhone
+      const l = (m.labels || []).map((x) => String(x).trim()).filter(Boolean);
+      if (!l.length) return done({ ok: false, error: 'Prázdny zoznam štítkov.' });
+      labels = l; saveLabels(); renderQuick(); updateLabelList(); pushState(true);
+      status(`📱 ${m.by || 'iPhone'}: nové poradie rýchlych tlačidiel`);
+      return done({ ok: true });
+    }
+    if (m.action === 'setTc' && m.mode === 'tod') { syncTimeOfDay(); pushState(true); status(`📱 ${m.by || 'iPhone'}: timecode = čas dňa`); return done({ ok: true, tc: framesToTc(currentFrames()) }); }
+    if (m.action === 'setTc') {          // timecode from the iPhone (camera, Set TC, nudges) → the whole project follows it
       if (!Number.isFinite(m.frames) || !Number.isFinite(m.at) || m.frames < 0 || m.frames >= DAY_FRAMES) return done({ ok: false, error: 'Neplatný timecode.' });
       const d = new Date(m.at);
       const msMid = ((d.getHours() * 60 + d.getMinutes()) * 60 + d.getSeconds()) * 1000 + d.getMilliseconds();
@@ -925,7 +933,7 @@ async function handleRemoteProject(m) {
       let off = m.frames * FRAME_MS - msMid; off = ((off % day) + day) % day; if (off > day / 2) off -= day;
       if (window.__pl && window.__pl.on) $('plClose').click();
       offsetMs = off; saveOffset();
-      status(`📱 ${m.by || 'iPhone'}: timecode nastavený z kamery iPhonu – ${framesToTc(currentFrames())}`);
+      status(`📱 ${m.by || 'iPhone'}: timecode nastavený z iPhonu – ${framesToTc(currentFrames())}`);
       LOG('info', 'tc', `TC z kamery iPhonu (${m.by || '?'})`);
       pushState(true);
       return done({ ok: true, tc: framesToTc(currentFrames()) });

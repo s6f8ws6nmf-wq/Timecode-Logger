@@ -507,7 +507,7 @@ const libraryForPhone = {
   async act(action, b, scope) {
     if (scope !== 'library') return { ok: false, error: 'Na prepínanie použite aplikáciu na Macu alebo iPhone aplikáciu.' };
     log.info('kniznica', `telefón (${b.by || '?'}): ${action}`);
-    return askRenderer({ action, seq: b.seq, day: b.day, name: b.name, label: b.label, date: b.date, by: b.by, frames: b.frames, at: b.at });
+    return askRenderer({ action, seq: b.seq, day: b.day, name: b.name, label: b.label, date: b.date, by: b.by, frames: b.frames, at: b.at, mode: b.mode, labels: b.labels });
   }
 };
 
