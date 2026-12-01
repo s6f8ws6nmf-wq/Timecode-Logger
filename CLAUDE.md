@@ -42,6 +42,7 @@ Cieľový Mac používateľa: 12" MacBook (Intel Core M, macOS 11.7 Big Sur) –
 - `electron-packager` beží len v `scripts/pack.js`; po zmenách HTML skontroluj, že prvky sú pred `<script>`.
 
 ## Úskalia
+- Kamera TC (Mac): náhľad nezrkadlený, OCR = Apple Vision (`tcl-speech --ocr`, skúsi aj zrkadlový obraz), záloha Tesseract.
 - Big Sur: binárky s `minos 11.0`, whisper bez BLAS, cloudflared 2026.3.0 z Go 1.24.
 - Mac s 12" displejom: okno musí fungovať od ~560 px (Split View), horná časť kompaktná; log musí byť dobre vidieť.
   Rýchle tlačidlá: rovnaká veľkosť, `layoutQuick()` vyvažuje riadky podľa najdlhšieho štítka (bez „…“),
