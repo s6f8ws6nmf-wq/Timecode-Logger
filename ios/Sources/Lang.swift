@@ -112,5 +112,15 @@ let EN: [String: String] = [
     "Hľadám timecode…": "Looking for a timecode…",
     "Použiť pre celý projekt": "Use for the whole project",
     "Timecode sa nastaví na Macu a všetkých pripojených zariadeniach.": "The timecode is set on the Mac and all connected devices.",
-    "Nepodarilo sa nastaviť timecode.": "The timecode could not be set."
+    "Nepodarilo sa nastaviť timecode.": "The timecode could not be set.",
+    "Nastaviť TC…": "Set TC…",
+    "Nastaviť TC": "Set TC",
+    "Nastaviť": "Set",
+    "Čas dňa": "Time of day",
+    "Od nuly": "From zero",
+    "Posunúť timecode": "Nudge timecode",
+    "TC z kamery…": "TC from camera…",
+    "Neplatný timecode.": "Invalid timecode.",
+    "Timecode, ktorý má byť práve teraz – nastaví sa na Macu a všetkých zariadeniach.": "The timecode it should be right now – it is set on the Mac and all devices.",
+    "Poradie sa nepodarilo uložiť na Macu.": "The order could not be saved on the Mac."
 ]

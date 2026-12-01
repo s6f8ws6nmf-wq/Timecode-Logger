@@ -127,6 +127,34 @@ extension Store {
     }
 }
 
+// MARK: - Timecode and quick buttons for the whole project (sent to the Mac → every device)
+
+extension Store {
+    /// frames shown "now" → the Mac sets its timecode (Set TC, From zero, nudges, camera)
+    func sendTC(frames f: Int) async -> String? {
+        let day = TC.dayFrames
+        let fr = ((f % day) + day) % day
+        let at = Date().timeIntervalSince1970 * 1000 + macClockDelta
+        do {
+            let r: ActionResult = try await macAPI("POST", "/api/settc", body: ["frames": String(fr), "at": String(Int(at)), "by": myName])
+            return r.ok ? nil : (r.error ?? L("Nepodarilo sa nastaviť timecode."))
+        } catch { return error.localizedDescription }
+    }
+    func sendTimeOfDay() async -> String? {
+        do {
+            let r: ActionResult = try await macAPI("POST", "/api/settc", body: ["mode": "tod", "by": myName])
+            return r.ok ? nil : (r.error ?? L("Nepodarilo sa nastaviť timecode."))
+        } catch { return error.localizedDescription }
+    }
+    /// new order of the quick buttons (unit-separator joined – the body is a flat string map)
+    func sendLabels(_ l: [String]) async -> String? {
+        do {
+            let r: ActionResult = try await macAPI("POST", "/api/labels", body: ["labels": l.joined(separator: "\u{1F}"), "by": myName])
+            return r.ok ? nil : (r.error ?? L("Poradie sa nepodarilo uložiť na Macu."))
+        } catch { return error.localizedDescription }
+    }
+}
+
 // MARK: - Library browser (iPhone app: the whole library; choosing a day switches the Mac too)
 
 enum LibRoute: Hashable {
@@ -225,6 +253,8 @@ struct ProjectsView: View {
                             Button(LK("Poznámky (TXT)")) { Task { await exportSequence(q, "txt") } }
                             Button(LK("Avid markery (TXT)")) { Task { await exportSequence(q, "avid") } }
                             Button(LK("Tabuľka (CSV / Excel)")) { Task { await exportSequence(q, "csv") } }
+                            Button(LK("Adobe Premiere Pro (XML)")) { Task { await exportSequence(q, "premiere") } }
+                            Button(LK("DaVinci Resolve (EDL)")) { Task { await exportSequence(q, "resolve") } }
                         } label: { Label(LK("Exportovať celú sekvenciu (súbor za každý deň)"), systemImage: "square.and.arrow.up.on.square") }
                     }
                 }
@@ -329,6 +359,8 @@ struct DayDetailView: View {
                     Button(LK("Poznámky (TXT)")) { share("txt") }
                     Button(LK("Avid markery (TXT)")) { share("avid") }
                     Button(LK("Tabuľka (CSV / Excel)")) { share("csv") }
+                    Button(LK("Adobe Premiere Pro (XML)")) { share("premiere") }
+                    Button(LK("DaVinci Resolve (EDL)")) { share("resolve") }
                 } label: { Label(LK("Exportovať tento deň…"), systemImage: "square.and.arrow.up") }
                 .disabled(detail == nil)
             }

@@ -415,6 +415,12 @@ final class Store: ObservableObject {
                 return ["TCLogger", e.tc, "V1", color, comment.isEmpty ? e.tc : comment, "1"].joined(separator: "\t")
             }.joined(separator: "\n") + "\n"
             name += "_AVID"
+        case "premiere":
+            text = Store.premiereXML(list, title: name)
+            name += "_PREMIERE"; ext = "xml"
+        case "resolve":
+            text = Store.resolveEDL(list, title: name, labels: labels)
+            name += "_RESOLVE"; ext = "edl"
         case "csv":
             let q = { (s: String) in "\"" + s.replacingOccurrences(of: "\"", with: "\"\"") + "\"" }
             text = "\u{FEFF}Timecode;Štítok;Poznámka;Zapísal\n" + list.map { [q($0.tc), q($0.label), q($0.note), q($0.by ?? "")].joined(separator: ";") }.joined(separator: "\n") + "\n"
@@ -614,6 +620,58 @@ final class Store: ObservableObject {
         saveConnectionState()
         let title = [project, sequence].filter { !$0.isEmpty }.joined(separator: " › ")
         if let i = connections.firstIndex(where: { $0.id == activeId }), connections[i].project != title { connections[i].project = title }
+    }
+
+    // MARK: markers for editing software (same as the Mac app)
+    static func xmlEsc(_ s: String) -> String {
+        s.replacingOccurrences(of: "&", with: "&amp;").replacingOccurrences(of: "<", with: "&lt;")
+            .replacingOccurrences(of: ">", with: "&gt;").replacingOccurrences(of: "\"", with: "&quot;")
+    }
+    static func oneLine(_ s: String) -> String {
+        s.replacingOccurrences(of: "\t", with: " ").replacingOccurrences(of: "\n", with: " ").trimmingCharacters(in: .whitespaces)
+    }
+    /// Adobe Premiere Pro: FCP7 XML sequence with sequence markers
+    static func premiereXML(_ list: [Entry], title: String) -> String {
+        let frames: [Int] = list.map { TC.frames($0.tc) }
+        let hourF: Int = 3600 * TC.fps
+        let first: Int = frames.first ?? 0
+        let last: Int = frames.last ?? 0
+        let start: Int = (first / hourF) * hourF
+        let dur: Int = last - start + 60 * TC.fps
+        let ntsc: String = abs(TC.realFps - Double(TC.fps)) > 0.001 ? "TRUE" : "FALSE"
+        let rate: String = "<rate><timebase>\(TC.fps)</timebase><ntsc>\(ntsc)</ntsc></rate>"
+        var markers: [String] = []
+        for (i, e) in list.enumerated() {
+            let lab = oneLine(e.label), note = oneLine(e.note)
+            let mname = lab.isEmpty ? (note.isEmpty ? e.tc : note) : lab
+            let comment = lab.isEmpty ? "" : note
+            markers.append("    <marker>\n      <name>\(xmlEsc(mname))</name>\n      <comment>\(xmlEsc(comment))</comment>\n      <in>\(frames[i] - start)</in>\n      <out>-1</out>\n    </marker>")
+        }
+        var x = "<?xml version=\"1.0\" encoding=\"UTF-8\"?>\n<!DOCTYPE xmeml>\n<xmeml version=\"4\">\n  <sequence id=\"sequence-1\">\n"
+        x += "    <name>\(xmlEsc(title))</name>\n    <duration>\(dur)</duration>\n    \(rate)\n"
+        x += "    <timecode>\n      \(rate)\n      <string>\(TC.string(start))</string>\n      <frame>\(start)</frame>\n      <displayformat>\(TC.drop > 0 ? "DF" : "NDF")</displayformat>\n    </timecode>\n"
+        x += "    <in>-1</in>\n    <out>-1</out>\n    <media>\n      <video>\n        <format>\n          <samplecharacteristics>\n            \(rate)\n"
+        x += "            <width>1920</width>\n            <height>1080</height>\n            <anamorphic>FALSE</anamorphic>\n            <pixelaspectratio>square</pixelaspectratio>\n            <fielddominance>none</fielddominance>\n"
+        x += "          </samplecharacteristics>\n        </format>\n        <track></track>\n      </video>\n      <audio>\n        <track></track>\n      </audio>\n    </media>\n"
+        x += markers.joined(separator: "\n") + "\n  </sequence>\n</xmeml>\n"
+        return x
+    }
+    /// DaVinci Resolve: timeline markers EDL
+    static func resolveEDL(_ list: [Entry], title: String, labels: [String]) -> String {
+        let colors = ["Red", "Green", "Blue", "Cyan", "Fuchsia", "Yellow", "Cream", "Cocoa"]
+        var lines: [String] = ["TITLE: \(oneLine(title))", TC.drop > 0 ? "FCM: DROP FRAME" : "FCM: NON-DROP FRAME", ""]
+        for (i, e) in list.enumerated() {
+            let f = TC.frames(e.tc)
+            let tin = TC.string(f), tout = TC.string(f + 1)
+            let idx = labels.firstIndex { $0.lowercased() == e.label.lowercased() }
+            let color = idx.map { colors[$0 % colors.count] } ?? "Red"
+            let parts = [oneLine(e.label), oneLine(e.note)].filter { !$0.isEmpty }
+            let mname = (parts.isEmpty ? e.tc : parts.joined(separator: " - ")).replacingOccurrences(of: "|", with: "/")
+            lines.append(String(format: "%03d", i + 1) + "  001      V     C        \(tin) \(tout) \(tin) \(tout)  ")
+            lines.append(" |C:ResolveColor\(color) |M:\(mname) |D:1")
+            lines.append("")
+        }
+        return lines.joined(separator: "\n")
     }
 
     func appBecameActive() {

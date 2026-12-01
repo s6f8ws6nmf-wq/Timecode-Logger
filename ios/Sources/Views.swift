@@ -1,6 +1,7 @@
 import SwiftUI
 import AVFoundation
 import UIKit
+import UniformTypeIdentifiers
 
 @main
 struct TCLoggerApp: App {
@@ -153,6 +154,11 @@ struct MainView: View {
     @State private var showProjects = false
     @State private var showSettings = false
     @State private var showCamTC = false
+    @State private var order: [String] = []
+    @State private var dragging: String?
+    @State private var askSetTc = false
+    @State private var setTcText = ""
+    @State private var tcError: String?
     @State private var toDelete: Entry?
     @State private var shareURL: ShareItem?
     @State private var askName = false
@@ -172,18 +178,7 @@ struct MainView: View {
             }
             .buttonStyle(BigButton(color: .rec))
 
-            LazyVGrid(columns: cols, spacing: 6) {
-                ForEach(Array(store.labels.enumerated()), id: \.offset) { _, l in
-                    Button {
-                        let uid = store.log(label: l)
-                        editing = EditTarget(id: uid, isNew: true)
-                    } label: {
-                        Text(l).font(.system(size: 14, weight: .bold)).lineLimit(1).minimumScaleFactor(0.6)
-                            .frame(maxWidth: .infinity, minHeight: 38)
-                    }
-                    .buttonStyle(BigButton(color: .panel2))
-                }
-            }
+            quickGrid
 
             list
         }
@@ -195,6 +190,16 @@ struct MainView: View {
         .sheet(isPresented: $showSettings) { SettingsView().environmentObject(store) }
         .fullScreenCover(isPresented: $showCamTC) { CameraTCView().environmentObject(store) }
         .sheet(item: $shareURL) { item in ShareSheet(items: [item.url]) }
+        .alert(LK("Nastaviť TC"), isPresented: $askSetTc) {
+            TextField("HH:MM:SS:FF", text: $setTcText).keyboardType(.numbersAndPunctuation)
+            Button(LK("Nastaviť")) {
+                if let f = TC.parse(setTcText) { tcAction { await store.sendTC(frames: f) } } else { tcError = L("Neplatný timecode.") }
+            }
+            Button(LK("Zrušiť"), role: .cancel) {}
+        } message: { Text(LK("Timecode, ktorý má byť práve teraz – nastaví sa na Macu a všetkých zariadeniach.")) }
+        .alert(LK("Timecode"), isPresented: Binding(get: { tcError != nil }, set: { if !$0 { tcError = nil } })) {
+            Button("OK", role: .cancel) {}
+        } message: { Text(tcError ?? "") }
         .alert(LK("Vaše meno"), isPresented: $askName) {
             TextField(LK("napr. Peter"), text: $nameDraft)
             Button(LK("Uložiť")) { store.myName = nameDraft.trimmingCharacters(in: .whitespaces) }
@@ -226,6 +231,8 @@ struct MainView: View {
                     Button(LK("Poznámky (TXT)")) { share("txt") }
                     Button(LK("Avid markery (TXT)")) { share("avid") }
                     Button(LK("Tabuľka (CSV / Excel)")) { share("csv") }
+                    Button(LK("Adobe Premiere Pro (XML)")) { share("premiere") }
+                    Button(LK("DaVinci Resolve (EDL)")) { share("resolve") }
                 } label: { Label(LK("Exportovať…"), systemImage: "square.and.arrow.up") }
                 Button { showProjects = true } label: { Label(LK("Knižnica (sekvencie a dni)…"), systemImage: "books.vertical") }
                 Button { showConnections = true } label: { Label(LK("Pripojenia…"), systemImage: "link") }
@@ -250,7 +257,52 @@ struct MainView: View {
             .clipShape(Capsule())
     }
 
+    // quick buttons: tap = log with the label; hold and drag = change the order (sent to the Mac → everywhere)
+    private var shownLabels: [String] { order.isEmpty ? store.labels : order }
+    private var quickGrid: some View {
+        LazyVGrid(columns: cols, spacing: 6) {
+            ForEach(shownLabels, id: \.self) { l in
+                QuickButton(label: l, dimmed: dragging == l) {
+                    let uid = store.log(label: l)
+                    editing = EditTarget(id: uid, isNew: true)
+                }
+                .onDrag {
+                    if order.isEmpty { order = store.labels }
+                    dragging = l
+                    return NSItemProvider(object: l as NSString)
+                }
+                .onDrop(of: [UTType.text], delegate: LabelDropDelegate(item: l, items: $order, dragging: $dragging, onDone: saveOrder))
+            }
+        }
+    }
+    private func saveOrder() {
+        let newOrder = order
+        guard !newOrder.isEmpty, newOrder != store.labels else { order = []; return }
+        store.labels = newOrder
+        order = []
+        Task {
+            if let err = await store.sendLabels(newOrder) { tcError = err }
+        }
+    }
+
     private var tcBox: some View {
+        Menu {
+            Button { setTcText = TC.string(store.currentFrames()); askSetTc = true } label: { Label(LK("Nastaviť TC…"), systemImage: "scope") }
+            Button { tcAction { await store.sendTimeOfDay() } } label: { Label(LK("Čas dňa"), systemImage: "clock") }
+            Button { tcAction { await store.sendTC(frames: 0) } } label: { Label(LK("Od nuly"), systemImage: "arrow.counterclockwise") }
+            Menu {
+                ForEach(TCNudge.all, id: \.title) { n in
+                    Button(n.title) { tcAction { await store.sendTC(frames: store.currentFrames() + n.frames) } }
+                }
+            } label: { Label(LK("Posunúť timecode"), systemImage: "plusminus") }
+            Button { showCamTC = true } label: { Label(LK("TC z kamery…"), systemImage: "camera.viewfinder") }
+        } label: { tcDisplay }
+    }
+    private func tcAction(_ f: @escaping () async -> String?) {
+        Task { if let err = await f() { tcError = err } else { UINotificationFeedbackGenerator().notificationOccurred(.success) } }
+    }
+
+    private var tcDisplay: some View {
         VStack(spacing: 0) {
             Text(LK("\(TC.label) · \(store.syncText)")).font(.caption2).foregroundColor(.secondary).textCase(.uppercase).lineLimit(1)
             TimelineView(.periodic(from: .now, by: 0.02)) { _ in
@@ -266,6 +318,7 @@ struct MainView: View {
         .background(Color.black)
         .clipShape(RoundedRectangle(cornerRadius: 16))
         .overlay(RoundedRectangle(cornerRadius: 16).stroke(Color.white.opacity(0.1)))
+        .overlay(alignment: .topTrailing) { Image(systemName: "slider.horizontal.3").font(.caption).foregroundColor(.secondary).padding(8) }
     }
 
     private var list: some View {
@@ -352,8 +405,9 @@ struct EditSheet: View {
     @State private var tcText = ""
     @State private var loaded = false
     @State private var askDelete = false
-    struct Nudge { let step: Int; let title: String }
-    static let nudges = [Nudge(step: -25, title: "−1 s"), Nudge(step: -1, title: "−1 fr"), Nudge(step: 1, title: "+1 fr"), Nudge(step: 25, title: "+1 s")]
+    struct Nudge { let step: Int; let secs: Bool; let title: String }
+    static let nudges = [Nudge(step: -1, secs: true, title: "−1 s"), Nudge(step: -1, secs: false, title: "−1 fr"), Nudge(step: 1, secs: false, title: "+1 fr"), Nudge(step: 1, secs: true, title: "+1 s")]
+    static let nudges2 = [Nudge(step: -3600, secs: true, title: "−1 h"), Nudge(step: -60, secs: true, title: "−1 min"), Nudge(step: 60, secs: true, title: "+1 min"), Nudge(step: 3600, secs: true, title: "+1 h")]
     @FocusState private var focused: Bool
 
     var body: some View {
@@ -370,10 +424,18 @@ struct EditSheet: View {
                         .background(Color.black)
                         .clipShape(RoundedRectangle(cornerRadius: 12))
                     HStack(spacing: 6) {
-                        ForEach(EditSheet.nudges, id: \.step) { item in
-                            Button(item.title) { if let f = TC.parse(tcText) { tcText = TC.string(f + (abs(item.step) == 25 ? item.step / 25 * TC.fps : item.step)) } }
+                        ForEach(EditSheet.nudges, id: \.title) { item in
+                            Button(item.title) { nudge(item) }
                                 .font(.subheadline.bold()).frame(maxWidth: .infinity, minHeight: 36)
                                 .background(Color.panel2).foregroundColor(.white)
+                                .clipShape(RoundedRectangle(cornerRadius: 9))
+                        }
+                    }
+                    HStack(spacing: 6) {
+                        ForEach(EditSheet.nudges2, id: \.title) { item in
+                            Button(item.title) { nudge(item) }
+                                .font(.subheadline.bold()).frame(maxWidth: .infinity, minHeight: 32)
+                                .background(Color.panel2.opacity(0.7)).foregroundColor(.white)
                                 .clipShape(RoundedRectangle(cornerRadius: 9))
                         }
                     }
@@ -421,6 +483,11 @@ struct EditSheet: View {
             if !loaded, let e = store.entry(target.id) { note = e.note; label = e.label; tcText = e.tc; loaded = true }
             DispatchQueue.main.asyncAfter(deadline: .now() + 0.35) { focused = true }
         }
+    }
+
+    private func nudge(_ item: Nudge) {
+        guard let f = TC.parse(tcText) else { return }
+        tcText = TC.string(f + (item.secs ? item.step * TC.fps : item.step))
     }
 
     private func saveAndClose() {
@@ -557,5 +624,53 @@ struct EntryListRow: View {
                 Button(action: onEdit) { Label(LK("Upraviť"), systemImage: "pencil") }
                 Button(role: .destructive, action: onAskDelete) { Label(LK("Vymazať"), systemImage: "trash") }
             }
+    }
+}
+
+
+// MARK: - Quick buttons (drag to reorder) and TC nudges
+
+struct QuickButton: View {
+    let label: String
+    let dimmed: Bool
+    let action: () -> Void
+    var body: some View {
+        Button(action: action) {
+            Text(label).font(.system(size: 14, weight: .bold)).lineLimit(1).minimumScaleFactor(0.6)
+                .frame(maxWidth: .infinity, minHeight: 38)
+        }
+        .buttonStyle(BigButton(color: .panel2))
+        .opacity(dimmed ? 0.35 : 1)
+    }
+}
+
+struct LabelDropDelegate: DropDelegate {
+    let item: String
+    @Binding var items: [String]
+    @Binding var dragging: String?
+    let onDone: () -> Void
+
+    func dropEntered(info: DropInfo) {
+        guard let d = dragging, d != item, let from = items.firstIndex(of: d), let to = items.firstIndex(of: item) else { return }
+        withAnimation(.easeInOut(duration: 0.15)) {
+            items.move(fromOffsets: IndexSet(integer: from), toOffset: to > from ? to + 1 : to)
+        }
+    }
+    func dropUpdated(info: DropInfo) -> DropProposal? { DropProposal(operation: .move) }
+    func performDrop(info: DropInfo) -> Bool {
+        dragging = nil
+        onDone()
+        return true
+    }
+}
+
+struct TCNudge {
+    let title: String
+    let frames: Int
+    static var all: [TCNudge] {
+        [TCNudge(title: "+1 fr", frames: 1), TCNudge(title: "−1 fr", frames: -1),
+         TCNudge(title: "+1 s", frames: TC.fps), TCNudge(title: "−1 s", frames: -TC.fps),
+         TCNudge(title: "+1 min", frames: 60 * TC.fps), TCNudge(title: "−1 min", frames: -60 * TC.fps),
+         TCNudge(title: "+1 h", frames: 3600 * TC.fps), TCNudge(title: "−1 h", frames: -3600 * TC.fps)]
     }
 }
