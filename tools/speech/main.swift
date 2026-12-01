@@ -6,6 +6,9 @@
 // "tcl-speech --locales" lists the supported languages and exits.
 import Foundation
 import Speech
+import Vision
+import ImageIO
+import CoreGraphics
 
 setvbuf(stdout, nil, _IOLBF, 0)
 func emit(_ obj: [String: Any]) {
@@ -13,6 +16,47 @@ func emit(_ obj: [String: Any]) {
 }
 
 let args = CommandLine.arguments
+
+// "tcl-speech --ocr": Apple Vision text recognition for the camera TC sync (offline, macOS 10.15+).
+// stdin {"id":"1","png":"<base64>"} → stdout {"id":"1","ok":true,"text":"…","mirrored":false}
+// When nothing that looks like a timecode is found, the mirrored image is tried too.
+if args.contains("--ocr") {
+    func recognize(_ img: CGImage) -> String {
+        let req = VNRecognizeTextRequest()
+        req.recognitionLevel = .accurate
+        req.usesLanguageCorrection = false
+        let h = VNImageRequestHandler(cgImage: img, options: [:])
+        try? h.perform([req])
+        let obs = (req.results as? [VNRecognizedTextObservation]) ?? []
+        return obs.compactMap { $0.topCandidates(1).first?.string }.joined(separator: " ")
+    }
+    func mirrored(_ img: CGImage) -> CGImage? {
+        guard let ctx = CGContext(data: nil, width: img.width, height: img.height, bitsPerComponent: 8, bytesPerRow: 0,
+                                  space: CGColorSpaceCreateDeviceRGB(), bitmapInfo: CGImageAlphaInfo.premultipliedLast.rawValue) else { return nil }
+        ctx.translateBy(x: CGFloat(img.width), y: 0); ctx.scaleBy(x: -1, y: 1)
+        ctx.draw(img, in: CGRect(x: 0, y: 0, width: img.width, height: img.height))
+        return ctx.makeImage()
+    }
+    let tcRe = try! NSRegularExpression(pattern: "\\d{1,2}\\s*[:;.]\\s*\\d{2}\\s*[:;.]\\s*\\d{2}")
+    func looksLikeTc(_ s: String) -> Bool { tcRe.firstMatch(in: s, range: NSRange(s.startIndex..., in: s)) != nil }
+    emit(["event": "ready", "mode": "ocr"])
+    while let line = readLine() {
+        guard let d = line.data(using: .utf8),
+              let j = (try? JSONSerialization.jsonObject(with: d)) as? [String: Any],
+              let id = j["id"] as? String, let b64 = j["png"] as? String,
+              let data = Data(base64Encoded: b64),
+              let src = CGImageSourceCreateWithData(data as CFData, nil),
+              let img = CGImageSourceCreateImageAtIndex(src, 0, nil) else { continue }
+        var text = recognize(img), flip = false
+        if !looksLikeTc(text), let m = mirrored(img) {
+            let t2 = recognize(m)
+            if looksLikeTc(t2) { text = t2; flip = true }
+        }
+        emit(["id": id, "ok": true, "text": text, "mirrored": flip])
+    }
+    exit(0)
+}
+
 if args.contains("--locales") {
     let ids = SFSpeechRecognizer.supportedLocales().map { $0.identifier }.sorted()
     print(ids.joined(separator: " "))

@@ -626,7 +626,8 @@ ipcMain.handle('local-prepare', async (_e, model) => {
 ipcMain.handle('local-stop', () => { if (lw) lw.stop(); return true; });
 ipcMain.handle('ai-suggest', (_e, args) => (ai ? ai.suggest(args) : { ok: false, error: 'AI nie je pripravené' }));
 ipcMain.handle('ocr-read', async (_e, png) => {
-  if (!ocr) ocr = createOcr({ cachePath: path.join(app.getPath('userData'), 'ocr'), log });
+  if (!ocr) ocr = createOcr({ cachePath: path.join(app.getPath('userData'), 'ocr'), log,
+    visionBin: [process.env.TCL_SPEECH_BIN, path.join(process.resourcesPath, 'tcl-speech'), path.join(__dirname, '..', 'vendor', 'speech', 'tcl-speech')].filter(Boolean).find((p) => fs.existsSync(p)) });
   try { return { ok: true, ...(await ocr.read(png)) }; } catch (err) { log.error('ocr', err.message); return { ok: false, error: err.message }; }
 });
 ipcMain.handle('ocr-stop', async () => { if (ocr) await ocr.stop(); ocr = null; return true; });

@@ -2315,7 +2315,7 @@ function parseOcrTc(t) {
   if (h > 23 || mi > 59 || s > 59 || (f !== null && f >= FPS)) return null;
   return { h, mi, s, f };
 }
-function camReset() { cam.reads = []; cam.lo = -Infinity; cam.hi = Infinity; cam.fr = []; }
+function camReset() { cam.reads = []; cam.lo = -Infinity; cam.hi = Infinity; cam.fr = []; cam.miss = 0; cam.flip = false; }
 // each read says: at capture time t the display showed second S → offset ∈ [S − t, S + 1 s − t)
 function camAdd(r, epoch) {
   const day = 86400000;
@@ -2358,18 +2358,28 @@ async function camFrame(v, epoch) {
   if (cam.busy || !v.videoWidth) return;
   cam.busy = true;
   try {
-    // crop the guide box (the preview is mirrored only visually)
-    const sw = v.videoWidth * 0.7, sh = v.videoHeight * 0.36, sx = v.videoWidth * 0.15, sy = v.videoHeight * 0.32;
-    const scale = Math.min(2, 160 / sh), c = cam.canvas;
+    // crop exactly what is inside the green guide box (the preview uses object-fit: cover)
+    const wrap = v.parentElement.getBoundingClientRect(), gb = v.parentElement.querySelector('.cam-guide').getBoundingClientRect();
+    const k = Math.max(wrap.width / v.videoWidth, wrap.height / v.videoHeight);
+    const ox = (wrap.width - v.videoWidth * k) / 2, oy = (wrap.height - v.videoHeight * k) / 2;
+    const sx = Math.max(0, (gb.left - wrap.left - ox) / k), sy = Math.max(0, (gb.top - wrap.top - oy) / k);
+    const sw = Math.min(v.videoWidth - sx, gb.width / k), sh = Math.min(v.videoHeight - sy, gb.height / k);
+    const scale = Math.min(3, Math.max(1, 240 / sh)), c = cam.canvas;
     c.width = Math.round(sw * scale); c.height = Math.round(sh * scale);
     const g = c.getContext('2d', { willReadFrequently: true });
+    g.save();
+    if (cam.flip) { g.translate(c.width, 0); g.scale(-1, 1); }       // Tesseract fallback: some cameras deliver a mirrored picture
     g.drawImage(v, sx, sy, sw, sh, 0, 0, c.width, c.height);
+    g.restore();
     const img = g.getImageData(0, 0, c.width, c.height), d = img.data;
-    let sum = 0; for (let i = 0; i < d.length; i += 4) { const y = 0.299 * d[i] + 0.587 * d[i + 1] + 0.114 * d[i + 2]; d[i] = y; sum += y; }
+    let sum = 0; for (let i = 0; i < d.length; i += 4) { const y = 0.299 * d[i] + 0.587 * d[i + 1] + 0.114 * d[i + 2]; d[i] = d[i + 1] = d[i + 2] = y; sum += y; }
+    g.putImageData(img, 0, 0);
+    const raw = c.toDataURL('image/png');
     const mean = sum / (d.length / 4), invert = mean < 110;          // light digits on dark screen → invert
     for (let i = 0; i < d.length; i += 4) { let y = invert ? 255 - d[i] : d[i]; y = y < (invert ? 255 - mean : mean) * 0.85 ? 0 : 255; d[i] = d[i + 1] = d[i + 2] = y; }
     g.putImageData(img, 0, 0);
-    const r = await window.api.ocrRead(c.toDataURL('image/png'));
+    const r = await window.api.ocrRead({ raw, bw: c.toDataURL('image/png') });
+    if (r.ok && r.engine === 'tesseract' && !parseOcrTc(r.text) && ++cam.miss % 6 === 0) cam.flip = !cam.flip;
     if (!cam.running) return;
     const tc = r.ok ? parseOcrTc(r.text) : null;
     if (!tc) { $('camInfo').textContent = r.ok ? 'hľadám timecode v rámčeku…' : ('OCR chyba: ' + r.error); return; }
