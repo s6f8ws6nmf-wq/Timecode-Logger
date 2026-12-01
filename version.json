@@ -1,6 +1,6 @@
 {
-  "version": "1.20.4",
-  "notes": "• TC z kamery: náhľad už nie je zrkadlový a čísla číta rozpoznávanie textu od Apple – oveľa spoľahlivejšie (aj zrkadlový obraz)",
+  "version": "1.20.5",
+  "notes": "• TC z kamery: číta celý obraz (netreba trafiť rámček), zvládne displeje bez dvojbodiek a ukazuje, čo kamera vidí",
   "zip": {
     "x64": "https://media.githubusercontent.com/media/s6f8ws6nmf-wq/Timecode-Logger/main/download/Timecode-Logger-Intel.zip",
     "arm64": "https://media.githubusercontent.com/media/s6f8ws6nmf-wq/Timecode-Logger/main/download/Timecode-Logger-AppleSilicon.zip"
