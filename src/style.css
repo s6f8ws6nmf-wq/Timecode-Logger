@@ -515,3 +515,16 @@ body.resizing.rows{cursor:row-resize}
 .set-box{width:min(700px,94vw)}
 .set-tabs{flex-wrap:nowrap;overflow-x:auto}
 .set-tabs button{white-space:nowrap;flex:none}
+
+/* timecode box: user-resizable width, small options icon in the corner (1.20.1) */
+.tc-panel .tc-wrap{position:relative;width:var(--tcw,320px);max-width:none;flex:none;box-sizing:border-box;padding-right:30px}
+.tc-menu-ico{position:absolute;top:5px;right:5px;width:24px;height:24px;padding:0;display:flex;align-items:center;justify-content:center;background:transparent;border:1px solid transparent;color:var(--muted);border-radius:6px}
+.tc-menu-ico:hover{color:var(--text);border-color:var(--line)}
+.tc-menu-ico svg.ico{margin:0;width:14px;height:14px}
+.tc-grip{position:absolute;top:0;right:-6px;bottom:0;width:10px;cursor:col-resize;z-index:3}
+.tc-grip:hover,.tc-grip.drag{background:rgba(10,132,255,.35);border-radius:4px}
+.tc-panel .tc{white-space:nowrap;line-height:1.05}
+@media (max-width: 900px) {
+  .tc-panel .tc-wrap{width:auto}
+  .tc-grip{display:none}
+}

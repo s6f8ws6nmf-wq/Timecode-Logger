@@ -825,6 +825,9 @@ $('setMore').addEventListener('click', () => { closeSettings(); window.api.openT
 // buttons that open other windows / dialogs
 const setGo = (fn) => () => { closeSettings(); setTimeout(fn, 50); };
 $('setLtcOpen').addEventListener('click', setGo(() => $('btnLtc').click()));
+$('setTcSet').addEventListener('click', setGo(() => $('btnSetTc').click()));
+$('setTcTod').addEventListener('click', () => { $('btnTod').click(); });
+$('setTcZero').addEventListener('click', () => { $('btnZero').click(); });
 $('setCamOpen').addEventListener('click', setGo(() => $('btnCam').click()));
 $('setVidOpen').addEventListener('click', setGo(() => $('btnPlayer').click()));
 $('setPhoneOpen').addEventListener('click', setGo(() => $('btnPhone').click()));
@@ -2066,13 +2069,30 @@ function fitTc() {
   }
   const cs = getComputedStyle(wrap);
   const w = wrap.clientWidth - parseFloat(cs.paddingLeft) - parseFloat(cs.paddingRight) - 4;
-  const h = window.innerHeight;
   const compact = document.body.classList.contains('compact');
-  // small and calm: 40 px (30 px compact), smaller only when the window is too narrow
-  // the box sizes itself to the text, so the size follows the window width (40 px, 30 px compact)
-  const size = Math.max(24, Math.min(compact ? 30 : 40, window.innerWidth * 0.065));
+  // the timecode fills the width of its box; the box is widened by dragging its right edge (tcGrip)
+  const narrow = window.innerWidth <= 900;
+  const size = Math.max(20, Math.min(w / tcRatio, narrow ? Math.min(compact ? 30 : 40, window.innerWidth * 0.065) : (compact ? 60 : 220)));
   el.style.fontSize = Math.floor(size) + 'px';
 }
+// widen the timecode box by dragging its right edge (remembered; double-click = default)
+(() => {
+  const wrap = document.querySelector('.tc-wrap'), grip = $('tcGrip');
+  const DEF = 320;
+  const getW = () => { try { return Number(localStorage.getItem('tcBoxW')) || DEF; } catch (_) { return DEF; } };
+  const apply = (w) => {
+    const max = Math.max(DEF, window.innerWidth - 170 - 400);     // leave room for ZAPÍSAŤ TC and the quick buttons
+    wrap.style.setProperty('--tcw', Math.round(Math.max(220, Math.min(max, w))) + 'px');
+    fitTc();
+  };
+  let d = null;
+  grip.addEventListener('mousedown', (e) => { e.preventDefault(); d = { x: e.clientX, w: wrap.getBoundingClientRect().width }; grip.classList.add('drag'); document.body.classList.add('resizing'); });
+  window.addEventListener('mousemove', (e) => { if (!d) return; const w = d.w + (e.clientX - d.x); try { localStorage.setItem('tcBoxW', String(Math.round(w))); } catch (_) {} apply(w); });
+  window.addEventListener('mouseup', () => { if (!d) return; d = null; grip.classList.remove('drag'); document.body.classList.remove('resizing'); if (typeof layoutQuick === 'function') layoutQuick(); });
+  grip.addEventListener('dblclick', () => { try { localStorage.removeItem('tcBoxW'); } catch (_) {} apply(DEF); if (typeof layoutQuick === 'function') layoutQuick(); });
+  window.addEventListener('resize', () => apply(getW()));
+  apply(getW());
+})();
 try { if (localStorage.getItem('tcCompact') === '1') document.body.classList.add('compact'); } catch (_) {}
 $('btnCompact').addEventListener('click', () => {
   document.body.classList.toggle('compact');

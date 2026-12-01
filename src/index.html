@@ -28,7 +28,8 @@
   <div class="tc-wrap">
     <div class="tc-label"><span id="modeTag">FREERUN</span> · <span id="rateTag">PAL 25 fps</span> · <span id="syncMode">čas dňa</span></div>
     <div id="tc" class="tc">00:00:00:00</div>
-    <button id="btnTcMenu" class="tc-menu-btn" data-i="sliders" title="Nastaviť TC, čas dňa, od nuly, z kamery, z videa, Tentacle, posuny">Možnosti TC <span class="chev">▾</span></button>
+    <button id="btnTcMenu" class="tc-menu-ico" data-i="sliders" title="Možnosti TC: nastaviť TC, čas dňa, od nuly, z kamery, z videa, Tentacle, posuny"></button>
+    <div id="tcGrip" class="tc-grip" title="Ťahaním rozšírite okno s timecodom · dvojklik = pôvodná šírka"></div>
   </div>
   <button id="btnLog" class="log-btn" title="Medzerník alebo ⌘Enter">ZAPÍSAŤ TC<small>medzerník / ⌘↩</small></button>
   <div class="quick-wrap">
@@ -256,7 +257,10 @@
         <h3>Tentacle (LTC)</h3>
         <label class="set-field"><span>Zvukový vstup pre Tentacle</span><select id="setLtcDev"></select></label>
         <label class="set-check"><input type="checkbox" id="setLtcAuto"><span>Automaticky čítať Tentacle pri spustení aplikácie</span></label>
-        <div class="set-row"><button id="setLtcOpen" class="small" data-i="wave">Otvoriť Tentacle (LTC)…</button><button id="setCamOpen" class="small" data-i="camera">TC z kamery…</button><button id="setVidOpen" class="small" data-i="film">TC z videa…</button></div>
+        <h3>Nastavenie timecodu</h3>
+        <div class="set-row wrap"><button id="setTcSet" class="small" data-i="target">Nastaviť TC…</button><button id="setTcTod" class="small" data-i="clock">Čas dňa</button><button id="setTcZero" class="small" data-i="zero">Od nuly</button></div>
+        <h3>Synchronizácia</h3>
+        <div class="set-row wrap"><button id="setLtcOpen" class="small" data-i="wave">Otvoriť Tentacle (LTC)…</button><button id="setCamOpen" class="small" data-i="camera">TC z kamery…</button><button id="setVidOpen" class="small" data-i="film">TC z videa…</button></div>
       </section>
       <section class="set-page" data-page="phone">
         <p class="hint">iPhone aplikácia TC Logger alebo web v telefóne – zápisy, úpravy a knižnica.</p>
