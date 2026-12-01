@@ -1,6 +1,6 @@
 {
-  "version": "1.20.1",
-  "notes": "• Okno s timecodom rozšírite ťahaním jeho pravého okraja – timecode sa zväčší (dvojklik = pôvodná šírka)\n• „Možnosti TC“ sú teraz malá ikonka v rohu okna s TC a v Nastaveniach (Timecode)",
+  "version": "1.20.2",
+  "notes": "• Zápis zo živého prepisu má na konci poznámky „(LIVE PREPIS – nemusí byť presné)“, z AI návrhu „(AI LIVE PREPIS – nemusí byť presné)“",
   "zip": {
     "x64": "https://media.githubusercontent.com/media/s6f8ws6nmf-wq/Timecode-Logger/main/download/Timecode-Logger-Intel.zip",
     "arm64": "https://media.githubusercontent.com/media/s6f8ws6nmf-wq/Timecode-Logger/main/download/Timecode-Logger-AppleSilicon.zip"

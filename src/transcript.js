@@ -76,7 +76,8 @@ function useLine(t, ev, el) {
   const cur = $('note').value.trim();
   const note = append && cur ? `${cur} ${t.text}` : t.text;
   $('note').value = note;
-  send({ type: 'setNote', uid: st.active.uid, note, mode: 'set' });
+  send({ type: 'setNote', uid: st.active.uid, note, mode: 'set', fromTr: true });
+  $('note').blur();
   used.add(t.f + t.text);
   el.classList.add('used', 'flash');
 }

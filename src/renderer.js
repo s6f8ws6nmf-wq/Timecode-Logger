@@ -1660,7 +1660,7 @@ function aiAddTranscript(startF, segs) {
     transcript.push(t);
     aiS.newLines++;
     if (aiPrefs.autoLog === '1' && lib) {           // write what the microphone hears straight into the log
-      const e = { id: nextId++, uid: newUid(), src: 'ai', tc: t.tc, label: '', note: s.text };
+      const e = { id: nextId++, uid: newUid(), src: 'ai', tc: t.tc, label: '', note: trTag(s.text) };
       insertEntry(e); t.logged = true; lastE = e; logged++;
     }
   }
@@ -1836,8 +1836,17 @@ function layoutQuick() {
   box.style.gridTemplateColumns = `repeat(${cols}, 1fr)`;
 }
 new ResizeObserver(layoutQuick).observe($('quick'));
+// Entries taken from the live transcript / AI suggestions get a warning at the end of the note.
+const TR_TAGS = [/\s*\((AI )?LIVE PREPIS – nemusí byť presné\)/g, /\s*\((AI )?LIVE TRANSCRIPT – may be inaccurate\)/g];
+function trTag(text, ai) {
+  let t = String(text || '');
+  for (const r of TR_TAGS) t = t.replace(r, '');
+  const en = window.I18N && I18N.lang === 'en';
+  const tag = en ? `(${ai ? 'AI ' : ''}LIVE TRANSCRIPT – may be inaccurate)` : `(${ai ? 'AI ' : ''}LIVE PREPIS – nemusí byť presné)`;
+  return (t ? t + ' ' : '') + tag;
+}
 function acceptSuggestion(s, edit) {
-  const e = { id: nextId++, uid: newUid(), src: 'ai', tc: s.tc, label: '', note: s.note };
+  const e = { id: nextId++, uid: newUid(), src: 'ai', tc: s.tc, label: '', note: trTag(s.note, true) };
   insertEntry(e); s.state = 'accepted'; activeUid = e.uid;
   setDirty(true); render(e.id); renderSuggestions();
   const row = document.querySelector(`tr[data-id="${e.id}"]`);
@@ -1902,12 +1911,12 @@ function renderTranscript() {
     d.addEventListener('click', (ev) => {
       const cur = ev.altKey && entries.find((x) => x.uid === activeUid);
       if (cur) {
-        cur.note = ev.shiftKey && cur.note ? `${cur.note} ${t.text}` : t.text;
+        cur.note = trTag(ev.shiftKey && cur.note ? `${cur.note} ${t.text}` : t.text, ev.shiftKey && /\(AI LIVE/.test(cur.note));
         t.logged = true; d.classList.add('logged', 'flash');
         setDirty(true); render(); colRender(true); status(`Poznámka ${cur.tc}: ${cur.note}`);
         return;
       }
-      const e = { id: nextId++, uid: newUid(), src: 'ai', tc: t.tc, label: '', note: t.text };
+      const e = { id: nextId++, uid: newUid(), src: 'ai', tc: t.tc, label: '', note: trTag(t.text) };
       insertEntry(e); t.logged = true; activeUid = e.uid; setDirty(true); render(e.id); renderTranscript();
       status(`Zapísaná veta z prepisu ${t.tc}`);
     });
@@ -1996,12 +2005,13 @@ if (window.api && window.api.onTwCmd) window.api.onTwCmd((c) => {
   if (c.type === 'activate') { activeUid = c.uid; twPush(); }
   if (c.type === 'trDelete') { transcript = transcript.filter((x) => !(x.f === c.f && x.text === c.text)); setDirty(true); renderTranscript(); }
   if (c.type === 'logAt' && parseTc(c.tc) !== null) {
-    const e = { id: nextId++, uid: newUid(), src: 'ai', tc: framesToTc(parseTc(c.tc)), label: '', note: c.note || '' };
+    const e = { id: nextId++, uid: newUid(), src: 'ai', tc: framesToTc(parseTc(c.tc)), label: '', note: trTag(c.note || '') };
     insertEntry(e); activeUid = e.uid; setDirty(true); render(e.id); status(`Zapísaná veta z prepisu ${e.tc}`);
   }
   if (c.type === 'setNote' || c.type === 'setTc') {
     const e = entries.find((x) => x.uid === c.uid); if (!e) return;
     if (c.type === 'setNote') e.note = c.mode === 'append' && e.note ? `${e.note} ${c.note}` : c.note;
+    if (c.type === 'setNote' && c.fromTr) { e.note = trTag(e.note, /\(AI LIVE/.test(c.note)); twPush(); }
     if (c.type === 'setTc' && parseTc(c.tc) !== null) e.tc = framesToTc(parseTc(c.tc));
     if (typeof c.label === 'string') e.label = c.label;
     setDirty(true); render(); status(`Poznámka z okna prepisu: ${e.tc} – ${e.note}`);
@@ -2026,7 +2036,7 @@ if (window.api && window.api.onTwCmd) window.api.onTwCmd((c) => {
   if (c.type === 'sugDismiss' && sg) { sg.state = 'dismissed'; setDirty(true); renderSuggestions(); }
   if (c.type === 'sugToNote' && sg) {
     const e = entries.find((x) => x.uid === activeUid);
-    if (e) { e.note = c.mode === 'append' && e.note ? `${e.note} ${sg.note}` : sg.note; sg.state = 'accepted'; setDirty(true); render(); renderSuggestions(); }
+    if (e) { e.note = trTag(c.mode === 'append' && e.note ? `${e.note} ${sg.note}` : sg.note, true); sg.state = 'accepted'; setDirty(true); render(); renderSuggestions(); }
   }
 });
 $('aiTwBtn').addEventListener('click', () => window.api.openTranscriptWindow());
