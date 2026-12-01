@@ -1,6 +1,6 @@
 {
-  "version": "1.20.3",
-  "notes": "• Kôš v paneli prepisu vymaže živý prepis aj návrhy AI\n• Pri zatvorení sa aplikácia opýta, či zachovať živý prepis a návrhy AI, alebo ich vymazať",
+  "version": "1.20.4",
+  "notes": "• TC z kamery: náhľad už nie je zrkadlový a čísla číta rozpoznávanie textu od Apple – oveľa spoľahlivejšie (aj zrkadlový obraz)",
   "zip": {
     "x64": "https://media.githubusercontent.com/media/s6f8ws6nmf-wq/Timecode-Logger/main/download/Timecode-Logger-Intel.zip",
     "arm64": "https://media.githubusercontent.com/media/s6f8ws6nmf-wq/Timecode-Logger/main/download/Timecode-Logger-AppleSilicon.zip"
