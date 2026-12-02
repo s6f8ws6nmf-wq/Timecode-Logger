@@ -1,6 +1,6 @@
 {
-  "version": "1.21.2",
-  "notes": "• Klapka: výrazne hlasnejší a ostrejší zvuk tlesku",
+  "version": "1.21.3",
+  "notes": "• Klapka: zvuk tlesku je presný synchronizačný signál – 1 snímka plnej hlasitosti presne na snímke, keď obrazovka zbelie",
   "zip": {
     "x64": "https://media.githubusercontent.com/media/s6f8ws6nmf-wq/Timecode-Logger/main/download/Timecode-Logger-Intel.zip",
     "arm64": "https://media.githubusercontent.com/media/s6f8ws6nmf-wq/Timecode-Logger/main/download/Timecode-Logger-AppleSilicon.zip"
