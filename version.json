@@ -1,6 +1,6 @@
 {
-  "version": "1.23.4",
-  "notes": "• Tlačidlo klapky je tmavé so žltou ikonou (neruší vedľa timecodu)",
+  "version": "1.23.5",
+  "notes": "• Klapka: zaklikávacie „Približná klapka – bez syncu“ – v logu potom PRIBLIŽNÁ KLAPKA – BEZ SYNCU\n• Tlačidlo klapky je späť za ZAPÍSAŤ TC a biele",
   "zip": {
     "x64": "https://media.githubusercontent.com/media/s6f8ws6nmf-wq/Timecode-Logger/main/download/Timecode-Logger-Intel.zip",
     "arm64": "https://media.githubusercontent.com/media/s6f8ws6nmf-wq/Timecode-Logger/main/download/Timecode-Logger-AppleSilicon.zip"
