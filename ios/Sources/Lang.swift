@@ -8,6 +8,8 @@ func L(_ s: String) -> String { Lang.en ? (EN[s] ?? s) : s }
 func LK(_ s: String) -> LocalizedStringKey { LocalizedStringKey(L(s)) }
 
 let EN: [String: String] = [
+    "Tlačidlo klapky": "Clapper button",
+    "Digitálna klapka pípne 3× a blikne. Druhá možnosť len zapíše KLAPKA do logu a potom doplníte kamery a take.": "The digital slate beeps 3× and flashes. The other option just logs SLATE and then you tick the cameras and takes.",
     "Klapka zapísaná": "Slate logged",
     "Po ťuknutí na klapku": "When you tap the clapper",
     "Digitálna klapka": "Digital slate",

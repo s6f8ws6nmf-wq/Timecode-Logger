@@ -97,7 +97,7 @@
   // mode "log" = write KLAPKA into the log right now (timecode of the click), then tick cameras / takes
   function open() {
     S = load();
-    if (S.mode === 'log' && Slate.host && Slate.host.log) {
+    if (mode() === 'log' && Slate.host && Slate.host.log) {
       const tc = Slate.host.tc(Math.floor(Slate.host.exactFrames()));
       const uid = Slate.host.log(tc, slateLabel(), noteFor(S));
       return setup({ uid, tc });
@@ -109,7 +109,6 @@
     const back = document.createElement('div'); back.className = 'sl-back'; back.id = 'slSetup';
     back.innerHTML = `<div class="sl-box">
       <h3>${icon()}${logged ? `Klapka zapísaná <span class="sl-tcin">${esc(logged.tc)}</span>` : 'Klapka'}</h3>
-      <div class="sl-mode"><button data-m="slate">Digitálna klapka<small>pípne 3× a blikne</small></button><button data-m="log">Hneď zapísať do logu<small>potom doplníte kamery</small></button></div>
       <h4>Zvuk – číslo take</h4>
       <div class="sl-row"><label><input type="checkbox" data-k="a"> Zvuk A</label><div class="sl-take"><button data-d="a:-1">−</button><input data-t="a" inputmode="numeric"><button data-d="a:1">+</button></div></div>
       <div class="sl-row"><label><input type="checkbox" data-k="b"> Zvuk B</label><div class="sl-take"><button data-d="b:-1">−</button><input data-t="b" inputmode="numeric"><button data-d="b:1">+</button></div></div>
@@ -129,9 +128,6 @@
       take(k).value = S[k].take;
     }
     q('[data-k="auto"]').checked = S.auto;
-    const showMode = () => back.querySelectorAll('[data-m]').forEach((b) => b.classList.toggle('on', b.dataset.m === (S.mode || 'slate')));
-    showMode();
-    back.querySelectorAll('[data-m]').forEach((b) => b.addEventListener('click', () => { S.mode = b.dataset.m; showMode(); save(S); }));
     const collect = () => {
       for (const k of ['a', 'b']) { S[k].on = back.querySelector(`[data-k="${k}"]`).checked; S[k].take = Math.max(1, parseInt(take(k).value, 10) || 1); }
       S.auto = q('[data-k="auto"]').checked;
@@ -283,5 +279,8 @@
     requestAnimationFrame(tick);
   }
 
-  window.Slate = { open, run, host: null, settings: () => load() };
+  // what the clapper button does on this device (Nastavenia): 'slate' or 'log'; the page sets the default
+  function mode() { const s = load(); return s.mode || Slate.defaultMode || 'slate'; }
+  function setMode(m) { const s = load(); s.mode = m === 'log' ? 'log' : 'slate'; save(s); }
+  window.Slate = { open, run, host: null, settings: () => load(), mode, setMode, defaultMode: 'slate' };
 })();

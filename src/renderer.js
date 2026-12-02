@@ -804,6 +804,7 @@ async function openSettings(tab, only) {
   setDraft = labels.slice(); setRenderLabels();
   $('setLang').value = (window.I18N && I18N.lang) || 'sk';
   $('setCompact').checked = document.body.classList.contains('compact');
+  if (window.Slate) $('setSlateMode').value = Slate.mode();
   try { $('setTwTop').checked = (await window.api.twCfg()).onTop !== false; } catch (_) {}
   $('setSrc').value = aiPrefs.source || 'mic';
   $('setAiCh').value = aiPrefs.channel || 'mix';
@@ -863,6 +864,7 @@ $('setOk').addEventListener('click', async () => {
   const clean = setDraft.map((l) => String(l).trim()).filter(Boolean);
   labels = clean.length ? clean : DEFAULT_LABELS.slice();
   saveLabels(); renderQuick(); updateLabelList();
+  if (window.Slate) Slate.setMode($('setSlateMode').value);
   // general
   if ($('setCompact').checked !== document.body.classList.contains('compact')) $('btnCompact').click();
   try { await window.api.twOnTop($('setTwTop').checked); } catch (_) {}
@@ -2517,6 +2519,7 @@ $('shareCopy').addEventListener('click', async () => { await window.api.copyText
 // closing / updating: the library saves itself – just flush pending changes
 // ---------- digital slate (klapka) ----------
 if (window.Slate) {
+  Slate.defaultMode = 'log';               // the Mac on the desk: just note that there was a slate
   Slate.host = {
     exactFrames: () => (window.__pl && window.__pl.on ? window.__pl.frames() + 0.5 : (msSinceMidnight() + offsetMs) / FRAME_MS),
     fps: () => FPS, frameMs: () => FRAME_MS, tc: (f) => framesToTc(f),

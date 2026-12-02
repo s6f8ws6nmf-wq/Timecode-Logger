@@ -133,12 +133,14 @@ const T = (s) => (window.I18N ? I18N.t(s) : s);
 function openSettings() {
   $('setName').value = myName || '';
   $('setLang').value = (window.I18N && I18N.lang) || 'sk';
+  if (window.Slate) $('setSlate').value = Slate.mode();
   $('setSheet').classList.remove('hidden');
 }
 $('setCancel').addEventListener('click', () => $('setSheet').classList.add('hidden'));
 $('setSave').addEventListener('click', () => {
   myName = $('setName').value.trim().slice(0, 30); store.set('tcl_name', myName);
   if (window.I18N) I18N.setLang($('setLang').value);
+  if (window.Slate) Slate.setMode($('setSlate').value);
   $('setSheet').classList.add('hidden'); renderWho(); renderList(); renderNames(); updateConn();
 });
 function logNow(label, btn) {

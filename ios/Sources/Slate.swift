@@ -93,13 +93,6 @@ struct SlateSetupView: View {
                         Text(s.note).font(.footnote.weight(.semibold)).foregroundColor(.secondary)
                     }
                 }
-                Section(header: Text(LK("Po ťuknutí na klapku"))) {
-                    Picker("", selection: Binding(get: { s.mode ?? "slate" }, set: { s.mode = $0 })) {
-                        Text(LK("Digitálna klapka")).tag("slate")
-                        Text(LK("Hneď zapísať do logu")).tag("log")
-                    }
-                    .pickerStyle(.segmented)
-                }
                 Section(header: Text(LK("Zvuk – číslo take"))) {
                     takeRow(L("Zvuk A"), on: $s.aOn, take: $s.aTake)
                     takeRow(L("Zvuk B"), on: $s.bOn, take: $s.bTake)

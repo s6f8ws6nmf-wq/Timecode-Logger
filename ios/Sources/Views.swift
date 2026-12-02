@@ -620,6 +620,7 @@ struct SettingsView: View {
     @Environment(\.dismiss) private var dismiss
     @State private var name = ""
     @State private var lang = "sk"
+    @State private var slateMode = SlateSettings.load().mode ?? "slate"
 
     var body: some View {
         NavigationView {
@@ -634,6 +635,13 @@ struct SettingsView: View {
                     }
                     Toggle(LK("Obrazovka nezhasína"), isOn: $store.keepAwake)
                 }
+                Section(header: Text(LK("Tlačidlo klapky")), footer: Text(LK("Digitálna klapka pípne 3× a blikne. Druhá možnosť len zapíše KLAPKA do logu a potom doplníte kamery a take."))) {
+                    Picker(LK("Tlačidlo klapky"), selection: $slateMode) {
+                        Text(LK("Digitálna klapka")).tag("slate")
+                        Text(LK("Hneď zapísať do logu")).tag("log")
+                    }
+                    .pickerStyle(.segmented)
+                }
                 Section(footer: Text(LK("Timecode prichádza z Macu (snímková frekvencia knižnice)."))) {
                     HStack { Text("Timecode"); Spacer(); Text(TC.label).foregroundColor(.secondary) }
                 }
@@ -645,6 +653,7 @@ struct SettingsView: View {
                 ToolbarItem(placement: .confirmationAction) {
                     Button(LK("Uložiť")) {
                         store.myName = name.trimmingCharacters(in: .whitespaces)
+                        var sl = SlateSettings.load(); sl.mode = slateMode; sl.save()
                         store.lang = lang
                         dismiss()
                     }.bold()
