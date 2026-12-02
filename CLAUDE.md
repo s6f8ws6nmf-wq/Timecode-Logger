@@ -21,6 +21,13 @@ Cieľový Mac používateľa: 12" MacBook (Intel Core M, macOS 11.7 Big Sur) –
 - Telefón: `pushState` (projectId = `libId:dayId`, fps, date) → SSE; API `/api/library`, `/api/day/:s/:d`,
   `/api/open`, `/api/sequence/new`, `/api/day/new`, `/api/settc` (scope=library len s párovacím tokenom).
 
+- **Knižnice v iPhone** (`ios/Sources/Local.swift`, `Documents/libraries.json`): iPhone funguje aj bez Macu
+  (`store.localLibId` = zapisuje sa do iPhone knižnice, inak do dňa otvoreného na Macu). Prepojená knižnica (`link` =
+  id spárovaného Macu) sa synchronizuje cez `POST /api/sync` (Wi‑Fi priamo alebo relay; veľké požiadavky `reqpart`).
+  Zlučovanie = `src/libsync.js` (Mac renderer + main) / `LLib.merge` (iOS): každá sekvencia/deň/zápis má `m`
+  (čas zmeny), vymazané `day.tomb {uid:m}`, vyhráva novší. Mac: otvorená knižnica sa zlučuje živo, iná cez
+  `library-index.json` (id → súbor), nová z iPhonu sa uloží do `~/Documents/Timecode Logger/` a ponúkne „Otvoriť“.
+
 ## Preklady a ikony
 - `i18n-dict.js` (SK→EN slovník + RULES s regexmi) zdieľa Mac, okno prepisu aj web; `i18n.js` prekladá
   DOM cez MutationObserver (SKIP = používateľský obsah). Menu a dialógy prekladá `main.js` (trMenu, trOpts).
