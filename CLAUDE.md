@@ -55,6 +55,7 @@ Cieľový Mac používateľa: 12" MacBook (Intel Core M, macOS 11.7 Big Sur) –
 - Na Dante zariadení sa nesmie nič meniť.
 - Žiadna kľúčenka macOS (ad-hoc podpis → otázka na heslo po každej aktualizácii): `use-mock-keychain`,
   API kľúče šifruje `ai.js` vlastným kľúčom (`userData/ai.key`, formát `k:`).
+- Vrátenie vymazaného zápisu: Mac ⌘Z/Upraviť›Späť + toast (`undoStack`, `undoDelete`, obnoví s novým uid), web toast, iOS banner + menu (`store.undoStack`).
 - Živý prepis nič nezapisuje sám – zápis až kliknutím na vetu (⌥+klik = do poznámky).
   Zápis z prepisu dostane na koniec poznámky `(LIVE PREPIS – nemusí byť presné)`, z AI návrhu `(AI LIVE PREPIS – …)` (`trTag`).
   Kôš v paneli prepisu maže prepis aj návrhy AI; pri zatvorení okna otázka Zachovať/Vymazať (`__trCounts`, `__clearTranscripts`).
