@@ -1,6 +1,6 @@
 {
-  "version": "1.23.6",
-  "notes": "• Klapka do logu: „Približná klapka – bez syncu“ je predvolene zakliknutá (dá sa odkliknúť)",
+  "version": "1.24.0",
+  "notes": "• Knižnice vytvorené v iPhone sa synchronizujú s Macom (oboma smermi, Wi‑Fi aj internet)\n• Nová knižnica z iPhonu sa uloží do Dokumenty › Timecode Logger a Mac ponúkne jej otvorenie",
   "zip": {
     "x64": "https://media.githubusercontent.com/media/s6f8ws6nmf-wq/Timecode-Logger/main/download/Timecode-Logger-Intel.zip",
     "arm64": "https://media.githubusercontent.com/media/s6f8ws6nmf-wq/Timecode-Logger/main/download/Timecode-Logger-AppleSilicon.zip"
