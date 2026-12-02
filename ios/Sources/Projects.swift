@@ -57,9 +57,12 @@ enum Fmt {
 
 extension Store {
     func macAPI<T: Decodable>(_ method: String, _ path: String, body: [String: String]? = nil) async throws -> T {
-        guard let c = active else { throw BrowserError(message: L("Nie ste pripojený k žiadnemu Macu.")) }
         var bodyData: Data?
         if let b = body { bodyData = try? JSONEncoder().encode(b) }
+        return try await macAPIData(method, path, bodyData)
+    }
+    func macAPIData<T: Decodable>(_ method: String, _ path: String, _ bodyData: Data?) async throws -> T {
+        guard let c = active else { throw BrowserError(message: L("Nie ste pripojený k žiadnemu Macu.")) }
         if lanOnline || c.topic == nil {
             if let r = await direct(method, path, bodyData, c) { return try decodeAnswer(r.0, code: r.1) }
         }
@@ -89,19 +92,37 @@ extension Store {
         }
         guard relayOnline else { throw BrowserError(message: L("Bez spojenia s Macom – ani Wi‑Fi, ani internet.")) }
         let id = "q" + String(Int.random(in: 1..<2_000_000_000), radix: 36)
-        var msg: [String: Any] = ["from": "phone", "kind": "req", "id": id, "method": method, "path": path]
-        if let b = bodyData, let o = try? JSONSerialization.jsonObject(with: b) { msg["body"] = o }
-        guard let plain = try? JSONSerialization.data(withJSONObject: msg), let sealed = Box.seal(plain, keyB64: key) else {
-            throw BrowserError(message: L("Požiadavku sa nepodarilo pripraviť."))
+        func post(_ msg: [String: Any]) async throws {
+            guard let plain = try? JSONSerialization.data(withJSONObject: msg), let sealed = Box.seal(plain, keyB64: key) else {
+                throw BrowserError(message: L("Požiadavku sa nepodarilo pripraviť."))
+            }
+            var r = URLRequest(url: url)
+            r.httpMethod = "POST"
+            r.httpBody = Data(sealed.utf8)
+            r.setValue("text/plain", forHTTPHeaderField: "Content-Type")
+            guard let res = try? await quick.data(for: r), (res.1 as? HTTPURLResponse)?.statusCode == 200 else {
+                throw BrowserError(message: L("Požiadavku sa nepodarilo odoslať cez internet."))
+            }
         }
-        var r = URLRequest(url: url)
-        r.httpMethod = "POST"
-        r.httpBody = Data(sealed.utf8)
-        r.setValue("text/plain", forHTTPHeaderField: "Content-Type")
-        guard let res = try? await quick.data(for: r), (res.1 as? HTTPURLResponse)?.statusCode == 200 else {
-            throw BrowserError(message: L("Požiadavku sa nepodarilo odoslať cez internet."))
+        if let b = bodyData, b.count > 1500 {
+            // big request (library sync): the whole {method, path, body} as base64 in parts under the relay's 4 KB limit
+            var whole: [String: Any] = ["method": method, "path": path]
+            if let o = try? JSONSerialization.jsonObject(with: b) { whole["body"] = o }
+            guard let wd = try? JSONSerialization.data(withJSONObject: whole) else { throw BrowserError(message: L("Požiadavku sa nepodarilo pripraviť.")) }
+            let text = wd.base64EncodedString()
+            let chars = Array(text)
+            let size = 1800
+            let parts = max(1, (chars.count + size - 1) / size)
+            for i in 0..<parts {
+                let chunk = String(chars[(i * size)..<min(chars.count, (i + 1) * size)])
+                try await post(["from": "phone", "kind": "reqpart", "id": id, "part": i, "parts": parts, "data": chunk])
+            }
+        } else {
+            var msg: [String: Any] = ["from": "phone", "kind": "req", "id": id, "method": method, "path": path]
+            if let b = bodyData, let o = try? JSONSerialization.jsonObject(with: b) { msg["body"] = o }
+            try await post(msg)
         }
-        for _ in 0..<150 {                                   // up to 30 s
+        for _ in 0..<200 {                                   // up to 40 s
             try await Task.sleep(nanoseconds: 200_000_000)
             guard let total = relayPartCount[id], let parts = relayParts[id], parts.count >= total else { continue }
             let b64 = (0..<total).compactMap { parts[$0] }.joined()
@@ -132,6 +153,7 @@ extension Store {
 extension Store {
     /// frames shown "now" → the Mac sets its timecode (Set TC, From zero, nudges, camera)
     func sendTC(frames f: Int) async -> String? {
+        if isLocal { setLocalTC(frames: f); return nil }
         let day = TC.dayFrames
         let fr = ((f % day) + day) % day
         let at = Date().timeIntervalSince1970 * 1000 + macClockDelta
@@ -141,6 +163,7 @@ extension Store {
         } catch { return error.localizedDescription }
     }
     func sendTimeOfDay() async -> String? {
+        if isLocal { setLocalTimeOfDay(); return nil }
         do {
             let r: ActionResult = try await macAPI("POST", "/api/settc", body: ["mode": "tod", "by": myName])
             return r.ok ? nil : (r.error ?? L("Nepodarilo sa nastaviť timecode."))
@@ -148,6 +171,7 @@ extension Store {
     }
     /// new order of the quick buttons (unit-separator joined – the body is a flat string map)
     func sendLabels(_ l: [String]) async -> String? {
+        if isLocal { setLocalLabels(l); return nil }
         do {
             let r: ActionResult = try await macAPI("POST", "/api/labels", body: ["labels": l.joined(separator: "\u{1F}"), "by": myName])
             return r.ok ? nil : (r.error ?? L("Poradie sa nepodarilo uložiť na Macu."))
@@ -160,6 +184,8 @@ extension Store {
 enum LibRoute: Hashable {
     case sequence(String)
     case day(String, DayInfo)
+    case localLib(String)
+    case localSeq(String, String)
 }
 enum NewItem: Identifiable {
     case sequence
@@ -179,29 +205,50 @@ struct ProjectsView: View {
     @State private var newItem: NewItem?
     @State private var showConnections = false
     @State private var shareItems: ShareItems?
+    @State private var newLocal: NewLocal?
 
     var body: some View {
         NavigationStack(path: $path) {
             List {
                 errorSection
-                Section(header: Text(LK("Sekvencie"))) {
-                    if loading && tree == nil {
-                        HStack(spacing: 10) { ProgressView(); Text(LK("Načítavam knižnicu z Macu…")).foregroundColor(.secondary) }
+                Section(header: Text(LK("V tomto iPhone")), footer: Text(LK("Knižnice v iPhone fungujú aj bez Macu. Prepojená knižnica sa sama synchronizuje s Macom."))) {
+                    ForEach(store.libs.reversed()) { l in
+                        NavigationLink(value: LibRoute.localLib(l.id)) {
+                            Row2(title: l.name, subtitle: localSubtitle(l), current: store.localLibId == l.id, badge: L("OTVORENÉ"))
+                        }
                     }
-                    ForEach(tree?.sequences ?? []) { q in
-                        NavigationLink(value: LibRoute.sequence(q.id)) {
-                            Row2(title: q.name, subtitle: Fmt.plural(q.days.count, "výrobný deň", "výrobné dni", "výrobných dní") + " · " + Fmt.entries(q.days.reduce(0) { $0 + ($1.count ?? 0) }),
-                                 current: q.id == tree?.current.seq)
+                    Button { newLocal = .library } label: { Label(LK("Nová knižnica v iPhone"), systemImage: "plus.circle.fill") }
+                }
+                if store.active != nil {
+                    Section(header: Text(L("Na Macu") + (tree.map { " · " + $0.name } ?? ""))) {
+                        if store.isLocal && store.localLib?.link == nil && tree == nil && !loading {
+                            Button { Task { await switchToMac() } } label: { Label(LK("Zapisovať do Macu (načítať jeho knižnicu)"), systemImage: "laptopcomputer") }
+                        }
+                        if loading && tree == nil {
+                            HStack(spacing: 10) { ProgressView(); Text(LK("Načítavam knižnicu z Macu…")).foregroundColor(.secondary) }
+                        }
+                        ForEach(tree?.sequences ?? []) { q in
+                            NavigationLink(value: LibRoute.sequence(q.id)) {
+                                Row2(title: q.name, subtitle: Fmt.plural(q.days.count, "výrobný deň", "výrobné dni", "výrobných dní") + " · " + Fmt.entries(q.days.reduce(0) { $0 + ($1.count ?? 0) }),
+                                     current: q.id == tree?.current.seq && !store.isLocal)
+                            }
+                        }
+                        if let t = tree {
+                            Button { newItem = .sequence } label: { Label(LK("Nová sekvencia na Macu"), systemImage: "plus.circle") }
+                            if !store.libs.contains(where: { $0.id == t.id }) {
+                                Button { store.takeOffline(id: t.id, name: t.name); path.append(.localLib(t.id)) } label: {
+                                    Label(LK("Mať túto knižnicu aj v iPhone (funguje aj bez Macu)"), systemImage: "square.and.arrow.down")
+                                }
+                            }
                         }
                     }
                 }
                 Section {
-                    Button { newItem = .sequence } label: { Label(LK("Nová sekvencia"), systemImage: "plus.circle.fill") }.disabled(tree == nil)
-                    Button { showConnections = true } label: { Label(LK("Iný Mac alebo odkaz…"), systemImage: "link") }
+                    Button { showConnections = true } label: { Label(LK("Pripojenia k Macu…"), systemImage: "link") }
                 }
             }
             .refreshable { await load() }
-            .navigationTitle(tree.map { $0.name } ?? L("Knižnica"))
+            .navigationTitle(L("Knižnica"))
             .navigationBarTitleDisplayMode(.inline)
             .toolbar { ToolbarItem(placement: .confirmationAction) { Button(LK("Hotovo")) { dismiss() } } }
             .navigationDestination(for: LibRoute.self) { r in destination(r) }
@@ -211,9 +258,13 @@ struct ProjectsView: View {
         }
         .sheet(isPresented: $showConnections) { ConnectionsView().environmentObject(store) }
         .sheet(item: $shareItems) { item in ShareSheet(items: item.urls) }
+        .sheet(item: $newLocal) { item in NewLocalView(item: item, onCreated: { dismiss() }).environmentObject(store) }
         .task {
+            if !loaded {                                  // open straight where the log goes now
+                if let l = store.localLib, store.isLocal { path = [.localLib(l.id)] + (l.curSeq.map { [.localSeq(l.id, $0)] } ?? []) }
+            }
             await load()
-            if !loaded, let cur = tree?.current.seq { path = [.sequence(cur)] }   // open straight in the current sequence
+            if !loaded, !store.isLocal, let cur = tree?.current.seq { path = [.sequence(cur)] }
             loaded = true
         }
         .preferredColorScheme(.dark)
@@ -268,11 +319,29 @@ struct ProjectsView: View {
                 Text(LK("Sekvencia sa nenašla.")).foregroundColor(.secondary)
             }
         case .day(let seqId, let d):
-            DayDetailView(seqId: seqId, day: d, isCurrent: d.id == tree?.current.day, onSwitched: { dismiss() })
+            DayDetailView(seqId: seqId, day: d, isCurrent: d.id == tree?.current.day && !store.isLocal, onSwitched: { dismiss() })
+        case .localLib(let id):
+            LocalLibView(libId: id, onOpen: { dismiss() })
+        case .localSeq(let id, let q):
+            LocalSeqView(libId: id, seqId: q, onOpen: { dismiss() })
         }
     }
 
+    private func localSubtitle(_ l: LLib) -> String {
+        let n = l.sequences.reduce(0) { $0 + $1.days.reduce(0) { $0 + $1.entries.count } }
+        var s = Fmt.plural(l.sequences.count, "sekvencia", "sekvencie", "sekvencií") + " · " + Fmt.entries(n)
+        if l.link != nil { s += " · " + L("prepojená s Macom") }
+        return s
+    }
+
+    private func switchToMac() async {
+        store.openMacMode()
+        for _ in 0..<25 where !(store.lanOnline || store.relayOnline) { try? await Task.sleep(nanoseconds: 300_000_000) }
+        await load()
+    }
+
     private func load() async {
+        guard store.active != nil, !(store.isLocal && store.localLib?.link == nil) else { return }
         loading = true
         defer { loading = false }
         do {
@@ -285,6 +354,7 @@ struct ProjectsView: View {
     }
 
     private func openOnMac(_ q: SeqInfo, _ d: DayInfo) async {
+        if store.isLocal { store.openMacMode() }          // from now on the log goes to the Mac again
         if d.id == tree?.current.day { dismiss(); return }
         busy = d.id
         defer { busy = nil }
@@ -318,6 +388,7 @@ struct Row2: View {
     let title: String
     let subtitle: String
     let current: Bool
+    var badge: String? = nil
     var body: some View {
         HStack {
             VStack(alignment: .leading, spacing: 3) {
@@ -326,7 +397,7 @@ struct Row2: View {
             }
             Spacer()
             if current {
-                Text(LK("NA MACU")).font(.caption2.bold())
+                Text(badge ?? L("NA MACU")).font(.caption2.bold())
                     .padding(.horizontal, 7).padding(.vertical, 3)
                     .background(Color.green.opacity(0.2)).foregroundColor(.green)
                     .clipShape(Capsule())
@@ -418,6 +489,7 @@ struct DayDetailView: View {
     private func openOnMac() async {
         busy = true
         defer { busy = false }
+        if store.isLocal { store.openMacMode() }
         do {
             let r: ActionResult = try await store.macAPI("POST", "/api/open", body: ["seq": seqId, "day": day.id, "by": store.myName])
             if r.ok { UINotificationFeedbackGenerator().notificationOccurred(.success); onSwitched() }

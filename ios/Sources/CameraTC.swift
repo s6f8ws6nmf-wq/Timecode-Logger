@@ -198,6 +198,7 @@ struct CameraTCView: View {
         let dayF = TC.dayFrames
         let f = ((frames % dayF) + dayF) % dayF
         let macAt = nowPhone + store.macClockDelta
+        if store.isLocal { store.setLocalTC(frames: f); UINotificationFeedbackGenerator().notificationOccurred(.success); dismiss(); return }
         do {
             let r: ActionResult = try await store.macAPI("POST", "/api/settc", body: ["frames": String(f), "at": String(Int(macAt)), "by": store.myName])
             if r.ok { UINotificationFeedbackGenerator().notificationOccurred(.success); dismiss() }

@@ -117,9 +117,10 @@ function createPhoneServer({ tokenFile, onOps, onClients, library }) {
       });
       return;
     }
-    if (p.startsWith('/api/library') || p.startsWith('/api/day') || p.startsWith('/api/open') || p.startsWith('/api/sequence') || p === '/api/settc' || p === '/api/labels') {
+    if (p.startsWith('/api/library') || p.startsWith('/api/day') || p.startsWith('/api/open') || p.startsWith('/api/sequence') || p === '/api/settc' || p === '/api/labels' || p === '/api/sync') {
       let body = '';
-      req.on('data', (c) => { body += c; if (body.length > 1e5) req.destroy(); });
+      const max = p === '/api/sync' ? 2e7 : 1e5;
+      req.on('data', (c) => { body += c; if (body.length > max) req.destroy(); });
       req.on('end', async () => {
         let b = {};
         if (body) { try { b = JSON.parse(body); } catch (_) { return json(res, 400, { error: 'bad json' }); } }
@@ -148,6 +149,7 @@ function createPhoneServer({ tokenFile, onOps, onClients, library }) {
         const d = await library.day(m[1], m[2], scope);
         return d.ok ? { code: 200, obj: d } : { code: 404, obj: { error: d.error || 'Deň sa nenašiel.' } };
       }
+      if (p === '/api/sync' && method === 'POST' && library.sync) return { code: 200, obj: await library.sync(b, scope) };
       const body = { seq: str(b.seq, 40), day: str(b.day, 40), name: str(b.name, 120), label: str(b.label, 60), date: str(b.date, 10), by: str(b.by, 40), frames: Number(b.frames), at: Number(b.at), mode: str(b.mode, 10),
         labels: (Array.isArray(b.labels) ? b.labels : typeof b.labels === 'string' ? b.labels.split('\u001f') : null)?.filter((x) => typeof x === 'string').map((x) => x.slice(0, 30)).slice(0, 30) || null };
       if (method === 'POST') {

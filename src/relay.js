@@ -50,7 +50,23 @@ function createRelay({ topic, keyB64, lastId, onOps, onStatus, onLastId, onReque
         (!m.time || Math.abs(Date.now() / 1000 - m.time) < 90)) {
       handleRequest(msg);
     }
+    // big requests (library sync) come in parts: base64 of the UTF-8 JSON {method, path, body}
+    if (msg.from === 'phone' && msg.kind === 'reqpart' && onRequest && typeof msg.id === 'string' && Number.isInteger(msg.part) && Number.isInteger(msg.parts) &&
+        msg.parts > 0 && msg.parts <= 400 && typeof msg.data === 'string' && (!m.time || Math.abs(Date.now() / 1000 - m.time) < 180)) {
+      const id = msg.id.slice(0, 40);
+      const p = reqParts.get(id) || { parts: msg.parts, got: new Map(), t: Date.now() };
+      p.got.set(msg.part, msg.data); reqParts.set(id, p);
+      for (const [k, v] of reqParts) if (Date.now() - v.t > 300000) reqParts.delete(k);
+      if (p.got.size === p.parts) {
+        reqParts.delete(id);
+        try {
+          const whole = JSON.parse(Buffer.from([...Array(p.parts).keys()].map((i) => p.got.get(i)).join(''), 'base64').toString('utf8'));
+          if (typeof whole.path === 'string') handleRequest({ id, method: whole.method, path: whole.path, body: whole.body });
+        } catch (_) {}
+      }
+    }
   }
+  const reqParts = new Map();
 
   async function handleRequest(msg) {
     let r;

@@ -256,10 +256,54 @@ function writeLibraryFile(p, data) {
   fs.writeFileSync(tmp, JSON.stringify(data, null, 1), 'utf8');
   fs.renameSync(tmp, p);
 }
+// library id → file, so the iPhone app can sync a library that is not open right now
+const libIndexFile = () => path.join(app.getPath('userData'), 'library-index.json');
+let libIndex = null;
+function registerLib(data, p) {
+  if (!data || !data.id || !p) return;
+  if (!libIndex) { try { libIndex = readJson(libIndexFile()); } catch (_) { libIndex = {}; } }
+  if (libIndex[data.id] === p) return;
+  libIndex[data.id] = p;
+  try { fs.writeFileSync(libIndexFile(), JSON.stringify(libIndex, null, 1)); } catch (_) {}
+}
+function libPathFor(id) {
+  if (!libIndex) { try { libIndex = readJson(libIndexFile()); } catch (_) { libIndex = {}; } }
+  const p = libIndex[id];
+  return p && fs.existsSync(p) ? p : null;
+}
+const LibSync = require('./libsync');
+async function syncLibraryFile(b) {
+  const now = Date.now();
+  let p = libPathFor(b.lib.id), lib, created = false;
+  if (p) {
+    lib = readJson(p);
+    LibSync.merge(lib, b.changes);
+  } else {                                     // first sync of a library made on the iPhone: new file next to the others
+    lib = LibSync.fromChanges(b.changes && b.changes.lib ? b.changes : { ...(b.changes || {}), lib: b.lib });
+    const dir = path.join(app.getPath('documents'), 'Timecode Logger');
+    fs.mkdirSync(dir, { recursive: true });
+    const base = String(lib.name || 'Knižnica').replace(/[\/\\:*?"<>|]/g, '-').trim() || 'Knižnica';
+    p = path.join(dir, base + '.tclib');
+    for (let i = 2; fs.existsSync(p); i++) p = path.join(dir, `${base} ${i}.tclib`);
+    created = true;
+  }
+  lib.modified = new Date().toISOString();
+  writeLibraryFile(p, lib);
+  registerLib(lib, p);
+  if (created) {
+    log.info('kniznica', `z iPhonu prišla nová knižnica (${b.by || '?'})`);
+    if (win) win.webContents.send('menu', { libFromPhone: { name: lib.name, path: p, by: b.by || '' } });
+  }
+  return { ok: true, now, created, changes: LibSync.changesSince(lib, Number(b.since) || 0) };
+}
+ipcMain.handle('lib-open-path', (_e, p) => {
+  try { const data = readJson(p); if (data.kind !== 'library') throw new Error('Toto nie je knižnica.'); rememberLib(p); registerLib(data, p); return { ok: true, data, filePath: p }; }
+  catch (err) { dialog.showErrorBox('Chyba', 'Knižnicu sa nepodarilo otvoriť:\n' + err.message); return { ok: false }; }
+});
 ipcMain.handle('lib-last', () => {
   try {
     const p = readJson(lastLibFile()).path;
-    if (p && fs.existsSync(p)) { const data = readJson(p); if (data.kind === 'library') return { ok: true, data, filePath: p }; }
+    if (p && fs.existsSync(p)) { const data = readJson(p); if (data.kind === 'library') { registerLib(data, p); return { ok: true, data, filePath: p }; } }
   } catch (_) {}
   return { ok: false };
 });
@@ -270,7 +314,7 @@ ipcMain.handle('lib-create', async (_e, { name, data }) => {
     filters: [{ name: 'Knižnica Timecode Logger', extensions: ['tclib'] }]
   });
   if (r.canceled || !r.filePath) return { ok: false };
-  try { writeLibraryFile(r.filePath, data); rememberLib(r.filePath); log.info('kniznica', 'vytvorená'); return { ok: true, data, filePath: r.filePath }; }
+  try { writeLibraryFile(r.filePath, data); rememberLib(r.filePath); registerLib(data, r.filePath); log.info('kniznica', 'vytvorená'); return { ok: true, data, filePath: r.filePath }; }
   catch (err) { dialog.showErrorBox('Chyba', 'Knižnicu sa nepodarilo vytvoriť:\n' + err.message); return { ok: false }; }
 });
 ipcMain.handle('lib-open', async () => {
@@ -288,7 +332,7 @@ ipcMain.handle('lib-open', async () => {
   }
   try {
     const data = readJson(r.filePaths[0]);
-    if (data.kind === 'library') { rememberLib(r.filePaths[0]); return { ok: true, data, filePath: r.filePaths[0] }; }
+    if (data.kind === 'library') { rememberLib(r.filePaths[0]); registerLib(data, r.filePaths[0]); return { ok: true, data, filePath: r.filePaths[0] }; }
     if (Array.isArray(data.entries)) return { ok: true, old: true, data };
     throw new Error('Toto nie je súbor Timecode Logger.');
   } catch (err) {
@@ -297,7 +341,7 @@ ipcMain.handle('lib-open', async () => {
   }
 });
 ipcMain.handle('lib-write', (_e, { filePath, data }) => {
-  try { writeLibraryFile(filePath, data); rememberLib(filePath); return { ok: true }; }
+  try { writeLibraryFile(filePath, data); rememberLib(filePath); registerLib(data, filePath); return { ok: true }; }
   catch (err) { log.error('kniznica', 'zápis zlyhal: ' + err.message); return { ok: false, error: err.message }; }
 });
 // several export files at once (one per shoot day; sub-folders per sequence for the whole library)
@@ -551,6 +595,17 @@ const libraryForPhone = {
     if (!t) return { ok: false, error: 'Na Macu nie je otvorená žiadna knižnica.' };
     if (scope !== 'library' && seq !== t.current.seq) return { ok: false, error: 'Táto sekvencia nie je otvorená na Macu.' };
     return askRenderer({ action: 'getDay', seq, day });
+  },
+  // a library from the iPhone app: the open one is merged live, any other library file directly
+  async sync(b, scope) {
+    if (scope !== 'library') return { ok: false, error: 'Synchronizácia je len pre spárovaný iPhone.' };
+    if (!b || !b.lib || typeof b.lib.id !== 'string' || !/^[A-Za-z0-9_-]{1,64}$/.test(b.lib.id)) return { ok: false, error: 'Neplatná knižnica.' };
+    const openId = String(liveState.projectId || '').split(':')[0];
+    if (openId && openId === b.lib.id) {
+      const r = await askRenderer({ action: 'sync', body: b });
+      if (!r.notOpen) return r;
+    }
+    try { return await syncLibraryFile(b); } catch (err) { log.error('kniznica', 'synchronizácia zlyhala: ' + err.message); return { ok: false, error: err.message }; }
   },
   async act(action, b, scope) {
     if (scope !== 'library') return { ok: false, error: 'Na prepínanie použite aplikáciu na Macu alebo iPhone aplikáciu.' };

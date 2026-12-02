@@ -326,7 +326,7 @@ function logTc(label, srcBtn, fromOtherWindow) {
 }
 
 // ---------- Project I/O ----------
-const serEntries = (list) => list.map(({ uid, tc, label, note, src, by }) => ({ uid, tc, label: label || '', note: note || '', ...(src ? { src } : {}), ...(by ? { by } : {}) }));
+const serEntries = (list) => list.map(({ uid, tc, label, note, src, by, m }) => ({ uid, tc, label: label || '', note: note || '', ...(src ? { src } : {}), ...(by ? { by } : {}), ...(m ? { m } : {}) }));
 // write the working copy of the current day back into the library
 function stashDay() {
   const d = curDay(); if (!d) return;
@@ -334,8 +334,11 @@ function stashDay() {
   d.transcript = transcript.map(({ tc, text }) => ({ tc, text }));
   d.suggestions = suggestions.map(({ tc, kind, note, state }) => ({ tc, kind, note, state }));
 }
+// sync with the iPhone app: every change gets a time stamp (see libsync.js)
+let syncCache = new Map();
 function libraryData() {
   stashDay();
+  if (window.LibSync) LibSync.stamp(lib, syncCache);
   lib.modified = new Date().toISOString();
   lib.current = { seq: curSeqId, day: curDayId };
   return lib;
@@ -516,7 +519,7 @@ const exportPremiere = () => exportMarkers('premiere');
 const exportResolve = () => exportMarkers('resolve');
 
 // ---------- Library: create / open / switch ----------
-const mapEntries = (list) => (list || []).map((e) => ({ id: nextId++, uid: e.uid || newUid(), src: e.src, by: e.by || '', tc: framesToTc(parseTcLoose(e.tc) ?? 0), label: e.label || '', note: e.note || '' }));
+const mapEntries = (list) => (list || []).map((e) => ({ id: nextId++, uid: e.uid || newUid(), src: e.src, by: e.by || '', tc: framesToTc(parseTcLoose(e.tc) ?? 0), label: e.label || '', note: e.note || '', ...(e.m ? { m: e.m } : {}) }));
 const mapTranscript = (list) => (list || []).filter((t) => parseTcLoose(t.tc) !== null).map((t) => ({ id: aiNextId++, f: parseTcLoose(t.tc), tc: framesToTc(parseTcLoose(t.tc)), text: t.text || '' }));
 const mapSuggestions = (list) => (list || []).filter((x) => parseTcLoose(x.tc) !== null).map((x) => ({ id: aiNextId++, f: parseTcLoose(x.tc), tc: framesToTc(parseTcLoose(x.tc)), kind: x.kind || 'iné', note: x.note || '', state: x.state || 'new' }));
 function nextDayLabel(q) {
@@ -566,6 +569,7 @@ function switchDay(seqId, dayId) {
 }
 function setLibrary(data, path) {
   lib = normalizeLib(data); filePath = path;
+  syncCache = new Map(); if (window.LibSync) LibSync.stamp(lib, syncCache, true);
   setRate(String(lib.fps || '25'));      // every library has its frame rate
   if (!lib.sequences.length) lib.sequences.push(newSeqObj('Sekvencia 1'));
   const c = lib.current || {};
@@ -722,6 +726,25 @@ async function openLibrary() {
     return;
   }
   setLibrary(r.data, r.filePath);
+}
+// a library made on the iPhone arrived (saved next to the others) – offer to open it
+function showLibFromPhone(x) {
+  let t = $('libToast');
+  if (!t) {
+    t = document.createElement('div'); t.id = 'libToast'; t.className = 'undo-toast';
+    t.innerHTML = '<span class="ut-text sl-user"></span><button class="ut-btn">Otvoriť</button><button class="ut-x">✕</button>';
+    t.querySelector('.ut-x').addEventListener('click', () => t.classList.remove('on'));
+    document.body.appendChild(t);
+  }
+  t.querySelector('.ut-text').textContent = `Z iPhonu prišla knižnica „${x.name}“`;
+  t.querySelector('.ut-btn').onclick = async () => {
+    t.classList.remove('on');
+    if (lib) await saveLibrary();
+    const r = await window.api.openLibraryPath(x.path);
+    if (r && r.ok) setLibrary(r.data, r.filePath);
+  };
+  t.classList.add('on');
+  status(`📱 ${x.by || 'iPhone'}: knižnica „${x.name}“ uložená do ${x.path}`);
 }
 function showWelcome() { $('welcome').classList.remove('hidden'); }
 $('wCreate').addEventListener('click', createLibrary);
@@ -1046,6 +1069,21 @@ async function handleRemoteProject(m) {
       pushState(true);
       return done({ ok: true, tc: framesToTc(currentFrames()) });
     }
+    if (m.action === 'sync') {             // a library from the iPhone app – merge both ways (last change wins)
+      const b = m.body || {};
+      if (!lib || !b.lib || b.lib.id !== lib.id) return done({ ok: false, notOpen: true });
+      libraryData();                          // stash + stamp what changed here first
+      const now = Date.now();
+      const touched = LibSync.merge(lib, b.changes);
+      LibSync.stamp(lib, syncCache, true);
+      if (String(lib.fps || '25') !== RATE_ID) setRate(String(lib.fps));
+      if (touched.size) {
+        if (touched.has(curDayId)) { entries = mapEntries((curDay() || {}).entries); render(); }
+        renderLibUi(); setDirty(true);
+        status(`📱 ${b.by || 'iPhone'}: synchronizované`);
+      }
+      return done({ ok: true, now, changes: LibSync.changesSince(lib, Number(b.since) || 0) });
+    }
     if (!lib) return done({ ok: false, error: 'Na Macu nie je otvorená žiadna knižnica.' });
     const q = lib.sequences.find((x) => x.id === m.seq);
     if (m.action === 'getDay') {
@@ -1217,6 +1255,7 @@ document.querySelectorAll('[data-nudge-f]').forEach((b) => b.addEventListener('c
 window.api.onMenu((cmd) => {
   if (cmd && typeof cmd === 'object') {
     if (cmd.status) status(cmd.status);
+    if (cmd.libFromPhone) showLibFromPhone(cmd.libFromPhone);
     if (cmd.update) {
       const m = $('updModal');
       if (cmd.update.pct < 0) { m.classList.add('hidden'); return; }

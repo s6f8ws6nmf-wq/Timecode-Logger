@@ -12,7 +12,7 @@ struct TCLoggerApp: App {
     var body: some Scene {
         WindowGroup {
             Group {
-                if store.connections.isEmpty { PairView() } else { MainView() }
+                MainView()
             }
             .id(store.lang)            // rebuild all texts when the language changes
             .environmentObject(store)
@@ -268,7 +268,10 @@ struct MainView: View {
                 }.foregroundColor(.white)
             }
             Spacer()
-            if store.active?.isLink == true {
+            if store.isLocal {
+                pill(L("iPhone"), on: true, icon: "iphone")
+                if store.localLib?.link != nil { pill("Mac", on: store.lanOnline || store.relayOnline, icon: store.lanOnline ? "wifi" : "globe") }
+            } else if store.active?.isLink == true {
                 pill("Online", on: store.lanOnline, icon: "globe")
             } else {
                 pill("Wi‑Fi", on: store.lanOnline, icon: "wifi")
@@ -434,7 +437,7 @@ struct Row: View {
         case "pending": return ("clock", "čaká na odoslanie do Macu")
         case "wifi": return ("wifi", "odoslané cez Wi‑Fi")
         case "internet": return ("globe", "odoslané cez internet")
-        default: return e.src == "phone" ? ("iphone", (e.by ?? "").isEmpty ? "z telefónu" : e.by!) : nil
+        default: return e.ctx == "local" ? nil : e.src == "phone" ? ("iphone", (e.by ?? "").isEmpty ? "z telefónu" : e.by!) : nil
         }
     }
 }

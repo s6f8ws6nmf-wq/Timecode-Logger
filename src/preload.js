@@ -8,6 +8,7 @@ contextBridge.exposeInMainWorld('api', {
   tcMenu: (o) => ipcRenderer.invoke('tc-menu', o),
   appInfo: () => ipcRenderer.invoke('app-info'),
   setVolume: (v) => ipcRenderer.invoke('set-volume', v),
+  openLibraryPath: (p) => ipcRenderer.invoke('lib-open-path', p),
   helpAction: (w) => ipcRenderer.invoke('help-action', w),
   webPlayerOpen: (u) => ipcRenderer.send('web-player-open', u),
   webPlayerClose: () => ipcRenderer.send('web-player-close'),

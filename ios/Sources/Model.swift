@@ -192,11 +192,19 @@ final class Store: ObservableObject {
     /// what the exports contain: "all", "slates" (only KLAPKA) or "logs" (without slates)
     @Published var exportFilter: String = UserDefaults.standard.string(forKey: "tcl.expflt") ?? "all" { didSet { UserDefaults.standard.set(exportFilter, forKey: "tcl.expflt") } }
 
+    // MARK: libraries on this iPhone (work without the Mac; a library can be linked to a paired Mac and synced)
+    @Published var libs: [LLib] = []
+    @Published var localLibId: String? { didSet { save("localLibId", localLibId) } }
+    @Published var syncStatus: String = ""
+    var syncing = false
+    var syncTick = 0
+    var syncDue: Date?
+
     var active: Connection? { connections.first { $0.id == activeId } }
     /// entries of the phone belong to one connection + one sequence open on the Mac
     var currentCtx: String { "\(activeId ?? "")|" + (macProjectId.isEmpty ? project : "#" + macProjectId) }
 
-    private var clockDelta: Double = 0
+    var clockDelta: Double = 0
     var macClockDelta: Double { clockDelta }        // Mac clock − iPhone clock (ms)
     private var activeHost: String?
     private var lastRelayIds: [String: String] = [:]
@@ -241,15 +249,20 @@ final class Store: ObservableObject {
         lastRelayIds = load("lastRelayIds") ?? [:]
         myName = load("myName") ?? ""
         keepAwake = load("keepAwake") ?? true
+        loadLibs()
+        localLibId = load("localLibId")
+        if localLibId != nil && localLibIndex == nil { localLibId = nil }
+        if connections.isEmpty && localLibId == nil { ensureLocalLibrary() }      // no Mac yet: start on the iPhone
         loadConnectionState()
+        if isLocal { refreshLocal() }
         timer = Timer.scheduledTimer(withTimeInterval: 3, repeats: true) { [weak self] _ in
-            Task { @MainActor in await self?.flush() }
+            Task { @MainActor in await self?.flush(); self?.localTick() }
         }
         restart()
     }
 
     // MARK: persistence
-    private func save<T: Encodable>(_ k: String, _ v: T) {
+    func save<T: Encodable>(_ k: String, _ v: T) {
         if let d = try? JSONEncoder().encode(v) { UserDefaults.standard.set(d, forKey: "tcl." + k) }
     }
     private func load<T: Decodable>(_ k: String) -> T? {
@@ -258,7 +271,7 @@ final class Store: ObservableObject {
     }
     struct SavedState: Codable { var offsetMs: Double?; var labels: [String]?; var project: String?; var sequence: String?; var day: String?; var tzOffsetMin: Int?; var clockDelta: Double?; var projectId: String?; var fps: String? }
 
-    private func loadConnectionState() {
+    func loadConnectionState() {
         let s: SavedState? = activeId.flatMap { load("macState." + $0) }
         offsetMs = s?.offsetMs ?? 0
         labels = s?.labels ?? ["PTZ", "CAM A", "CAM B", "CAM C", "CAM D", "IBA ZVUK"]
@@ -271,7 +284,7 @@ final class Store: ObservableObject {
         activeHost = nil
         syncText = L("čas z hodín iPhonu")
     }
-    private func saveConnectionState() {
+    func saveConnectionState() {
         guard let id = activeId else { return }
         save("macState." + id, SavedState(offsetMs: offsetMs, labels: labels, project: project, sequence: sequence, day: day, tzOffsetMin: tzOffsetMin, clockDelta: clockDelta, projectId: macProjectId, fps: fpsId))
     }
@@ -292,13 +305,16 @@ final class Store: ObservableObject {
     }
     func switchTo(_ id: String) {
         guard connections.contains(where: { $0.id == id }) else { return }
-        saveConnectionState()
+        if !isLocal { saveConnectionState() }
+        localLibId = nil                                // a Mac chosen → log into the Mac again
         activeId = id
         loadConnectionState()
         restart()
     }
     func remove(_ id: String) {
         connections.removeAll { $0.id == id }
+        for i in libs.indices where libs[i].link == id { libs[i].link = nil }
+        saveLibs()
         queue.removeAll { $0.cid == id }
         myEntries.removeAll { ($0.ctx ?? "").hasPrefix(id + "|") }
         persistLocal()
@@ -328,6 +344,7 @@ final class Store: ObservableObject {
     @discardableResult
     func log(label: String, note: String = "", tc fixedTc: String? = nil) -> String {
         let tc = fixedTc ?? TC.string(currentFrames())    // capture first
+        if isLocal { return localLog(label: label, note: note, tc: tc) }
         let uid = "i" + String(Int(Date().timeIntervalSince1970 * 1000), radix: 36) + String(Int.random(in: 0..<1_000_000), radix: 36)
         myEntries.append(Entry(uid: uid, tc: tc, label: label, note: note, src: "phone", by: myName, delivery: "pending", ctx: currentCtx))
         if myEntries.count > 3000 { myEntries.removeFirst(myEntries.count - 3000) }
@@ -339,6 +356,7 @@ final class Store: ObservableObject {
     }
 
     func edit(uid: String, note: String, label: String, tc: String? = nil) {
+        if isLocal { localEdit(uid: uid, note: note, label: label, tc: tc); return }
         if let i = queue.firstIndex(where: { $0.type == "log" && $0.uid == uid }) {
             queue[i].note = note; queue[i].label = label          // not delivered yet → amend
             if let t = tc { queue[i].tc = t }
@@ -375,6 +393,7 @@ final class Store: ObservableObject {
             undoStack.append(old); if undoStack.count > 100 { undoStack.removeFirst() }
             undoShownAt = Date()
         }
+        if isLocal { localDelete(uid: uid); return }
         let neverSent = queue.contains { $0.type == "log" && $0.uid == uid }
         queue.removeAll { $0.uid == uid }
         if !neverSent { queue.append(Op(type: "delete", uid: uid, cid: activeId)) }
@@ -388,11 +407,13 @@ final class Store: ObservableObject {
     }
 
     func entry(_ uid: String) -> Entry? {
-        myEntries.first(where: { $0.uid == uid }) ?? macEntries.first(where: { $0.uid == uid })
+        if isLocal { return localEntries.first { $0.uid == uid } }
+        return myEntries.first(where: { $0.uid == uid }) ?? macEntries.first(where: { $0.uid == uid })
     }
 
     /// Mac table (when connected) merged with this phone's entries of the CURRENT project, newest first.
     var allEntries: [Entry] {
+        if isLocal { return localEntries }
         var map: [String: Entry] = [:]
         for e in macEntries { map[e.uid] = e }
         let ctx = currentCtx
@@ -410,6 +431,7 @@ final class Store: ObservableObject {
     }
 
     func clearHistory() {
+        if isLocal { return }
         let ctx = currentCtx
         myEntries.removeAll { $0.ctx == ctx && $0.delivery != "pending" }
         persistLocal()
@@ -539,9 +561,14 @@ final class Store: ObservableObject {
     }
 
     // MARK: receiving
+    func stopLoops() {
+        lanTask?.cancel(); relayTask?.cancel(); lanTask = nil; relayTask = nil
+        lanOnline = false; relayOnline = false
+    }
     func restart() {
         lanTask?.cancel(); relayTask?.cancel()
         lanOnline = false; relayOnline = false
+        if isLocal && localLib?.link == nil { lanTask = nil; relayTask = nil; return }      // iPhone library without a Mac
         guard let c = active else { return }
         lanTask = Task { await directLoop() }
         if c.topic != nil { relayTask = Task { await relayLoop() } }
@@ -575,6 +602,7 @@ final class Store: ObservableObject {
     }
 
     private func syncTime(base: String, token: String) async {
+        if isLocal { return }                       // libraries on the iPhone run on the iPhone clock
         struct T: Decodable { var now: Double; var tzOffsetMin: Int }
         guard let url = URL(string: "\(base)/api/time?t=\(token)") else { return }
         var best: (rtt: Double, delta: Double, tz: Int)?
@@ -636,10 +664,12 @@ final class Store: ObservableObject {
     }
 
     private func apply(full s: MacState) {
+        if isLocal { return }
         apply(small: s)
         if let e = s.entries { let gone = Set(deleted); macEntries = e.filter { !gone.contains($0.uid) } }
     }
     private func apply(small s: MacState) {
+        if isLocal { return }                       // working in an iPhone library: the Mac's day is not ours
         if let v = s.offsetMs { offsetMs = v }
         if let v = s.labels { labels = v }
         if let v = s.project { project = v }
@@ -708,7 +738,8 @@ final class Store: ObservableObject {
 
     func appBecameActive() {
         UIApplication.shared.isIdleTimerDisabled = keepAwake
-        if lanTask == nil || !lanOnline || (active?.topic != nil && !relayOnline) { restart() }
+        if !(isLocal && localLib?.link == nil), lanTask == nil || !lanOnline || (active?.topic != nil && !relayOnline) { restart() }
         Task { await flush() }
+        if isLocal { scheduleSync(0) }
     }
 }
