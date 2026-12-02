@@ -25,7 +25,6 @@
 </header>
 
 <section class="tc-panel">
-  <button id="btnSlate" class="slate-btn" data-i="clapper" title="Klapka – pípne 3× a tlesne, zapíše KLAPKA do logu"></button>
   <div class="tc-wrap">
     <div class="tc-label"><span id="modeTag">FREERUN</span> · <span id="rateTag">PAL 25 fps</span> · <span id="syncMode">čas dňa</span></div>
     <div id="tc" class="tc">00:00:00:00</div>
@@ -33,6 +32,7 @@
     <div id="tcGrip" class="tc-grip" title="Ťahaním rozšírite okno s timecodom · dvojklik = pôvodná šírka"></div>
   </div>
   <button id="btnLog" class="log-btn" title="Medzerník alebo ⌘Enter">ZAPÍSAŤ TC<small>medzerník / ⌘↩</small></button>
+  <button id="btnSlate" class="slate-btn" data-i="clapper" title="Klapka – pípne 3× a tlesne, zapíše KLAPKA do logu"></button>
   <div class="quick-wrap">
     <div id="quick" class="quick"></div>
     <button id="btnEditQuick" class="quick-edit" data-i="pencil" title="Premenovať, pridať alebo odstrániť tlačidlá (klávesy 1–9 zapíšu TC so štítkom)"></button>
@@ -267,7 +267,7 @@
         <h3>Čo urobí tlačidlo klapky</h3>
         <input type="hidden" id="setSlateMode">
         <div class="slate-modes">
-          <button type="button" class="slate-mode" data-sm="log"><b>Približná klapka – chýba SYNC</b><span>Kliknutím sa hneď zapíše riadok KLAPKA s timecodom kliknutia. Potom zakliknete kamery a číslo zvukového take – zápis sa mení hneď. V logu bude poznámka „PRIBLIŽNÁ KLAPKA – CHÝBA SYNC“.</span><em>Vhodné pre Mac na stole.</em></button>
+          <button type="button" class="slate-mode" data-sm="log"><b>Zapísať klapku do logu</b><span>Kliknutím sa hneď zapíše riadok KLAPKA s timecodom kliknutia. Potom zakliknete kamery, číslo zvukového take a podľa potreby „Približná klapka – bez syncu“ – zápis sa mení hneď.</span><em>Vhodné pre Mac na stole.</em></button>
           <button type="button" class="slate-mode" data-sm="slate"><b>Digitálna klapka – so SYNC</b><span>Najprv nastavíte kamery a take, potom obrazovka 3× blikne s pípnutím a ukáže zastavený timecode so zvukom klapky. Potom sa zapíše KLAPKA.</span><em>Vhodné pre iPhone v ruke pred kamerou.</em></button>
         </div>
         <p class="hint">Každé zariadenie má vlastné nastavenie – na iPhone ho nájdete v menu … › Nastavenia. Kamery a čísla take nastavíte v okne klapky.</p>

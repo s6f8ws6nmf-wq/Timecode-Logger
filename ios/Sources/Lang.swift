@@ -8,6 +8,9 @@ func L(_ s: String) -> String { Lang.en ? (EN[s] ?? s) : s }
 func LK(_ s: String) -> LocalizedStringKey { LocalizedStringKey(L(s)) }
 
 let EN: [String: String] = [
+    "PRIBLIŽNÁ KLAPKA – BEZ SYNCU": "APPROXIMATE SLATE – NO SYNC",
+    "Približná klapka – bez syncu": "Approximate slate – no sync",
+    "Digitálna klapka pípne 3× a blikne (so SYNC). Druhá možnosť hneď zapíše KLAPKA do logu, potom doplníte kamery, take a podľa potreby „Približná klapka – bez syncu“.": "The digital slate beeps 3× and flashes (with SYNC). The other option logs SLATE right away, then you tick the cameras, takes and, if needed, “Approximate slate – no sync”.",
     "PRIBLIŽNÁ KLAPKA – CHÝBA SYNC": "APPROXIMATE SLATE – NO SYNC",
     "Približná klapka – chýba SYNC": "Approximate slate – no SYNC",
     "Digitálna – so SYNC": "Digital – with SYNC",

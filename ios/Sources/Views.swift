@@ -186,7 +186,7 @@ struct MainView: View {
                     let s = SlateSettings.load()
                     if s.logRightAway {                       // KLAPKA into the log now (TC of the tap), cameras afterwards
                         let tc = TC.string(store.currentFrames())
-                        let uid = store.log(label: L("KLAPKA"), note: s.noteApprox, tc: tc)
+                        let uid = store.log(label: L("KLAPKA"), note: s.note, tc: tc)
                         slateLogged = SlateLogged(id: uid, tc: tc)
                     } else { showSlateSetup = true }
                 } label: {
@@ -635,10 +635,10 @@ struct SettingsView: View {
                     }
                     Toggle(LK("Obrazovka nezhasína"), isOn: $store.keepAwake)
                 }
-                Section(header: Text(LK("Tlačidlo klapky")), footer: Text(LK("Digitálna klapka pípne 3× a blikne (so SYNC). Približná klapka len hneď zapíše KLAPKA do logu s poznámkou „PRIBLIŽNÁ KLAPKA – CHÝBA SYNC“ a potom doplníte kamery a take."))) {
+                Section(header: Text(LK("Tlačidlo klapky")), footer: Text(LK("Digitálna klapka pípne 3× a blikne (so SYNC). Druhá možnosť hneď zapíše KLAPKA do logu, potom doplníte kamery, take a podľa potreby „Približná klapka – bez syncu“."))) {
                     Picker(LK("Tlačidlo klapky"), selection: $slateMode) {
                         Text(LK("Digitálna – so SYNC")).tag("slate")
-                        Text(LK("Približná – chýba SYNC")).tag("log")
+                        Text(LK("Hneď zapísať do logu")).tag("log")
                     }
                     .pickerStyle(.segmented)
                 }

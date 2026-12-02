@@ -50,7 +50,7 @@ struct SlateSettings: Codable, Equatable {
         if aOn { p.append(L("Zvuk A") + ": take \(aTake)") }
         if bOn { p.append(L("Zvuk B") + ": take \(bTake)") }
         if !camsOn.isEmpty { p.append(L("Kamery") + ": " + camsOn.joined(separator: ", ")) }
-        if approx { p.append(L("PRIBLIŽNÁ KLAPKA – CHÝBA SYNC")) }
+        if approx { p.append(L("PRIBLIŽNÁ KLAPKA – BEZ SYNCU")) }
         return p.joined(separator: " · ").uppercased()
     }
 }
@@ -79,6 +79,7 @@ struct SlateSetupView: View {
     @EnvironmentObject var store: Store
     @Environment(\.dismiss) private var dismiss
     @State private var s = SlateSettings.load()
+    @State private var approx = false      // ticked: the slate was not synchronised
     var logged: SlateLogged?
     var onGo: () -> Void
     init(logged: SlateLogged? = nil, onGo: @escaping () -> Void = {}) { self.logged = logged; self.onGo = onGo }
@@ -94,8 +95,8 @@ struct SlateSetupView: View {
                             Spacer()
                             Text(l.tc).font(.system(.title3, design: .monospaced).bold()).foregroundColor(.tcGreen)
                         }
-                        Text(LK("Približná klapka – chýba SYNC")).font(.footnote.bold()).foregroundColor(.tag)
-                        Text(s.noteApprox).font(.footnote.weight(.semibold)).foregroundColor(.secondary)
+                        Toggle(isOn: $approx) { Text(LK("Približná klapka – bez syncu")).bold().foregroundColor(.tag) }
+                        Text(s.noteText(approx: approx)).font(.footnote.weight(.semibold)).foregroundColor(.secondary)
                     }
                 }
                 Section(header: Text(LK("Zvuk – číslo take"))) {
@@ -144,9 +145,10 @@ struct SlateSetupView: View {
                     else { Button(LK("Zrušiť")) { persist(); dismiss() } }
                 }
             }
+            .onChange(of: approx) { a in if let l = logged { store.edit(uid: l.id, note: s.noteText(approx: a), label: L("KLAPKA")) } }
             // logged right away: every change updates the log entry at once
             .onChange(of: s) { new in
-                if let l = logged { store.edit(uid: l.id, note: new.noteApprox, label: L("KLAPKA")) }
+                if let l = logged { store.edit(uid: l.id, note: new.noteText(approx: approx), label: L("KLAPKA")) }
             }
         }
         .interactiveDismissDisabled(logged != nil)
@@ -154,7 +156,7 @@ struct SlateSetupView: View {
 
     private func finishLogged() {
         persist()
-        if let l = logged { store.edit(uid: l.id, note: s.noteApprox, label: L("KLAPKA")) }
+        if let l = logged { store.edit(uid: l.id, note: s.noteText(approx: approx), label: L("KLAPKA")) }
         s.bumpTakes(); s.save()
         dismiss()
     }

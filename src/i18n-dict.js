@@ -421,6 +421,8 @@
     'Prepis a návrhy AI tohto dňa vymazané.': 'Transcript and AI suggestions of this day deleted.',
     'Zachovať živý prepis a návrhy AI?': 'Keep the live transcript and AI suggestions?',
     'Zachovať': 'Keep',
+    'Približná klapka – bez syncu': 'Approximate slate – no sync',
+    'Kliknutím sa hneď zapíše riadok KLAPKA s timecodom kliknutia. Potom zakliknete kamery, číslo zvukového take a podľa potreby „Približná klapka – bez syncu“ – zápis sa mení hneď.': 'A click logs a SLATE row with the timecode of the click right away. Then tick the cameras, the sound take and, if needed, “Approximate slate – no sync” – the entry updates at once.',
     'Približná klapka – chýba SYNC': 'Approximate slate – no SYNC',
     'Digitálna klapka – so SYNC': 'Digital slate – with SYNC',
     'Kliknutím sa hneď zapíše riadok KLAPKA s timecodom kliknutia. Potom zakliknete kamery a číslo zvukového take – zápis sa mení hneď. V logu bude poznámka „PRIBLIŽNÁ KLAPKA – CHÝBA SYNC“.': 'A click logs a SLATE row with the timecode of the click right away. Then tick the cameras and the sound take – the entry updates at once. The log says “APPROXIMATE SLATE – NO SYNC”.',

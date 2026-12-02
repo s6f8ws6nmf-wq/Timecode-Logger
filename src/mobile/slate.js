@@ -45,7 +45,8 @@
 .sl-mode button small{display:block;font-size:11px;font-weight:500;color:#8b93a1;margin-top:2px}
 .sl-mode button.on{background:#fff;color:#000;border-color:#fff}
 .sl-mode button.on small{color:#444}
-.sl-approx{margin:-6px 0 8px;font-size:12px;font-weight:700;color:#ffd60a;letter-spacing:.02em}
+.sl-approx{display:flex;align-items:center;gap:10px;margin:0 0 10px;padding:10px 12px;border:2px solid #ffd60a;border-radius:10px;font-size:15px;font-weight:800;color:#ffd60a;cursor:pointer;background:rgba(255,214,10,.08)}
+.sl-approx input{width:20px;height:20px}
 .sl-tcin{font:700 17px "SF Mono",Menlo,monospace;color:#3dff8a;margin-left:6px}
 .sl-btns .sl-done{flex:2;background:#0a84ff;border-color:#0a84ff;font-weight:800}
 .sl-btns .sl-del{color:#ff6961}
@@ -85,8 +86,8 @@
 
   // ---------- setup ----------
   // the log note of a slate: "ZVUK A: TAKE 12 · ZVUK B: TAKE 7 · KAMERY: A, B, D"
-  // a slate only logged by hand (no beeps / flashes) is approximate – the log says so
-  const approxTag = () => (en() ? 'APPROXIMATE SLATE – NO SYNC' : 'PRIBLIŽNÁ KLAPKA – CHÝBA SYNC');
+  // ticked by the user when the slate was not synchronised – the log says so
+  const approxTag = () => (en() ? 'APPROXIMATE SLATE – NO SYNC' : 'PRIBLIŽNÁ KLAPKA – BEZ SYNCU');
   function noteFor(st, approx) {
     const parts = ['a', 'b'].filter((k) => st[k].on).map((k) => (en() ? 'Sound ' : 'Zvuk ') + k.toUpperCase() + ': take ' + st[k].take);
     const cams = st.cams.filter((c) => c.on).map((c) => c.name);
@@ -103,7 +104,7 @@
     S = load();
     if (mode() === 'log' && Slate.host && Slate.host.log) {
       const tc = Slate.host.tc(Math.floor(Slate.host.exactFrames()));
-      const uid = Slate.host.log(tc, slateLabel(), noteFor(S, true));
+      const uid = Slate.host.log(tc, slateLabel(), noteFor(S, false));
       return setup({ uid, tc });
     }
     setup(null);
@@ -113,7 +114,7 @@
     const back = document.createElement('div'); back.className = 'sl-back'; back.id = 'slSetup';
     back.innerHTML = `<div class="sl-box">
       <h3>${icon()}${logged ? `Klapka zapísaná <span class="sl-tcin">${esc(logged.tc)}</span>` : 'Klapka'}</h3>
-      ${logged ? '<p class="sl-approx">Približná klapka – chýba SYNC (bez pípnutia a záblesku)</p>' : ''}
+      ${logged ? '<label class="sl-approx"><input type="checkbox" data-k="approx"> Približná klapka – bez syncu</label>' : ''}
       <h4>Zvuk – číslo take</h4>
       <div class="sl-row"><label><input type="checkbox" data-k="a"> Zvuk A</label><div class="sl-take"><button data-d="a:-1">−</button><input data-t="a" inputmode="numeric"><button data-d="a:1">+</button></div></div>
       <div class="sl-row"><label><input type="checkbox" data-k="b"> Zvuk B</label><div class="sl-take"><button data-d="b:-1">−</button><input data-t="b" inputmode="numeric"><button data-d="b:1">+</button></div></div>
@@ -128,6 +129,7 @@
     document.body.appendChild(back);
     const q = (s) => back.querySelector(s);
     const take = (k) => back.querySelector(`[data-t="${k}"]`);
+    const approx = () => !!(q('[data-k="approx"]') && q('[data-k="approx"]').checked);
     for (const k of ['a', 'b']) {
       back.querySelector(`[data-k="${k}"]`).checked = S[k].on;
       take(k).value = S[k].take;
@@ -148,7 +150,7 @@
       liveTimer = setTimeout(() => {
         const keep = S.cams;
         collect(); S.cams = keep;            // keep the rows being edited
-        Slate.host.update(logged.uid, noteFor({ ...S, cams: S.cams.map((c) => ({ name: String(c.name || '').trim() || '?', on: c.on })) }, true));
+        Slate.host.update(logged.uid, noteFor({ ...S, cams: S.cams.map((c) => ({ name: String(c.name || '').trim() || '?', on: c.on })) }, approx()));
       }, 120);
     };
     back.addEventListener('input', live); back.addEventListener('change', live);
@@ -176,7 +178,7 @@
     if (logged) {
       const done = () => {
         clearTimeout(liveTimer); collect();
-        Slate.host.update(logged.uid, noteFor(S, true));
+        Slate.host.update(logged.uid, noteFor(S, approx()));
         bumpTakes(S); save(S); close();
       };
       q('.sl-done').addEventListener('click', done);
