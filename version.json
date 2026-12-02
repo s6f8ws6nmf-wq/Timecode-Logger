@@ -1,6 +1,6 @@
 {
-  "version": "1.21.4",
-  "notes": "• Klapka: pípnutia aj klapka na maximálnej možnej hlasitosti",
+  "version": "1.22.0",
+  "notes": "• Vymazaný zápis sa dá vrátiť: ⌘Z (Upraviť › Späť) alebo tlačidlo Vrátiť, ktoré sa objaví po vymazaní – aj viac krokov späť",
   "zip": {
     "x64": "https://media.githubusercontent.com/media/s6f8ws6nmf-wq/Timecode-Logger/main/download/Timecode-Logger-Intel.zip",
     "arm64": "https://media.githubusercontent.com/media/s6f8ws6nmf-wq/Timecode-Logger/main/download/Timecode-Logger-AppleSilicon.zip"
