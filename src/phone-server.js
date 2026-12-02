@@ -12,6 +12,7 @@ const STATIC = {
   '/m': ['index.html', 'text/html; charset=utf-8'],
   '/m/': ['index.html', 'text/html; charset=utf-8'],
   '/m/app.js': ['app.js', 'application/javascript; charset=utf-8'],
+  '/m/slate.js': ['slate.js', 'application/javascript; charset=utf-8'],
   '/m/style.css': ['style.css', 'text/css; charset=utf-8'],
   '/m/icon.png': ['icon.png', 'image/png'],
   '/m/manifest.json': ['manifest.json', 'application/manifest+json'],

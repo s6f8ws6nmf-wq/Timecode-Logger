@@ -5,6 +5,7 @@ import UniformTypeIdentifiers
 
 @main
 struct TCLoggerApp: App {
+    @UIApplicationDelegateAdaptor(AppDelegate.self) private var appDelegate
     @StateObject private var store = Store()
     @Environment(\.scenePhase) private var phase
 
@@ -163,6 +164,8 @@ struct MainView: View {
     @State private var shareURL: ShareItem?
     @State private var askName = false
     @State private var nameDraft = ""
+    @State private var showSlateSetup = false
+    @State private var showSlateRun = false
 
     private let cols = Array(repeating: GridItem(.flexible(), spacing: 6), count: 4)
 
@@ -170,13 +173,21 @@ struct MainView: View {
         VStack(spacing: 10) {
             header
             tcBox
-            Button {
-                let uid = store.log(label: "")
-                editing = EditTarget(id: uid, isNew: true)
-            } label: {
-                Text(LK("ZAPÍSAŤ TC")).font(.system(size: 26, weight: .heavy)).frame(maxWidth: .infinity, minHeight: 74)
+            HStack(spacing: 8) {
+                Button {
+                    let uid = store.log(label: "")
+                    editing = EditTarget(id: uid, isNew: true)
+                } label: {
+                    Text(LK("ZAPÍSAŤ TC")).font(.system(size: 26, weight: .heavy)).frame(maxWidth: .infinity, minHeight: 74)
+                }
+                .buttonStyle(BigButton(color: .rec))
+                Button { showSlateSetup = true } label: {
+                    Image(systemName: "movieclapper").font(.system(size: 34, weight: .medium))
+                        .foregroundColor(.black).frame(width: 74, height: 74)
+                        .background(Color(white: 0.95)).clipShape(RoundedRectangle(cornerRadius: 14))
+                }
+                .accessibilityLabel(LK("Klapka"))
             }
-            .buttonStyle(BigButton(color: .rec))
 
             quickGrid
 
@@ -189,6 +200,8 @@ struct MainView: View {
         .sheet(isPresented: $showProjects) { ProjectsView().environmentObject(store) }
         .sheet(isPresented: $showSettings) { SettingsView().environmentObject(store) }
         .fullScreenCover(isPresented: $showCamTC) { CameraTCView().environmentObject(store) }
+        .sheet(isPresented: $showSlateSetup) { SlateSetupView { showSlateRun = true }.environmentObject(store) }
+        .fullScreenCover(isPresented: $showSlateRun) { SlateRunView().environmentObject(store) }
         .sheet(item: $shareURL) { item in ShareSheet(items: [item.url]) }
         .alert(LK("Nastaviť TC"), isPresented: $askSetTc) {
             TextField("HH:MM:SS:FF", text: $setTcText).keyboardType(.numbersAndPunctuation)

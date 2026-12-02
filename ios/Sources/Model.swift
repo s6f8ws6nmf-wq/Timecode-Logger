@@ -312,14 +312,23 @@ final class Store: ObservableObject {
         return ((f % TC.dayFrames) + TC.dayFrames) % TC.dayFrames
     }
 
+    /// fractional frames (not wrapped to the day) – the slate times its beeps from this
+    func exactFrames() -> Double {
+        let macNow = Date().timeIntervalSince1970 * 1000 + clockDelta
+        let local = macNow - Double(tzOffsetMin) * 60000
+        let day = 86400000.0
+        let ms = (local.truncatingRemainder(dividingBy: day) + day).truncatingRemainder(dividingBy: day)
+        return (ms + offsetMs) * TC.realFps / 1000
+    }
+
     // MARK: actions
     @discardableResult
-    func log(label: String) -> String {
-        let tc = TC.string(currentFrames())                // capture first
+    func log(label: String, note: String = "", tc fixedTc: String? = nil) -> String {
+        let tc = fixedTc ?? TC.string(currentFrames())    // capture first
         let uid = "i" + String(Int(Date().timeIntervalSince1970 * 1000), radix: 36) + String(Int.random(in: 0..<1_000_000), radix: 36)
-        myEntries.append(Entry(uid: uid, tc: tc, label: label, note: "", src: "phone", by: myName, delivery: "pending", ctx: currentCtx))
+        myEntries.append(Entry(uid: uid, tc: tc, label: label, note: note, src: "phone", by: myName, delivery: "pending", ctx: currentCtx))
         if myEntries.count > 3000 { myEntries.removeFirst(myEntries.count - 3000) }
-        queue.append(Op(type: "log", uid: uid, tc: tc, label: label, note: "", by: myName, cid: activeId))
+        queue.append(Op(type: "log", uid: uid, tc: tc, label: label, note: note, by: myName, cid: activeId))
         persistLocal()
         UIImpactFeedbackGenerator(style: .medium).impactOccurred()
         Task { await flush() }

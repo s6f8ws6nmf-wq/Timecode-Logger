@@ -247,6 +247,7 @@ function renderTable(newId) {
     const tr = document.createElement('tr');
     tr.dataset.id = e.id;
     if (e.id === newId) tr.classList.add('new');
+    if (/^(KLAPKA|SLATE)$/.test(e.label || '')) tr.classList.add('slate-row');
 
     const tdN = document.createElement('td'); tdN.className = 'c-n'; tdN.textContent = i + 1;
     if (e.src === 'phone') { tdN.classList.add('from-phone'); tdN.title = e.by ? `Zapísal(a): ${e.by}` : 'Zapísané z iPhonu'; if (e.by) tdN.dataset.by = e.by; }
@@ -2456,6 +2457,22 @@ $('shareNew').addEventListener('click', async () => {
 $('shareCopy').addEventListener('click', async () => { await window.api.copyText($('shareLink').textContent); setIcoText($('shareCopy'), 'check', 'Skopírované'); setTimeout(() => { setIcoText($('shareCopy'), 'copy', 'Kopírovať odkaz'); }, 1500); });
 
 // closing / updating: the library saves itself – just flush pending changes
+// ---------- digital slate (klapka) ----------
+if (window.Slate) {
+  Slate.host = {
+    exactFrames: () => (window.__pl && window.__pl.on ? window.__pl.frames() + 0.5 : (msSinceMidnight() + offsetMs) / FRAME_MS),
+    fps: () => FPS, frameMs: () => FRAME_MS, tc: (f) => framesToTc(f),
+    meta: () => ({ project: lib ? lib.name : '', sequence: sequenceName(), day: shootDay(), date: fmtDate(dayDate()) }),
+    log: (tc, label, note) => {
+      const e = { id: nextId++, uid: newUid(), src: 'slate', tc, label, note };
+      insertEntry(e); activeUid = e.uid; setDirty(true); render(e.id);
+      status(`${label} ${tc} – ${note}`); LOG('info', 'klapka', `${tc} ${note}`);
+    },
+    setVolume: () => (window.api.setVolume ? window.api.setVolume(100) : Promise.resolve(null)),
+    restoreVolume: (v) => { if (window.api.setVolume && v != null) window.api.setVolume(v); }
+  };
+  $('btnSlate').addEventListener('click', () => Slate.open());
+}
 window.__isDirty = async () => { if (lib) await saveLibrary(); return false; };
 window.__saveForClose = () => saveLibrary();
 

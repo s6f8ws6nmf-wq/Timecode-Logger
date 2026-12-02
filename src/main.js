@@ -392,6 +392,16 @@ ipcMain.on('web-player-close', () => { if (pw && !pw.isDestroyed()) pw.close(); 
 
 // actions from Settings › Pomoc / Všeobecné
 ipcMain.handle('app-info', () => ({ version: app.getVersion() }));
+// slate: output volume to the given level (macOS), returns the previous level
+ipcMain.handle('set-volume', async (_e, v) => {
+  if (process.platform !== 'darwin') return null;
+  const { execFile } = require('child_process');
+  const osa = (script) => new Promise((res) => execFile('osascript', ['-e', script], (err, out) => res(err ? null : String(out).trim())));
+  const prev = await osa('output volume of (get volume settings)');
+  const lvl = Math.max(0, Math.min(100, Math.round(Number(v) || 0)));
+  await osa(`set volume output volume ${lvl}` + (lvl > 0 ? ' without output muted' : ''));
+  return prev != null && prev !== '' && !isNaN(Number(prev)) ? Number(prev) : null;
+});
 ipcMain.handle('help-action', (_e, what) => {
   if (what === 'updates') return checkForUpdates(true);
   if (what === 'logs') return shell.openPath(log.dir);

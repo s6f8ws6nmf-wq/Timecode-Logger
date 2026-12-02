@@ -1,0 +1,339 @@
+import SwiftUI
+import UIKit
+import AVFoundation
+import MediaPlayer
+import QuartzCore
+
+// MARK: - Digital slate (klapka)
+// Setup: sound takes A / B (auto +1 after each slate) and the cameras on set.
+// Run (landscape): 3× one-frame white flash + one-frame 1000 Hz beep on whole timecode seconds, then the clap:
+// white screen with the frozen timecode, takes and cameras for 2 s, clap sound, a "KLAPKA" log entry.
+
+struct SlateCam: Codable, Equatable, Identifiable {
+    var id = UUID().uuidString
+    var name: String
+    var on: Bool
+}
+
+struct SlateSettings: Codable, Equatable {
+    var aOn = true
+    var aTake = 1
+    var bOn = false
+    var bTake = 1
+    var auto = true
+    var cams: [SlateCam] = ["A", "B", "C", "D"].map { SlateCam(name: $0, on: true) }
+
+    static func load() -> SlateSettings {
+        guard let d = UserDefaults.standard.data(forKey: "tcl.slate"),
+              var s = try? JSONDecoder().decode(SlateSettings.self, from: d) else { return SlateSettings() }
+        while s.cams.count < 4 { s.cams.append(SlateCam(name: String(UnicodeScalar(65 + s.cams.count)!), on: false)) }
+        return s
+    }
+    func save() { if let d = try? JSONEncoder().encode(self) { UserDefaults.standard.set(d, forKey: "tcl.slate") } }
+
+    var soundLine: [String] {
+        var r: [String] = []
+        if aOn { r.append(L("ZVUK A") + " \(aTake)") }
+        if bOn { r.append(L("ZVUK B") + " \(bTake)") }
+        return r
+    }
+    var camsOn: [String] { cams.filter { $0.on }.map { $0.name } }
+    var note: String {
+        var p: [String] = []
+        if aOn { p.append(L("Zvuk A") + ": take \(aTake)") }
+        if bOn { p.append(L("Zvuk B") + ": take \(bTake)") }
+        if !camsOn.isEmpty { p.append(L("Kamery") + ": " + camsOn.joined(separator: ", ")) }
+        return p.joined(separator: " · ")
+    }
+}
+
+// MARK: orientation (the app is portrait; the slate turns the phone to landscape)
+
+final class AppDelegate: NSObject, UIApplicationDelegate {
+    static var lock: UIInterfaceOrientationMask = .portrait
+    func application(_ application: UIApplication, supportedInterfaceOrientationsFor window: UIWindow?) -> UIInterfaceOrientationMask { AppDelegate.lock }
+}
+
+enum Orientation {
+    static func set(_ mask: UIInterfaceOrientationMask) {
+        AppDelegate.lock = mask
+        guard let scene = UIApplication.shared.connectedScenes.first(where: { $0 is UIWindowScene }) as? UIWindowScene else { return }
+        for w in scene.windows { w.rootViewController?.setNeedsUpdateOfSupportedInterfaceOrientations() }
+        scene.requestGeometryUpdate(.iOS(interfaceOrientations: mask)) { _ in }
+    }
+}
+
+// MARK: setup screen
+
+struct SlateSetupView: View {
+    @EnvironmentObject var store: Store
+    @Environment(\.dismiss) private var dismiss
+    @State private var s = SlateSettings.load()
+    var onGo: () -> Void
+
+    var body: some View {
+        NavigationView {
+            Form {
+                Section(header: Text(LK("Zvuk – číslo take"))) {
+                    takeRow(L("Zvuk A"), on: $s.aOn, take: $s.aTake)
+                    takeRow(L("Zvuk B"), on: $s.bOn, take: $s.bTake)
+                    Toggle(LK("Po klapke zvýšiť take o 1"), isOn: $s.auto)
+                }
+                Section(header: Text(LK("Kamery na pľaci"))) {
+                    ForEach($s.cams) { $c in
+                        HStack(spacing: 10) {
+                            Button { c.on.toggle() } label: {
+                                Image(systemName: c.on ? "checkmark.circle.fill" : "circle")
+                                    .font(.title2).foregroundColor(c.on ? .green : .secondary)
+                            }.buttonStyle(.plain)
+                            TextField(L("Kamera"), text: $c.name)
+                                .font(.title3.bold()).autocorrectionDisabled().textInputAutocapitalization(.characters)
+                        }
+                    }
+                    .onDelete { idx in if s.cams.count - idx.count >= 4 { s.cams.remove(atOffsets: idx) } }
+                    Button {
+                        s.cams.append(SlateCam(name: String(UnicodeScalar(65 + s.cams.count % 26)!), on: true))
+                    } label: { Label(LK("Pridať kameru"), systemImage: "plus.circle") }
+                }
+                Section {
+                    Button { go() } label: {
+                        HStack(spacing: 10) {
+                            Image(systemName: "movieclapper.fill").font(.title2)
+                            Text(LK("KLAPKA")).font(.title2.weight(.heavy))
+                        }.frame(maxWidth: .infinity, minHeight: 54)
+                    }
+                    .listRowBackground(Color.white).foregroundColor(.black)
+                }
+            }
+            .navigationTitle(LK("Klapka")).navigationBarTitleDisplayMode(.inline)
+            .toolbar { ToolbarItem(placement: .cancellationAction) { Button(LK("Zrušiť")) { persist(); dismiss() } } }
+        }
+    }
+
+    private func takeRow(_ title: String, on: Binding<Bool>, take: Binding<Int>) -> some View {
+        HStack {
+            Toggle(title, isOn: on).fixedSize()
+            Spacer()
+            Button { take.wrappedValue = max(1, take.wrappedValue - 1) } label: { Image(systemName: "minus.circle").font(.title2) }.buttonStyle(.plain)
+            TextField("1", value: take, format: .number)
+                .keyboardType(.numberPad).multilineTextAlignment(.center)
+                .font(.title2.bold().monospacedDigit()).frame(width: 64)
+            Button { take.wrappedValue += 1 } label: { Image(systemName: "plus.circle").font(.title2) }.buttonStyle(.plain)
+        }
+        .opacity(on.wrappedValue ? 1 : 0.5)
+    }
+
+    private func persist() {
+        s.aTake = max(1, s.aTake); s.bTake = max(1, s.bTake)
+        for i in s.cams.indices where s.cams[i].name.trimmingCharacters(in: .whitespaces).isEmpty {
+            s.cams[i].name = String(UnicodeScalar(65 + i % 26)!)
+        }
+        s.save()
+    }
+    private func go() { persist(); dismiss(); DispatchQueue.main.asyncAfter(deadline: .now() + 0.45) { onGo() } }
+}
+
+// MARK: run
+
+final class SlateRunner: NSObject, ObservableObject {
+    enum Phase { case count, flash, clap }
+    @Published var phase: Phase = .count
+    @Published var tcText = ""
+    @Published var left = 3
+    var clapTc = ""
+    var onClap: ((String) -> Void)?
+    var onDone: (() -> Void)?
+
+    private var link: CADisplayLink?
+    private var player: AVAudioPlayer?
+    private var t0: CFTimeInterval = 0
+    private var secT = 1.0, frameS = 0.04
+    private var flashed = [false, false, false]
+    private var flashOff: CFTimeInterval = 0
+    private var frames: () -> Double = { 0 }
+    private var clapped = false
+
+    func start(exactFrames: @escaping () -> Double) {
+        frames = exactFrames
+        secT = Double(TC.fps) / TC.realFps
+        frameS = 1 / TC.realFps
+        let session = AVAudioSession.sharedInstance()
+        try? session.setCategory(.playback, mode: .default, options: [])
+        try? session.setActive(true)
+        // first beep on the next whole timecode second that is at least 0.8 s away
+        let p0 = CACurrentMediaTime(), f0 = exactFrames()
+        let fps = Double(TC.fps)
+        let b = (ceil((f0 + 0.8 * TC.realFps) / fps) * fps)
+        let c = b + 3 * fps
+        t0 = p0 + (b - f0) / TC.realFps
+        clapTc = TC.string(Int(c))
+        if let p = try? AVAudioPlayer(data: SlateRunner.wav(secT: secT, frameS: frameS)) {
+            p.volume = 1; p.prepareToPlay()
+            let delay = max(0.05, t0 - CACurrentMediaTime() - session.outputLatency)
+            p.play(atTime: p.deviceCurrentTime + delay)
+            player = p
+        }
+        tcText = TC.string(Int(floor(f0)))
+        let l = CADisplayLink(target: self, selector: #selector(tick))
+        if #available(iOS 15.0, *) { l.preferredFrameRateRange = CAFrameRateRange(minimum: 60, maximum: 120, preferred: 120) }
+        l.add(to: .main, forMode: .common)
+        link = l
+    }
+
+    func cancel() {
+        link?.invalidate(); link = nil
+        if !clapped { player?.stop() }
+    }
+
+    @objc private func tick() {
+        let now = CACurrentMediaTime(), e = now - t0
+        if e < 3 * secT {
+            let t = TC.string(Int(floor(frames())))
+            if t != tcText { tcText = t }
+            let l = max(0, Int(ceil(3 * secT - e)))
+            if l != left { left = l }
+            for k in 0..<3 where !flashed[k] && e >= Double(k) * secT {
+                flashed[k] = true
+                phase = .flash
+                flashOff = max(t0 + Double(k) * secT + frameS, now + 0.001)
+            }
+            if phase == .flash && now >= flashOff { phase = .count }
+        } else if !clapped {
+            clapped = true
+            tcText = clapTc
+            phase = .clap
+            onClap?(clapTc)
+            link?.invalidate(); link = nil
+            DispatchQueue.main.asyncAfter(deadline: .now() + 2) { [weak self] in self?.onDone?() }
+        }
+    }
+
+    /// 3 × one frame of 1000 Hz (one timecode second apart) and the clap one second after the last beep.
+    static func wav(secT: Double, frameS: Double) -> Data {
+        let sr = 48000.0
+        let n = Int(sr * (3 * secT + 0.6))
+        var s = [Float](repeating: 0, count: n)
+        let ramp = Int(sr * 0.001)
+        for k in 0..<3 {
+            let s0 = Int((Double(k) * secT * sr).rounded()), len = Int((frameS * sr).rounded())
+            for i in 0..<len where s0 + i < n {
+                let env = Float(min(1.0, Double(i) / Double(ramp), Double(len - i) / Double(ramp)))
+                s[s0 + i] = 0.9 * env * Float(sin(2 * Double.pi * 1000 * Double(i) / sr))
+            }
+        }
+        let c0 = Int((3 * secT * sr).rounded()), cn = Int(sr * 0.35)
+        var seed: UInt32 = 12345
+        for i in 0..<cn where c0 + i < n {
+            seed = seed &* 1103515245 &+ 12345
+            let r = Double(seed & 0x7fffffff) / Double(0x7fffffff) * 2 - 1
+            let t = Double(i) / sr
+            let v = r * exp(-t / 0.018) * 0.9 + sin(2 * .pi * 190 * t) * exp(-t / 0.05) * 0.6 + sin(2 * .pi * 720 * t) * exp(-t / 0.03) * 0.3
+            s[c0 + i] = Float(max(-1, min(1, v)))
+        }
+        var d = Data()
+        func u32(_ v: UInt32) { var x = v.littleEndian; d.append(Data(bytes: &x, count: 4)) }
+        func u16(_ v: UInt16) { var x = v.littleEndian; d.append(Data(bytes: &x, count: 2)) }
+        d.append("RIFF".data(using: .ascii)!); u32(UInt32(36 + n * 2)); d.append("WAVE".data(using: .ascii)!)
+        d.append("fmt ".data(using: .ascii)!); u32(16); u16(1); u16(1); u32(UInt32(sr)); u32(UInt32(sr) * 2); u16(2); u16(16)
+        d.append("data".data(using: .ascii)!); u32(UInt32(n * 2))
+        var pcm = [Int16](repeating: 0, count: n)
+        for i in 0..<n { pcm[i] = Int16(max(-1, min(1, s[i])) * 32767) }
+        pcm.withUnsafeBufferPointer { d.append(Data(buffer: $0)) }
+        return d
+    }
+}
+
+/// Hidden system volume slider: the only way an app can set the phone volume (shows the volume HUD).
+struct VolumeSetter: UIViewRepresentable {
+    let level: Float?
+    func makeUIView(context: Context) -> MPVolumeView {
+        let v = MPVolumeView(frame: CGRect(x: -200, y: -200, width: 10, height: 10))
+        v.alpha = 0.01
+        return v
+    }
+    func updateUIView(_ v: MPVolumeView, context: Context) {
+        guard let level = level else { return }
+        DispatchQueue.main.asyncAfter(deadline: .now() + 0.15) {
+            if let s = v.subviews.compactMap({ $0 as? UISlider }).first { s.setValue(level, animated: false); s.sendActions(for: .valueChanged) }
+        }
+    }
+}
+
+struct SlateRunView: View {
+    @EnvironmentObject var store: Store
+    @Environment(\.dismiss) private var dismiss
+    @StateObject private var runner = SlateRunner()
+    @State private var settings = SlateSettings.load()
+    @State private var prevVolume: Float = AVAudioSession.sharedInstance().outputVolume
+    @State private var volume: Float?
+    @State private var finished = false
+
+    var body: some View {
+        let white = runner.phase != .count
+        ZStack {
+            (white ? Color.white : Color.black).ignoresSafeArea()
+            if runner.phase != .flash {
+                VStack(spacing: 10) {
+                    VStack(spacing: 2) {
+                        if !store.project.isEmpty {
+                            Text(store.project).font(.system(size: 26, weight: .heavy)).lineLimit(1).minimumScaleFactor(0.5)
+                        }
+                        let sub = [store.sequence, store.day, Fmt.day(store.date)].filter { !$0.isEmpty }.joined(separator: "  ·  ")
+                        if !sub.isEmpty {
+                            Text(sub).font(.system(size: 18, weight: .semibold)).lineLimit(1).minimumScaleFactor(0.5)
+                                .foregroundColor(runner.phase == .clap ? Color(white: 0.2) : .gray)
+                        }
+                    }
+                    .foregroundColor(runner.phase == .clap ? .black : Color(white: 0.85))
+                    if runner.phase == .count {
+                        Text(L("Klapka o") + " \(runner.left) s").font(.title3.weight(.semibold)).foregroundColor(.gray)
+                    }
+                    Text(runner.tcText)
+                        .font(.system(size: 120, weight: .bold, design: .monospaced))
+                        .minimumScaleFactor(0.2).lineLimit(1)
+                        .foregroundColor(runner.phase == .clap ? .black : .tcGreen)
+                    if !settings.soundLine.isEmpty {
+                        Text(settings.soundLine.joined(separator: "     "))
+                            .font(.system(size: 30, weight: .heavy)).minimumScaleFactor(0.4).lineLimit(1)
+                            .foregroundColor(runner.phase == .clap ? .black : Color(white: 0.8))
+                    }
+                    if !settings.camsOn.isEmpty {
+                        Text(L("KAMERY") + "  " + settings.camsOn.joined(separator: " · "))
+                            .font(.system(size: 22, weight: .bold)).minimumScaleFactor(0.4).lineLimit(1)
+                            .foregroundColor(runner.phase == .clap ? Color(white: 0.25) : .gray)
+                    }
+                }
+                .padding(.horizontal, 24)
+            }
+            VolumeSetter(level: volume).frame(width: 1, height: 1)
+        }
+        .statusBarHidden(true)
+        .persistentSystemOverlays(.hidden)
+        .contentShape(Rectangle())
+        .onTapGesture { if runner.phase != .clap { finish() } }      // tap = cancel before the clap
+        .onAppear {
+            UIApplication.shared.isIdleTimerDisabled = true
+            Orientation.set(.landscapeRight)
+            prevVolume = AVAudioSession.sharedInstance().outputVolume
+            volume = 1.0                                                  // phone volume to 100 %
+            runner.onClap = { tc in
+                var s = SlateSettings.load()
+                store.log(label: L("KLAPKA"), note: s.note, tc: tc)
+                if s.auto { if s.aOn { s.aTake += 1 }; if s.bOn { s.bTake += 1 }; s.save() }
+                UINotificationFeedbackGenerator().notificationOccurred(.success)
+            }
+            runner.onDone = { finish() }
+            DispatchQueue.main.asyncAfter(deadline: .now() + 0.35) { runner.start(exactFrames: { store.exactFrames() }) }
+        }
+    }
+
+    private func finish() {
+        guard !finished else { return }
+        finished = true
+        runner.cancel()
+        volume = prevVolume                                               // back to the volume before the slate
+        UIApplication.shared.isIdleTimerDisabled = store.keepAwake
+        Orientation.set(.portrait)
+        DispatchQueue.main.asyncAfter(deadline: .now() + 0.3) { dismiss() }
+    }
+}

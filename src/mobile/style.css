@@ -93,3 +93,9 @@ svg.ico{width:1.1em;height:1.1em;vertical-align:-0.18em;margin-right:.35em;flex:
 .sheet-state svg.ico{margin-right:.3em}
 .pl select{display:block;width:100%;margin-top:4px;background:var(--panel);color:var(--text);border:1px solid var(--line);border-radius:10px;padding:10px;font:16px -apple-system,sans-serif}
 #setSheet .sheet-head b{display:inline-flex;align-items:center;font-size:17px}
+
+.logrow{display:flex;gap:8px;margin:10px 0 8px}
+.logrow .logbtn{flex:1;margin:0}
+.slatebtn{flex:none;width:76px;height:76px;padding:0;display:flex;align-items:center;justify-content:center;background:#f2f2f2;color:#111;border-radius:14px;border:none}
+.slatebtn svg.ico{width:40px;height:40px;margin:0;stroke-width:1.6}
+.row.slate{background:rgba(255,255,255,.07)}

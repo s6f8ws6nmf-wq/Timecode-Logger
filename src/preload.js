@@ -7,6 +7,7 @@ contextBridge.exposeInMainWorld('api', {
   markerMenu: (pos) => ipcRenderer.invoke('marker-menu', pos),
   tcMenu: (o) => ipcRenderer.invoke('tc-menu', o),
   appInfo: () => ipcRenderer.invoke('app-info'),
+  setVolume: (v) => ipcRenderer.invoke('set-volume', v),
   helpAction: (w) => ipcRenderer.invoke('help-action', w),
   webPlayerOpen: (u) => ipcRenderer.send('web-player-open', u),
   webPlayerClose: () => ipcRenderer.send('web-player-close'),

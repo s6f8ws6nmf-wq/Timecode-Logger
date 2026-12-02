@@ -8,6 +8,20 @@ func L(_ s: String) -> String { Lang.en ? (EN[s] ?? s) : s }
 func LK(_ s: String) -> LocalizedStringKey { LocalizedStringKey(L(s)) }
 
 let EN: [String: String] = [
+    "ZVUK A": "SOUND A",
+    "ZVUK B": "SOUND B",
+    "Zvuk A": "Sound A",
+    "Zvuk B": "Sound B",
+    "Kamery": "Cameras",
+    "KAMERY": "CAMERAS",
+    "Klapka o": "Slate in",
+    "KLAPKA": "SLATE",
+    "Klapka": "Slate",
+    "Zvuk – číslo take": "Sound – take number",
+    "Po klapke zvýšiť take o 1": "Increase the take by 1 after each slate",
+    "Kamery na pľaci": "Cameras on set",
+    "Kamera": "Camera",
+    "Pridať kameru": "Add camera",
     "Alebo vložte odkaz z Macu – aj odkaz Zdieľať (funguje odkiaľkoľvek):": "Or paste a link from the Mac – the Share link works too (from anywhere):",
     "Avid markery (TXT)": "Avid markers (TXT)",
     "Bez spojenia s Macom – ani Wi‑Fi, ani internet.": "No connection to the Mac – neither Wi‑Fi nor internet.",

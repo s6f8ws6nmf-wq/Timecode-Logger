@@ -34,6 +34,7 @@ const ICONS = {
   laptop: '<rect x="4.5" y="5" width="15" height="10.5" rx="1.5"/><path d="M2.5 19h19"/>',
   gear: '<circle cx="12" cy="12" r="3"/><path d="M12 2.8v2.4M12 18.8v2.4M2.8 12h2.4M18.8 12h2.4M5.5 5.5l1.7 1.7M16.8 16.8l1.7 1.7M5.5 18.5l1.7-1.7M16.8 7.2l1.7-1.7"/>',
   trash: '<path d="M4.5 6.5h15"/><path d="M9.5 6.5V4.8a.8.8 0 0 1 .8-.8h3.4a.8.8 0 0 1 .8.8v1.7"/><path d="M6.5 6.5l.9 12.6a1.5 1.5 0 0 0 1.5 1.4h6.2a1.5 1.5 0 0 0 1.5-1.4l.9-12.6"/><path d="M10 10.5v6"/><path d="M14 10.5v6"/>',
+  clapper: '<rect x="3.5" y="10" width="17" height="10.5" rx="1.5"/><path d="M3.5 13.5h17"/><path d="M3.3 9.6 19.3 5.2l-.7-2.4-16 4.4Z"/><path d="m7.4 6.1 1.6 2.4"/><path d="m11.7 4.9 1.6 2.4"/><path d="m16 3.7 1.6 2.4"/>',
   doc: '<path d="M6.5 3h7l4 4v13.5a.5.5 0 0 1-.5.5H6.5a.5.5 0 0 1-.5-.5v-17A.5.5 0 0 1 6.5 3Z"/><path d="M13.5 3v4h4"/><path d="M9 12h6"/><path d="M9 16h6"/>'
 };
 function ico(name, cls) {

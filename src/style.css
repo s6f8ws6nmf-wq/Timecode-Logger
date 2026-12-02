@@ -528,3 +528,17 @@ body.resizing.rows{cursor:row-resize}
   .tc-panel .tc-wrap{width:auto}
   .tc-grip{display:none}
 }
+
+/* digital slate button next to ZAPÍSAŤ TC (1.21) */
+.tc-panel > .slate-btn{flex:none;align-self:stretch;width:64px;padding:0;display:flex;align-items:center;justify-content:center;border-radius:10px;background:#f2f2f2;border-color:#f2f2f2;color:#111}
+.tc-panel > .slate-btn:hover{background:#fff}
+.tc-panel > .slate-btn svg.ico{width:32px;height:32px;margin:0;stroke-width:1.6}
+body.compact .tc-panel > .slate-btn{width:48px}
+body.compact .tc-panel > .slate-btn svg.ico{width:24px;height:24px}
+#rows tr.slate-row td{background:rgba(255,255,255,.06)}
+#rows tr.slate-row .c-lab{font-weight:800;letter-spacing:.04em}
+@media (max-width: 900px) {
+  .tc-panel{grid-template-columns:minmax(0,1fr) minmax(0,1fr) auto}
+  .tc-panel > .slate-btn{width:48px}
+  .tc-panel > .slate-btn svg.ico{width:26px;height:26px}
+}

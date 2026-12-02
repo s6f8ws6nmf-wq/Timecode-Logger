@@ -346,6 +346,22 @@ function showFatal() {
   f.classList.remove('hidden');
 }
 $('logBtn').addEventListener('click', () => logNow('', $('logBtn')));
+// digital slate (klapka): shared module /m/slate.js
+if (window.Slate) {
+  Slate.host = {
+    exactFrames: () => {
+      const local = Date.now() + clockDelta - (state.tzOffsetMin || 0) * 60000;
+      return ((((local % DAY_MS) + DAY_MS) % DAY_MS) + (state.offsetMs || 0)) / FRAME_MS;
+    },
+    fps: () => FPS, frameMs: () => FRAME_MS, tc: (f) => framesToTc(Math.floor(f)),
+    meta: () => ({ project: state.project || '', sequence: state.sequence || '', day: state.day || '', date: fmtDate(state.date) }),
+    log: (tc, label, note) => {
+      enqueue({ type: 'log', uid: uid(), tc, label, note, by: myName });
+      if (navigator.vibrate) navigator.vibrate(60);
+    }
+  };
+  $('slateBtn').addEventListener('click', () => Slate.open());
+}
 
 // ---------- live connection to the Mac ----------
 let es = null;
