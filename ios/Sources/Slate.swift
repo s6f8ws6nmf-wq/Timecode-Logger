@@ -42,11 +42,15 @@ struct SlateSettings: Codable, Equatable {
         return r
     }
     var camsOn: [String] { cams.filter { $0.on }.map { $0.name } }
-    var note: String {
+    var note: String { noteText(approx: false) }
+    /// logged by hand (no beeps / flashes) → approximate, the log says so
+    var noteApprox: String { noteText(approx: true) }
+    func noteText(approx: Bool) -> String {
         var p: [String] = []
         if aOn { p.append(L("Zvuk A") + ": take \(aTake)") }
         if bOn { p.append(L("Zvuk B") + ": take \(bTake)") }
         if !camsOn.isEmpty { p.append(L("Kamery") + ": " + camsOn.joined(separator: ", ")) }
+        if approx { p.append(L("PRIBLIŽNÁ KLAPKA – CHÝBA SYNC")) }
         return p.joined(separator: " · ").uppercased()
     }
 }
@@ -90,7 +94,8 @@ struct SlateSetupView: View {
                             Spacer()
                             Text(l.tc).font(.system(.title3, design: .monospaced).bold()).foregroundColor(.tcGreen)
                         }
-                        Text(s.note).font(.footnote.weight(.semibold)).foregroundColor(.secondary)
+                        Text(LK("Približná klapka – chýba SYNC")).font(.footnote.bold()).foregroundColor(.tag)
+                        Text(s.noteApprox).font(.footnote.weight(.semibold)).foregroundColor(.secondary)
                     }
                 }
                 Section(header: Text(LK("Zvuk – číslo take"))) {
@@ -141,7 +146,7 @@ struct SlateSetupView: View {
             }
             // logged right away: every change updates the log entry at once
             .onChange(of: s) { new in
-                if let l = logged { store.edit(uid: l.id, note: new.note, label: L("KLAPKA")) }
+                if let l = logged { store.edit(uid: l.id, note: new.noteApprox, label: L("KLAPKA")) }
             }
         }
         .interactiveDismissDisabled(logged != nil)
@@ -149,7 +154,7 @@ struct SlateSetupView: View {
 
     private func finishLogged() {
         persist()
-        if let l = logged { store.edit(uid: l.id, note: s.note, label: L("KLAPKA")) }
+        if let l = logged { store.edit(uid: l.id, note: s.noteApprox, label: L("KLAPKA")) }
         s.bumpTakes(); s.save()
         dismiss()
     }

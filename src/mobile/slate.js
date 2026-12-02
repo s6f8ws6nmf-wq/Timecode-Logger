@@ -45,6 +45,7 @@
 .sl-mode button small{display:block;font-size:11px;font-weight:500;color:#8b93a1;margin-top:2px}
 .sl-mode button.on{background:#fff;color:#000;border-color:#fff}
 .sl-mode button.on small{color:#444}
+.sl-approx{margin:-6px 0 8px;font-size:12px;font-weight:700;color:#ffd60a;letter-spacing:.02em}
 .sl-tcin{font:700 17px "SF Mono",Menlo,monospace;color:#3dff8a;margin-left:6px}
 .sl-btns .sl-done{flex:2;background:#0a84ff;border-color:#0a84ff;font-weight:800}
 .sl-btns .sl-del{color:#ff6961}
@@ -84,10 +85,13 @@
 
   // ---------- setup ----------
   // the log note of a slate: "ZVUK A: TAKE 12 · ZVUK B: TAKE 7 · KAMERY: A, B, D"
-  function noteFor(st) {
+  // a slate only logged by hand (no beeps / flashes) is approximate – the log says so
+  const approxTag = () => (en() ? 'APPROXIMATE SLATE – NO SYNC' : 'PRIBLIŽNÁ KLAPKA – CHÝBA SYNC');
+  function noteFor(st, approx) {
     const parts = ['a', 'b'].filter((k) => st[k].on).map((k) => (en() ? 'Sound ' : 'Zvuk ') + k.toUpperCase() + ': take ' + st[k].take);
     const cams = st.cams.filter((c) => c.on).map((c) => c.name);
     if (cams.length) parts.push((en() ? 'Cameras: ' : 'Kamery: ') + cams.join(', '));
+    if (approx) parts.push(approxTag());
     return parts.join(' · ').toUpperCase();
   }
   const slateLabel = () => (en() ? 'SLATE' : 'KLAPKA');
@@ -99,7 +103,7 @@
     S = load();
     if (mode() === 'log' && Slate.host && Slate.host.log) {
       const tc = Slate.host.tc(Math.floor(Slate.host.exactFrames()));
-      const uid = Slate.host.log(tc, slateLabel(), noteFor(S));
+      const uid = Slate.host.log(tc, slateLabel(), noteFor(S, true));
       return setup({ uid, tc });
     }
     setup(null);
@@ -109,6 +113,7 @@
     const back = document.createElement('div'); back.className = 'sl-back'; back.id = 'slSetup';
     back.innerHTML = `<div class="sl-box">
       <h3>${icon()}${logged ? `Klapka zapísaná <span class="sl-tcin">${esc(logged.tc)}</span>` : 'Klapka'}</h3>
+      ${logged ? '<p class="sl-approx">Približná klapka – chýba SYNC (bez pípnutia a záblesku)</p>' : ''}
       <h4>Zvuk – číslo take</h4>
       <div class="sl-row"><label><input type="checkbox" data-k="a"> Zvuk A</label><div class="sl-take"><button data-d="a:-1">−</button><input data-t="a" inputmode="numeric"><button data-d="a:1">+</button></div></div>
       <div class="sl-row"><label><input type="checkbox" data-k="b"> Zvuk B</label><div class="sl-take"><button data-d="b:-1">−</button><input data-t="b" inputmode="numeric"><button data-d="b:1">+</button></div></div>
@@ -143,7 +148,7 @@
       liveTimer = setTimeout(() => {
         const keep = S.cams;
         collect(); S.cams = keep;            // keep the rows being edited
-        Slate.host.update(logged.uid, noteFor({ ...S, cams: S.cams.map((c) => ({ name: String(c.name || '').trim() || '?', on: c.on })) }));
+        Slate.host.update(logged.uid, noteFor({ ...S, cams: S.cams.map((c) => ({ name: String(c.name || '').trim() || '?', on: c.on })) }, true));
       }, 120);
     };
     back.addEventListener('input', live); back.addEventListener('change', live);
@@ -171,7 +176,7 @@
     if (logged) {
       const done = () => {
         clearTimeout(liveTimer); collect();
-        Slate.host.update(logged.uid, noteFor(S));
+        Slate.host.update(logged.uid, noteFor(S, true));
         bumpTakes(S); save(S); close();
       };
       q('.sl-done').addEventListener('click', done);

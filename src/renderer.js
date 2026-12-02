@@ -2548,7 +2548,7 @@ if (window.Slate) {
   };
   $('btnSlate').addEventListener('click', () => Slate.open());
   $('btnSlate').addEventListener('contextmenu', (ev) => { ev.preventDefault(); openSettings('slate'); });
-  const slateTip = () => { $('btnSlate').title = (Slate.mode() === 'log' ? 'Klapka: zapíše KLAPKA do logu' : 'Klapka: digitálna klapka (pípne 3× a blikne)') + ' · pravé tlačidlo = nastavenia klapky'; };
+  const slateTip = () => { $('btnSlate').title = (Slate.mode() === 'log' ? 'Klapka: približná klapka – chýba SYNC' : 'Klapka: digitálna klapka (pípne 3× a blikne)') + ' · pravé tlačidlo = nastavenia klapky'; };
   slateTip(); $('setOk').addEventListener('click', () => setTimeout(slateTip, 50));
 }
 window.__isDirty = async () => { if (lib) await saveLibrary(); return false; };
