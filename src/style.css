@@ -569,3 +569,8 @@ body.compact .tc-panel > .slate-btn svg.ico{width:24px;height:24px}
 
 /* settings tabs: never scroll sideways */
 .set-tabs{flex-wrap:wrap;overflow:visible!important;row-gap:4px}
+
+/* slate button: calm dark button with a yellow clapper (same yellow as KLAPKA in the log) – 1.23.4 */
+.tc-panel > .slate-btn{background:#232833;border:1px solid #3a404c;color:#ffd60a}
+.tc-panel > .slate-btn:hover{background:#2c3240;border-color:#ffd60a}
+.tc-panel > .slate-btn:active{background:#343b4a}
