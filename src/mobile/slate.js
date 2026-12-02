@@ -148,12 +148,13 @@
         d[s0 + i] = 0.9 * env * Math.sin(2 * Math.PI * 1000 * i / sr);
       }
     }
-    const c0 = Math.round(3 * secT * sr), cn = Math.round(sr * 0.35);  // clap: sharp noise crack + wooden knock
+    const c0 = Math.round(3 * secT * sr), cn = Math.round(sr * 0.4);   // clap: loud, sharp crack (driven into soft saturation)
     let seed = 12345; const rnd = () => ((seed = (seed * 1103515245 + 12345) & 0x7fffffff) / 0x7fffffff) * 2 - 1;
     for (let i = 0; i < cn && c0 + i < len; i++) {
       const t = i / sr;
-      const v = rnd() * Math.exp(-t / 0.018) * 0.9 + Math.sin(2 * Math.PI * 190 * t) * Math.exp(-t / 0.05) * 0.6 + Math.sin(2 * Math.PI * 720 * t) * Math.exp(-t / 0.03) * 0.3;
-      d[c0 + i] = Math.max(-1, Math.min(1, v));
+      const v = rnd() * Math.exp(-t / 0.035) + Math.sin(2 * Math.PI * 1200 * t) * Math.exp(-t / 0.06) * 0.8
+        + Math.sin(2 * Math.PI * 2500 * t) * Math.exp(-t / 0.04) * 0.6 + Math.sin(2 * Math.PI * 500 * t) * Math.exp(-t / 0.08) * 0.7;
+      d[c0 + i] = Math.tanh(3 * v) * 0.98;
     }
     return buf;
   }
