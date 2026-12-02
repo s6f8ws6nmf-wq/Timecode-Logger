@@ -166,6 +166,7 @@ struct MainView: View {
     @State private var nameDraft = ""
     @State private var showSlateSetup = false
     @State private var showSlateRun = false
+    @State private var slateLogged: SlateLogged?
 
     private let cols = Array(repeating: GridItem(.flexible(), spacing: 6), count: 4)
 
@@ -181,7 +182,14 @@ struct MainView: View {
                     Text(LK("ZAPÍSAŤ TC")).font(.system(size: 26, weight: .heavy)).frame(maxWidth: .infinity, minHeight: 74)
                 }
                 .buttonStyle(BigButton(color: .rec))
-                Button { showSlateSetup = true } label: {
+                Button {
+                    let s = SlateSettings.load()
+                    if s.logRightAway {                       // KLAPKA into the log now (TC of the tap), cameras afterwards
+                        let tc = TC.string(store.currentFrames())
+                        let uid = store.log(label: L("KLAPKA"), note: s.note, tc: tc)
+                        slateLogged = SlateLogged(id: uid, tc: tc)
+                    } else { showSlateSetup = true }
+                } label: {
                     Image(systemName: "movieclapper").font(.system(size: 34, weight: .medium))
                         .foregroundColor(.black).frame(width: 74, height: 74)
                         .background(Color(white: 0.95)).clipShape(RoundedRectangle(cornerRadius: 14))
@@ -202,6 +210,7 @@ struct MainView: View {
         .sheet(isPresented: $showSettings) { SettingsView().environmentObject(store) }
         .fullScreenCover(isPresented: $showCamTC) { CameraTCView().environmentObject(store) }
         .sheet(isPresented: $showSlateSetup) { SlateSetupView { showSlateRun = true }.environmentObject(store) }
+        .sheet(item: $slateLogged) { l in SlateSetupView(logged: l).environmentObject(store) }
         .fullScreenCover(isPresented: $showSlateRun) { SlateRunView().environmentObject(store) }
         .sheet(item: $shareURL) { item in ShareSheet(items: [item.url]) }
         .alert(LK("Nastaviť TC"), isPresented: $askSetTc) {

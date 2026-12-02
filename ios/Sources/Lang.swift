@@ -8,6 +8,11 @@ func L(_ s: String) -> String { Lang.en ? (EN[s] ?? s) : s }
 func LK(_ s: String) -> LocalizedStringKey { LocalizedStringKey(L(s)) }
 
 let EN: [String: String] = [
+    "Klapka zapísaná": "Slate logged",
+    "Po ťuknutí na klapku": "When you tap the clapper",
+    "Digitálna klapka": "Digital slate",
+    "Hneď zapísať do logu": "Log right away",
+    "Vymazať klapku": "Delete slate",
     "Vymazaný zápis": "Deleted entry",
     "Vrátiť": "Undo",
     "Vrátiť vymazaný zápis": "Bring back deleted entry",

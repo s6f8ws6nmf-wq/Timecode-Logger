@@ -22,6 +22,10 @@ struct SlateSettings: Codable, Equatable {
     var bTake = 1
     var auto = true
     var cams: [SlateCam] = ["A", "B", "C", "D"].map { SlateCam(name: $0, on: true) }
+    /// "slate" = set up, then the digital slate · "log" = write KLAPKA right away, then tick cameras / takes
+    var mode: String?
+    var logRightAway: Bool { mode == "log" }
+    mutating func bumpTakes() { if auto { if aOn { aTake += 1 }; if bOn { bTake += 1 } } }
 
     static func load() -> SlateSettings {
         guard let d = UserDefaults.standard.data(forKey: "tcl.slate"),
@@ -65,15 +69,37 @@ enum Orientation {
 
 // MARK: setup screen
 
+struct SlateLogged: Identifiable { let id: String; let tc: String }
+
 struct SlateSetupView: View {
     @EnvironmentObject var store: Store
     @Environment(\.dismiss) private var dismiss
     @State private var s = SlateSettings.load()
+    var logged: SlateLogged?
     var onGo: () -> Void
+    init(logged: SlateLogged? = nil, onGo: @escaping () -> Void = {}) { self.logged = logged; self.onGo = onGo }
 
     var body: some View {
         NavigationView {
             Form {
+                if let l = logged {
+                    Section {
+                        HStack {
+                            Image(systemName: "checkmark.circle.fill").foregroundColor(.green)
+                            Text(LK("Klapka zapísaná")).bold()
+                            Spacer()
+                            Text(l.tc).font(.system(.title3, design: .monospaced).bold()).foregroundColor(.tcGreen)
+                        }
+                        Text(s.note).font(.footnote.weight(.semibold)).foregroundColor(.secondary)
+                    }
+                }
+                Section(header: Text(LK("Po ťuknutí na klapku"))) {
+                    Picker("", selection: Binding(get: { s.mode ?? "slate" }, set: { s.mode = $0 })) {
+                        Text(LK("Digitálna klapka")).tag("slate")
+                        Text(LK("Hneď zapísať do logu")).tag("log")
+                    }
+                    .pickerStyle(.segmented)
+                }
                 Section(header: Text(LK("Zvuk – číslo take"))) {
                     takeRow(L("Zvuk A"), on: $s.aOn, take: $s.aTake)
                     takeRow(L("Zvuk B"), on: $s.bOn, take: $s.bTake)
@@ -95,19 +121,44 @@ struct SlateSetupView: View {
                         s.cams.append(SlateCam(name: String(UnicodeScalar(65 + s.cams.count % 26)!), on: true))
                     } label: { Label(LK("Pridať kameru"), systemImage: "plus.circle") }
                 }
-                Section {
-                    Button { go() } label: {
-                        HStack(spacing: 10) {
-                            Image(systemName: "movieclapper.fill").font(.title2)
-                            Text(LK("KLAPKA")).font(.title2.weight(.heavy))
-                        }.frame(maxWidth: .infinity, minHeight: 54)
+                if let l = logged {
+                    Section {
+                        Button(role: .destructive) { persist(); store.delete(uid: l.id); dismiss() } label: {
+                            Label(LK("Vymazať klapku"), systemImage: "trash").frame(maxWidth: .infinity)
+                        }
                     }
-                    .listRowBackground(Color.white).foregroundColor(.black)
+                } else {
+                    Section {
+                        Button { go() } label: {
+                            HStack(spacing: 10) {
+                                Image(systemName: "movieclapper.fill").font(.title2)
+                                Text(LK("KLAPKA")).font(.title2.weight(.heavy))
+                            }.frame(maxWidth: .infinity, minHeight: 54)
+                        }
+                        .listRowBackground(Color.white).foregroundColor(.black)
+                    }
                 }
             }
             .navigationTitle(LK("Klapka")).navigationBarTitleDisplayMode(.inline)
-            .toolbar { ToolbarItem(placement: .cancellationAction) { Button(LK("Zrušiť")) { persist(); dismiss() } } }
+            .toolbar {
+                ToolbarItem(placement: logged != nil ? .confirmationAction : .cancellationAction) {
+                    if logged != nil { Button(LK("Hotovo")) { finishLogged() }.font(.body.bold()) }
+                    else { Button(LK("Zrušiť")) { persist(); dismiss() } }
+                }
+            }
+            // logged right away: every change updates the log entry at once
+            .onChange(of: s) { new in
+                if let l = logged { store.edit(uid: l.id, note: new.note, label: L("KLAPKA")) }
+            }
         }
+        .interactiveDismissDisabled(logged != nil)
+    }
+
+    private func finishLogged() {
+        persist()
+        if let l = logged { store.edit(uid: l.id, note: s.note, label: L("KLAPKA")) }
+        s.bumpTakes(); s.save()
+        dismiss()
     }
 
     private func takeRow(_ title: String, on: Binding<Bool>, take: Binding<Int>) -> some View {

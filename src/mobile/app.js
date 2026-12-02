@@ -401,9 +401,13 @@ if (window.Slate) {
     fps: () => FPS, frameMs: () => FRAME_MS, tc: (f) => framesToTc(Math.floor(f)),
     meta: () => ({ project: state.project || '', sequence: state.sequence || '', day: state.day || '', date: fmtDate(state.date) }),
     log: (tc, label, note) => {
-      enqueue({ type: 'log', uid: uid(), tc, label, note, by: myName });
+      const u = uid();
+      enqueue({ type: 'log', uid: u, tc, label, note, by: myName });
       if (navigator.vibrate) navigator.vibrate(60);
-    }
+      return u;
+    },
+    update: (u, note) => setNote(u, note),
+    remove: (u) => deleteEntry(u)
   };
   $('slateBtn').addEventListener('click', () => Slate.open());
 }

@@ -1127,6 +1127,7 @@ function isTyping() {
 function modalOpen() { return !$('modal').classList.contains('hidden'); }
 
 document.addEventListener('keydown', (ev) => {
+  if (document.getElementById('slSetup') || document.querySelector('.sl-run')) return;     // slate dialog has its own keys
   if (!$('phoneModal').classList.contains('hidden')) { if (ev.key === 'Escape') closePhone(); return; }
   if (!$('ltcModal').classList.contains('hidden')) { if (ev.key === 'Escape') closeLtc(); return; }
   if (!$('aiModal').classList.contains('hidden')) { if (ev.key === 'Escape') closeAiSettings(); return; }
@@ -2524,6 +2525,15 @@ if (window.Slate) {
       const e = { id: nextId++, uid: newUid(), src: 'slate', tc, label, note };
       insertEntry(e); activeUid = e.uid; setDirty(true); render(e.id);
       status(`${label} ${tc} – ${note}`); LOG('info', 'klapka', `${tc} ${note}`);
+      return e.uid;
+    },
+    update: (uid, note) => {
+      const e = entries.find((x) => x.uid === uid); if (!e) return;
+      e.note = note; setDirty(true); render(e.id);
+    },
+    remove: (uid) => {
+      const e = entries.find((x) => x.uid === uid); if (!e) return;
+      rememberDeleted(e); entries = entries.filter((x) => x.uid !== uid); setDirty(true); render();
     },
     setVolume: () => (window.api.setVolume ? window.api.setVolume(100) : Promise.resolve(null)),
     restoreVolume: (v) => { if (window.api.setVolume && v != null) window.api.setVolume(v); }

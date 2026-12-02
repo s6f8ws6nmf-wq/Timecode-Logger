@@ -2,8 +2,8 @@
 // Setup: sound takes A / B (auto +1 after each slate) and the cameras on set.
 // Run: 3× one-frame white flash + one-frame 1000 Hz beep on whole timecode seconds, then the clap:
 // white screen with the frozen timecode, takes and cameras for 2 s, clap sound, a "KLAPKA" log entry.
-// The page provides Slate.host = { exactFrames(), fps(), frameMs(), tc(frames), log(tc, label, note),
-//   meta?() → { project, sequence, day, date }, setVolume?() → Promise<prev>, restoreVolume?(prev) }.
+// The page provides Slate.host = { exactFrames(), fps(), frameMs(), tc(frames), log(tc, label, note) → uid,
+//   update?(uid, note), remove?(uid), meta?() → { project, sequence, day, date }, setVolume?() → Promise<prev>, restoreVolume?(prev) }.
 'use strict';
 (function () {
   const KEY = 'tcl_slate';
@@ -40,6 +40,14 @@
 .sl-cam input[type=text]{flex:1;min-width:0;width:100%;background:transparent;border:none;color:#fff;font-size:15px;font-weight:700;padding:4px 2px;outline:none}
 .sl-cam .sl-x{flex:none;width:22px;height:22px;padding:0;border:none;background:transparent;color:#8b93a1;font-size:15px}
 .sl-add{margin-top:6px;font-size:13px;padding:6px 10px;border-radius:8px;background:#2a2f39;color:#fff;border:1px solid #3a404c}
+.sl-mode{display:grid;grid-template-columns:1fr 1fr;gap:6px;margin:0 0 6px}
+.sl-mode button{padding:8px 6px;border-radius:10px;background:#14171c;color:#cfd3da;border:1px solid #3a404c;font-size:13px;font-weight:700;line-height:1.2}
+.sl-mode button small{display:block;font-size:11px;font-weight:500;color:#8b93a1;margin-top:2px}
+.sl-mode button.on{background:#fff;color:#000;border-color:#fff}
+.sl-mode button.on small{color:#444}
+.sl-tcin{font:700 17px "SF Mono",Menlo,monospace;color:#3dff8a;margin-left:6px}
+.sl-btns .sl-done{flex:2;background:#0a84ff;border-color:#0a84ff;font-weight:800}
+.sl-btns .sl-del{color:#ff6961}
 .sl-btns{display:flex;gap:8px;margin-top:16px}
 .sl-btns button{flex:1;height:44px;border-radius:10px;font-size:15px;background:#2a2f39;color:#fff;border:1px solid #3a404c}
 .sl-btns .sl-go{flex:2;background:#fff;color:#000;font-weight:800;font-size:18px;display:flex;align-items:center;justify-content:center;gap:8px;border-color:#fff}
@@ -75,11 +83,33 @@
   const icon = () => (window.ico ? window.ico('clapper') : '');
 
   // ---------- setup ----------
+  // the log note of a slate: "ZVUK A: TAKE 12 · ZVUK B: TAKE 7 · KAMERY: A, B, D"
+  function noteFor(st) {
+    const parts = ['a', 'b'].filter((k) => st[k].on).map((k) => (en() ? 'Sound ' : 'Zvuk ') + k.toUpperCase() + ': take ' + st[k].take);
+    const cams = st.cams.filter((c) => c.on).map((c) => c.name);
+    if (cams.length) parts.push((en() ? 'Cameras: ' : 'Kamery: ') + cams.join(', '));
+    return parts.join(' · ').toUpperCase();
+  }
+  const slateLabel = () => (en() ? 'SLATE' : 'KLAPKA');
+  function bumpTakes(st) { if (st.auto) { for (const k of ['a', 'b']) if (st[k].on) st[k].take++; } }
+
+  // click on the clapper button: mode "slate" = set up, then the digital slate (beeps, flashes);
+  // mode "log" = write KLAPKA into the log right now (timecode of the click), then tick cameras / takes
   function open() {
+    S = load();
+    if (S.mode === 'log' && Slate.host && Slate.host.log) {
+      const tc = Slate.host.tc(Math.floor(Slate.host.exactFrames()));
+      const uid = Slate.host.log(tc, slateLabel(), noteFor(S));
+      return setup({ uid, tc });
+    }
+    setup(null);
+  }
+  function setup(logged) {
     injectCss(); S = load();
     const back = document.createElement('div'); back.className = 'sl-back'; back.id = 'slSetup';
     back.innerHTML = `<div class="sl-box">
-      <h3>${icon()}Klapka</h3>
+      <h3>${icon()}${logged ? `Klapka zapísaná <span class="sl-tcin">${esc(logged.tc)}</span>` : 'Klapka'}</h3>
+      <div class="sl-mode"><button data-m="slate">Digitálna klapka<small>pípne 3× a blikne</small></button><button data-m="log">Hneď zapísať do logu<small>potom doplníte kamery</small></button></div>
       <h4>Zvuk – číslo take</h4>
       <div class="sl-row"><label><input type="checkbox" data-k="a"> Zvuk A</label><div class="sl-take"><button data-d="a:-1">−</button><input data-t="a" inputmode="numeric"><button data-d="a:1">+</button></div></div>
       <div class="sl-row"><label><input type="checkbox" data-k="b"> Zvuk B</label><div class="sl-take"><button data-d="b:-1">−</button><input data-t="b" inputmode="numeric"><button data-d="b:1">+</button></div></div>
@@ -87,7 +117,9 @@
       <h4>Kamery na pľaci</h4>
       <div class="sl-cams sl-user"></div>
       <button class="sl-add">+ Pridať kameru</button>
-      <div class="sl-btns"><button class="sl-cancel">Zrušiť</button><button class="sl-go">${icon()}KLAPKA</button></div>
+      <div class="sl-btns">${logged
+        ? `<button class="sl-del">Vymazať klapku</button><button class="sl-done">Hotovo</button>`
+        : `<button class="sl-cancel">Zrušiť</button><button class="sl-go">${icon()}KLAPKA</button>`}</div>
     </div>`;
     document.body.appendChild(back);
     const q = (s) => back.querySelector(s);
@@ -97,26 +129,9 @@
       take(k).value = S[k].take;
     }
     q('[data-k="auto"]').checked = S.auto;
-    const renderCams = () => {
-      const box = q('.sl-cams'); box.innerHTML = '';
-      S.cams.forEach((c, i) => {
-        const d = document.createElement('div'); d.className = 'sl-cam' + (c.on ? ' on' : '');
-        d.innerHTML = `<input type="checkbox" ${c.on ? 'checked' : ''}><input type="text" maxlength="12" value="${esc(c.name)}">${S.cams.length > 4 ? '<button class="sl-x" title="Odstrániť">×</button>' : ''}`;
-        d.querySelector('[type=checkbox]').addEventListener('change', (e) => { c.on = e.target.checked; d.classList.toggle('on', c.on); });
-        d.querySelector('[type=text]').addEventListener('input', (e) => { c.name = e.target.value; });
-        const x = d.querySelector('.sl-x'); if (x) x.addEventListener('click', () => { S.cams.splice(i, 1); renderCams(); });
-        box.appendChild(d);
-      });
-    };
-    renderCams();
-    back.querySelectorAll('[data-d]').forEach((b) => b.addEventListener('click', () => {
-      const [k, d] = b.dataset.d.split(':'); const t = take(k);
-      t.value = Math.max(1, (parseInt(t.value, 10) || 1) + Number(d));
-    }));
-    q('.sl-add').addEventListener('click', () => {
-      S.cams.push({ name: String.fromCharCode(65 + (S.cams.length % 26)), on: true }); renderCams();
-      const ins = back.querySelectorAll('.sl-cam [type=text]'); const last = ins[ins.length - 1]; last.focus(); last.select();
-    });
+    const showMode = () => back.querySelectorAll('[data-m]').forEach((b) => b.classList.toggle('on', b.dataset.m === (S.mode || 'slate')));
+    showMode();
+    back.querySelectorAll('[data-m]').forEach((b) => b.addEventListener('click', () => { S.mode = b.dataset.m; showMode(); save(S); }));
     const collect = () => {
       for (const k of ['a', 'b']) { S[k].on = back.querySelector(`[data-k="${k}"]`).checked; S[k].take = Math.max(1, parseInt(take(k).value, 10) || 1); }
       S.auto = q('[data-k="auto"]').checked;
@@ -124,7 +139,51 @@
       S.cams.forEach((c, i) => { if (!c.name) c.name = String.fromCharCode(65 + i); });
       save(S);
     };
+    // logged right away: every change updates the log entry at once
+    let liveTimer = null;
+    const live = () => {
+      if (!logged || !Slate.host.update) return;
+      clearTimeout(liveTimer);
+      liveTimer = setTimeout(() => {
+        const keep = S.cams;
+        collect(); S.cams = keep;            // keep the rows being edited
+        Slate.host.update(logged.uid, noteFor({ ...S, cams: S.cams.map((c) => ({ name: String(c.name || '').trim() || '?', on: c.on })) }));
+      }, 120);
+    };
+    back.addEventListener('input', live); back.addEventListener('change', live);
+    const renderCams = () => {
+      const box = q('.sl-cams'); box.innerHTML = '';
+      S.cams.forEach((c, i) => {
+        const d = document.createElement('div'); d.className = 'sl-cam' + (c.on ? ' on' : '');
+        d.innerHTML = `<input type="checkbox" ${c.on ? 'checked' : ''}><input type="text" maxlength="12" value="${esc(c.name)}">${S.cams.length > 4 ? '<button class="sl-x" title="Odstrániť">×</button>' : ''}`;
+        d.querySelector('[type=checkbox]').addEventListener('change', (e) => { c.on = e.target.checked; d.classList.toggle('on', c.on); });
+        d.querySelector('[type=text]').addEventListener('input', (e) => { c.name = e.target.value; });
+        const x = d.querySelector('.sl-x'); if (x) x.addEventListener('click', () => { S.cams.splice(i, 1); renderCams(); live(); });
+        box.appendChild(d);
+      });
+    };
+    renderCams();
+    back.querySelectorAll('[data-d]').forEach((b) => b.addEventListener('click', () => {
+      const [k, d] = b.dataset.d.split(':'); const t = take(k);
+      t.value = Math.max(1, (parseInt(t.value, 10) || 1) + Number(d)); live();
+    }));
+    q('.sl-add').addEventListener('click', () => {
+      S.cams.push({ name: String.fromCharCode(65 + (S.cams.length % 26)), on: true }); renderCams(); live();
+      const ins = back.querySelectorAll('.sl-cam [type=text]'); const last = ins[ins.length - 1]; last.focus(); last.select();
+    });
     const close = () => back.remove();
+    if (logged) {
+      const done = () => {
+        clearTimeout(liveTimer); collect();
+        Slate.host.update(logged.uid, noteFor(S));
+        bumpTakes(S); save(S); close();
+      };
+      q('.sl-done').addEventListener('click', done);
+      back.addEventListener('mousedown', (e) => { if (e.target === back) done(); });
+      q('.sl-del').addEventListener('click', () => { clearTimeout(liveTimer); collect(); if (Slate.host.remove) Slate.host.remove(logged.uid); close(); });
+      back.addEventListener('keydown', (e) => { if (e.key === 'Enter' && e.target.type !== 'text') done(); if (e.key === 'Escape') done(); });
+      return;
+    }
     q('.sl-cancel').addEventListener('click', () => { collect(); close(); });
     back.addEventListener('mousedown', (e) => { if (e.target === back) { collect(); close(); } });
     q('.sl-go').addEventListener('click', () => { collect(); close(); run(); });
@@ -213,10 +272,8 @@
         if (!logged) {
           logged = true;
           el.classList.remove('flash'); el.classList.add('clap'); tcEl.textContent = clapTc;
-          const parts = ['a', 'b'].filter((k) => S[k].on).map((k) => (en() ? 'Sound ' : 'Zvuk ') + k.toUpperCase() + ': take ' + S[k].take);
-          if (camsOn.length) parts.push((en() ? 'Cameras: ' : 'Kamery: ') + camsOn.join(', '));
-          try { H.log(clapTc, en() ? 'SLATE' : 'KLAPKA', parts.join(' · ').toUpperCase()); } catch (err) { console.error(err); }
-          if (S.auto) { for (const k of ['a', 'b']) if (S[k].on) S[k].take++; save(S); }
+          try { H.log(clapTc, slateLabel(), noteFor(S)); } catch (err) { console.error(err); }
+          bumpTakes(S); save(S);
           setTimeout(finish, 2000);
         }
         return;
