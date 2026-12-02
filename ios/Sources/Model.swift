@@ -196,6 +196,11 @@ final class Store: ObservableObject {
     @Published var libs: [LLib] = []
     @Published var localLibId: String? { didSet { save("localLibId", localLibId) } }
     @Published var syncStatus: String = ""
+    // app updates (SideStore source)
+    @Published var appUpdate: AppUpdate?
+    @Published var updateInfo: String = ""
+    @Published var hiddenUpdate: String? = UserDefaults.standard.string(forKey: "tcl.hiddenUpdate") { didSet { UserDefaults.standard.set(hiddenUpdate, forKey: "tcl.hiddenUpdate") } }
+    var lastUpdateCheck: Date?
     var syncing = false
     var syncTick = 0
     var syncDue: Date?
@@ -259,6 +264,7 @@ final class Store: ObservableObject {
             Task { @MainActor in await self?.flush(); self?.localTick() }
         }
         restart()
+        Task { await checkForUpdate() }
     }
 
     // MARK: persistence
@@ -741,5 +747,6 @@ final class Store: ObservableObject {
         if !(isLocal && localLib?.link == nil), lanTask == nil || !lanOnline || (active?.topic != nil && !relayOnline) { restart() }
         Task { await flush() }
         if isLocal { scheduleSync(0) }
+        Task { await checkForUpdate() }
     }
 }

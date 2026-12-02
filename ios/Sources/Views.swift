@@ -173,6 +173,7 @@ struct MainView: View {
     var body: some View {
         VStack(spacing: 10) {
             header
+            UpdateBanner()
             tcBox
             HStack(spacing: 8) {
                 Button {
@@ -648,6 +649,7 @@ struct SettingsView: View {
                 Section(footer: Text(LK("Timecode prichádza z Macu (snímková frekvencia knižnice)."))) {
                     HStack { Text("Timecode"); Spacer(); Text(TC.label).foregroundColor(.secondary) }
                 }
+                UpdateSection()
             }
             .navigationTitle(LK("Nastavenia"))
             .navigationBarTitleDisplayMode(.inline)

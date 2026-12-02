@@ -8,6 +8,22 @@ func L(_ s: String) -> String { Lang.en ? (EN[s] ?? s) : s }
 func LK(_ s: String) -> LocalizedStringKey { LocalizedStringKey(L(s)) }
 
 let EN: [String: String] = [
+    "Aktualizácie sa nepodarilo skontrolovať.": "Could not check for updates.",
+    "Je dostupná nová verzia": "A new version is available",
+    "Máte najnovšiu verziu.": "You have the latest version.",
+    "Nová verzia": "New version",
+    "Otvorte SideStore a aktualizujte TC Logger tam.": "Open SideStore and update TC Logger there.",
+    "Nainštaluje sa cez SideStore.": "It installs through SideStore.",
+    "Aktualizovať": "Update",
+    "Aktualizácie": "Updates",
+    "Pridajte si zdroj do SideStore – nové verzie sa potom ukážu v SideStore v záložke Aktualizácie a nainštalujú sa jedným ťuknutím. Appka sama upozorní na novú verziu.": "Add the source to SideStore – new versions then show up in SideStore’s Updates tab and install with one tap. The app also tells you about a new version.",
+    "Verzia": "Version",
+    "Aktualizovať na": "Update to",
+    "Skontrolovať aktualizácie": "Check for updates",
+    "SideStore sa nepodarilo otvoriť. Zdroj pridajte ručne:": "Could not open SideStore. Add the source by hand:",
+    "Pridať zdroj do SideStore": "Add source to SideStore",
+    "Adresa zdroja je skopírovaná.": "Source address copied.",
+    "Kopírovať adresu zdroja": "Copy source address",
     "Knižnica sa nenašla.": "Library not found.",
     "Knižnice v iPhone fungujú aj bez Macu. Prepojená knižnica sa sama synchronizuje s Macom.": "Libraries on the iPhone work without the Mac. A linked library syncs with the Mac by itself.",
     "Mac je nedostupný – zápisy čakajú v iPhone": "Mac not reachable – entries wait on the iPhone",

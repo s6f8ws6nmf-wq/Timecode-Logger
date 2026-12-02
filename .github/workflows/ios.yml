@@ -62,7 +62,8 @@ jobs:
           git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
           git lfs install --local
           cp ios/TCLogger.ipa download/TCLogger.ipa
-          git add download/TCLogger.ipa
+          python3 scripts/ios-source.py download/TCLogger.ipa > sidestore.json
+          git add download/TCLogger.ipa sidestore.json
           git commit -m "iOS: TC Logger .ipa (build ${GITHUB_SHA::7})" || exit 0
           git pull --rebase origin main
           git push origin HEAD:main
