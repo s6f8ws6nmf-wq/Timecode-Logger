@@ -1,6 +1,6 @@
 {
-  "version": "1.21.0",
-  "notes": "• Klapka: tlačidlo vedľa ZAPÍSAŤ TC – zvukové take A/B (automaticky +1), kamery na pľaci, 3× záblesk s pípnutím 1000 Hz, klapka s timecodom, projektom a dňom; zápis KLAPKA do logu",
+  "version": "1.21.1",
+  "notes": "• Klapka je v logu výrazná (žltý pás, VEĽKÉ písmená) a v TXT exporte oddelená čiarami\n• Export: Všetko / Iba klapky / Iba logy bez klapiek (výber v menu Export)",
   "zip": {
     "x64": "https://media.githubusercontent.com/media/s6f8ws6nmf-wq/Timecode-Logger/main/download/Timecode-Logger-Intel.zip",
     "arm64": "https://media.githubusercontent.com/media/s6f8ws6nmf-wq/Timecode-Logger/main/download/Timecode-Logger-AppleSilicon.zip"
