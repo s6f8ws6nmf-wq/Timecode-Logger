@@ -286,7 +286,7 @@ $('sheet').addEventListener('click', (ev) => { if (ev.target.id === 'sheet') $('
 function isSlate(e) { return /^(KLAPKA|SLATE)$/i.test(String((e && e.label) || '').trim()); }
 let expFlt = store.get('tcl_expflt', 'all');
 function fltOptions() {
-  return [['all', 'Všetko'], ['slates', 'Iba klapky'], ['logs', 'Iba logy bez klapiek']]
+  return [['all', 'Všetko'], ['slates', 'Iba klapky'], ['logs', 'Bez klapiek']]
     .map(([v, t]) => `<option value="${v}"${v === expFlt ? ' selected' : ''}>${T(t)}</option>`).join('');
 }
 function bindFlt(root) {
@@ -324,7 +324,8 @@ function buildExport(kind, entriesIn, meta) {
       `Timecode: ${RATE_LABEL}`, `Počet záznamov: ${list.length}`, '-'.repeat(60),
       ...list.flatMap((e, i) => {
         const line = [String(i + 1).padStart(3, '0'), e.tc, ...(w ? [(e.label || '').padEnd(w)] : []), clean(e.note)].join('  ').trimEnd();
-        return isSlate(e) && expFlt === 'all' ? ['='.repeat(60), line, '='.repeat(60)] : [line];      // slates stand out
+        const prevSlate = i > 0 && isSlate(list[i - 1]);
+        return isSlate(e) && expFlt === 'all' ? [...(prevSlate ? [] : ['='.repeat(60)]), line, '='.repeat(60)] : [line];      // slates stand out
       })].join('\n') + '\n';
     name += '.txt';
   }

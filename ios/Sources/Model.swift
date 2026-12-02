@@ -453,7 +453,8 @@ final class Store: ObservableObject {
                 parts.append(clean(e.note))
                 let line = parts.joined(separator: "  ").trimmingCharacters(in: .whitespaces)
                 // slates stand out in the full log: a separator line above and below
-                if e.isSlate && exportFilter == "all" { lines += [String(repeating: "=", count: 60), line, String(repeating: "=", count: 60)] }
+                let sep = String(repeating: "=", count: 60)
+                if e.isSlate && exportFilter == "all" { if lines.last != sep { lines.append(sep) }; lines += [line, sep] }
                 else { lines.append(line) }
             }
             text = lines.joined(separator: "\n") + "\n"

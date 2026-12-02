@@ -104,3 +104,7 @@ svg.ico{width:1.1em;height:1.1em;vertical-align:-0.18em;margin-right:.35em;flex:
 .row.slate .rlab{color:#ffd60a;font-weight:900;letter-spacing:.06em}
 .row.slate .rnote{text-transform:uppercase;font-weight:800;color:#fff}
 .expflt{font-size:11px;padding:2px 4px;border-radius:8px;background:#2a2f39;color:#fff;border:1px solid #3a404c;margin-left:4px;max-width:44vw}
+
+.listhead{flex-wrap:wrap;row-gap:6px}
+.listhead > span:first-child{white-space:nowrap}
+.listhead .exp{white-space:nowrap;margin-left:auto}

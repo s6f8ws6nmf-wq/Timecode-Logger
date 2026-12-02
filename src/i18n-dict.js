@@ -424,6 +424,7 @@
     'Čo exportovať': 'What to export',
     'Všetko': 'Everything',
     'Iba klapky': 'Only slates',
+    'Bez klapiek': 'Without slates',
     'Iba logy bez klapiek': 'Only log entries without slates',
     'Klapka': 'Slate',
     'KLAPKA': 'SLATE',

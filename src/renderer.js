@@ -371,7 +371,7 @@ function buildTxt() {
     parts.push(expNote(e));
     const line = parts.join('  ').trimEnd();
     // slates stand out in the full log: a separator line above and below
-    if (isSlate(e) && exportFilter === 'all') lines.push('='.repeat(60), line, '='.repeat(60));
+    if (isSlate(e) && exportFilter === 'all') { if (lines[lines.length - 1] !== '='.repeat(60)) lines.push('='.repeat(60)); lines.push(line, '='.repeat(60)); }
     else lines.push(line);
   });
   return lines.join('\n') + '\n';
