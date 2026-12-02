@@ -42,7 +42,8 @@ Cieľový Mac používateľa: 12" MacBook (Intel Core M, macOS 11.7 Big Sur) –
 - `electron-packager` beží len v `scripts/pack.js`; po zmenách HTML skontroluj, že prvky sú pred `<script>`.
 
 ## Úskalia
-- Klapka: `src/mobile/slate.js` (Mac + web, `Slate.host`), iOS `Slate.swift`; 3× záblesk+1000 Hz na celých TC sekundách, klapka o 3 s, zápis KLAPKA.
+- Klapka: `src/mobile/slate.js` (Mac + web, `Slate.host`), iOS `Slate.swift`; 3× záblesk+1000 Hz na celých TC sekundách, klapka o 3 s, zápis KLAPKA (poznámka VEĽKÝMI).
+  Export filter všetko/iba klapky/bez klapiek (Mac `exportFilter`+menu Export, web `select.expflt`, iOS `store.exportFilter`); v TXT klapka medzi čiarami `=`.
 - Kamera TC (Mac): náhľad nezrkadlený, OCR = Apple Vision (`tcl-speech --ocr`, skúsi aj zrkadlový obraz), záloha Tesseract.
 - Big Sur: binárky s `minos 11.0`, whisper bez BLAS, cloudflared 2026.3.0 z Go 1.24.
 - Mac s 12" displejom: okno musí fungovať od ~560 px (Split View), horná časť kompaktná; log musí byť dobre vidieť.
