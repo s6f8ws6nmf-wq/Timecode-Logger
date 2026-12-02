@@ -213,18 +213,16 @@ final class SlateRunner: NSObject, ObservableObject {
         let sr = 48000.0
         let n = Int(sr * (3 * secT + 0.6))
         var s = [Float](repeating: 0, count: n)
-        let ramp = Int(sr * 0.001)
-        for k in 0..<3 {
+        // as loud as digital audio allows: full-scale square waves (sharp edges, no fade)
+        func sq(_ i: Int, _ hz: Double) -> Float { Int(Double(i) * 2 * hz / sr) % 2 == 0 ? 1 : -1 }
+        for k in 0..<3 {                                              // beeps: exactly 1 frame of 1000 Hz
             let s0 = Int((Double(k) * secT * sr).rounded()), len = Int((frameS * sr).rounded())
-            for i in 0..<len where s0 + i < n {
-                let env = Float(min(1.0, Double(i) / Double(ramp), Double(len - i) / Double(ramp)))
-                s[s0 + i] = 0.9 * env * Float(sin(2 * Double.pi * 1000 * Double(i) / sr))
-            }
+            for i in 0..<len where s0 + i < n { s[s0 + i] = sq(i, 1000) }
         }
-        // sync mark: exactly one frame of a full-level 2 kHz square wave – vertical edge on the clap frame, no tail,
-        // so the waveform shows one unmistakable block where the screen turns white (like a 2-pop)
-        let c0 = Int((3 * secT * sr).rounded()), cn = Int((frameS * sr).rounded())
-        for i in 0..<cn where c0 + i < n { s[c0 + i] = (Int(Double(i) * 2 * 2000 / sr) % 2 == 0) ? 0.98 : -0.98 }
+        // clap: full-scale 3 kHz square (where a phone speaker is loudest), 3 frames long;
+        // its first sample is the sync point – exactly where the screen turns white
+        let c0 = Int((3 * secT * sr).rounded()), cn = Int((3 * frameS * sr).rounded())
+        for i in 0..<cn where c0 + i < n { s[c0 + i] = sq(i, 3000) }
         var d = Data()
         func u32(_ v: UInt32) { var x = v.littleEndian; d.append(Data(bytes: &x, count: 4)) }
         func u16(_ v: UInt16) { var x = v.littleEndian; d.append(Data(bytes: &x, count: 2)) }

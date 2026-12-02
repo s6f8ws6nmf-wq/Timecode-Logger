@@ -141,17 +141,16 @@
   function render(ac, secT, frameS) {
     const sr = ac.sampleRate, len = Math.ceil(sr * (3 * secT + 0.6));
     const buf = ac.createBuffer(1, len, sr), d = buf.getChannelData(0);
-    for (let k = 0; k < 3; k++) {                                   // 1 frame of 1000 Hz
-      const s0 = Math.round(k * secT * sr), n = Math.round(frameS * sr), ramp = Math.round(sr * 0.001);
-      for (let i = 0; i < n; i++) {
-        const env = Math.min(1, i / ramp, (n - i) / ramp);
-        d[s0 + i] = 0.9 * env * Math.sin(2 * Math.PI * 1000 * i / sr);
-      }
+    // as loud as digital audio allows: full-scale square waves (sharp edges, no fade)
+    const sq = (i, hz) => (Math.floor(i * 2 * hz / sr) % 2 === 0 ? 1 : -1);
+    for (let k = 0; k < 3; k++) {                                   // beeps: exactly 1 frame of 1000 Hz
+      const s0 = Math.round(k * secT * sr), n = Math.round(frameS * sr);
+      for (let i = 0; i < n; i++) d[s0 + i] = sq(i, 1000);
     }
-    // sync mark: exactly one frame of a full-level 2 kHz square wave – vertical edge on the clap frame, no tail,
-    // so the waveform shows one unmistakable block where the screen turns white (like a 2-pop)
-    const c0 = Math.round(3 * secT * sr), cn = Math.round(frameS * sr);
-    for (let i = 0; i < cn && c0 + i < len; i++) d[c0 + i] = (Math.floor(i * 2 * 2000 / sr) % 2 === 0) ? 0.98 : -0.98;
+    // clap: full-scale 3 kHz square (where a phone speaker is loudest), 3 frames long;
+    // its first sample is the sync point – exactly where the screen turns white
+    const c0 = Math.round(3 * secT * sr), cn = Math.round(3 * frameS * sr);
+    for (let i = 0; i < cn && c0 + i < len; i++) d[c0 + i] = sq(i, 3000);
     return buf;
   }
 

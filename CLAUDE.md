@@ -42,7 +42,7 @@ Cieľový Mac používateľa: 12" MacBook (Intel Core M, macOS 11.7 Big Sur) –
 - `electron-packager` beží len v `scripts/pack.js`; po zmenách HTML skontroluj, že prvky sú pred `<script>`.
 
 ## Úskalia
-- Klapka: `src/mobile/slate.js` (Mac + web, `Slate.host`), iOS `Slate.swift`; 3× záblesk+1000 Hz na celých TC sekundách, klapka o 3 s, zápis KLAPKA (poznámka VEĽKÝMI). Zvuk klapky = presne 1 snímka 2 kHz štvorec plnou hlasitosťou (sync ako 2-pop), nie „tlesk“.
+- Klapka: `src/mobile/slate.js` (Mac + web, `Slate.host`), iOS `Slate.swift`; 3× záblesk+1000 Hz na celých TC sekundách, klapka o 3 s, zápis KLAPKA (poznámka VEĽKÝMI). Zvuky = štvorec plnou úrovňou: pípnutia 1 snímka 1 kHz, klapka 3 snímky 3 kHz (sync = prvá vzorka), nie „tlesk“. Používateľ chce maximálnu hlasitosť.
   Export filter všetko/iba klapky/bez klapiek (Mac `exportFilter`+menu Export, web `select.expflt`, iOS `store.exportFilter`); v TXT klapka medzi čiarami `=`.
 - Kamera TC (Mac): náhľad nezrkadlený, OCR = Apple Vision (`tcl-speech --ocr`, skúsi aj zrkadlový obraz), záloha Tesseract.
 - Big Sur: binárky s `minos 11.0`, whisper bez BLAS, cloudflared 2026.3.0 z Go 1.24.
