@@ -148,14 +148,10 @@
         d[s0 + i] = 0.9 * env * Math.sin(2 * Math.PI * 1000 * i / sr);
       }
     }
-    const c0 = Math.round(3 * secT * sr), cn = Math.round(sr * 0.4);   // clap: loud, sharp crack (driven into soft saturation)
-    let seed = 12345; const rnd = () => ((seed = (seed * 1103515245 + 12345) & 0x7fffffff) / 0x7fffffff) * 2 - 1;
-    for (let i = 0; i < cn && c0 + i < len; i++) {
-      const t = i / sr;
-      const v = rnd() * Math.exp(-t / 0.035) + Math.sin(2 * Math.PI * 1200 * t) * Math.exp(-t / 0.06) * 0.8
-        + Math.sin(2 * Math.PI * 2500 * t) * Math.exp(-t / 0.04) * 0.6 + Math.sin(2 * Math.PI * 500 * t) * Math.exp(-t / 0.08) * 0.7;
-      d[c0 + i] = Math.tanh(3 * v) * 0.98;
-    }
+    // sync mark: exactly one frame of a full-level 2 kHz square wave – vertical edge on the clap frame, no tail,
+    // so the waveform shows one unmistakable block where the screen turns white (like a 2-pop)
+    const c0 = Math.round(3 * secT * sr), cn = Math.round(frameS * sr);
+    for (let i = 0; i < cn && c0 + i < len; i++) d[c0 + i] = (Math.floor(i * 2 * 2000 / sr) % 2 === 0) ? 0.98 : -0.98;
     return buf;
   }
 

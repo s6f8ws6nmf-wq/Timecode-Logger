@@ -221,16 +221,10 @@ final class SlateRunner: NSObject, ObservableObject {
                 s[s0 + i] = 0.9 * env * Float(sin(2 * Double.pi * 1000 * Double(i) / sr))
             }
         }
-        let c0 = Int((3 * secT * sr).rounded()), cn = Int(sr * 0.4)   // loud, sharp crack (soft saturation)
-        var seed: UInt32 = 12345
-        for i in 0..<cn where c0 + i < n {
-            seed = seed &* 1103515245 &+ 12345
-            let r = Double(seed & 0x7fffffff) / Double(0x7fffffff) * 2 - 1
-            let t = Double(i) / sr
-            let v = r * exp(-t / 0.035) + sin(2 * .pi * 1200 * t) * exp(-t / 0.06) * 0.8
-                + sin(2 * .pi * 2500 * t) * exp(-t / 0.04) * 0.6 + sin(2 * .pi * 500 * t) * exp(-t / 0.08) * 0.7
-            s[c0 + i] = Float(tanh(3 * v) * 0.98)
-        }
+        // sync mark: exactly one frame of a full-level 2 kHz square wave – vertical edge on the clap frame, no tail,
+        // so the waveform shows one unmistakable block where the screen turns white (like a 2-pop)
+        let c0 = Int((3 * secT * sr).rounded()), cn = Int((frameS * sr).rounded())
+        for i in 0..<cn where c0 + i < n { s[c0 + i] = (Int(Double(i) * 2 * 2000 / sr) % 2 == 0) ? 0.98 : -0.98 }
         var d = Data()
         func u32(_ v: UInt32) { var x = v.littleEndian; d.append(Data(bytes: &x, count: 4)) }
         func u16(_ v: UInt16) { var x = v.littleEndian; d.append(Data(bytes: &x, count: 2)) }
