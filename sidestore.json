@@ -1,0 +1,47 @@
+{
+  "name": "Timecode Logger",
+  "identifier": "sk.timecodelogger.source",
+  "subtitle": "TC Logger pre iPhone",
+  "description": "Spoločník k aplikácii Timecode Logger na Macu: zapisovanie timecodu s poznámkami, rýchle tlačidlá, digitálna klapka, knižnice v iPhone (aj bez Macu) so synchronizáciou s Macom, exporty pre strih.",
+  "iconURL": "https://raw.githubusercontent.com/s6f8ws6nmf-wq/Timecode-Logger/main/ios/Resources/Assets.xcassets/AppIcon.appiconset/icon-1024.png",
+  "tintColor": "#3DFF8A",
+  "website": "https://github.com/s6f8ws6nmf-wq/Timecode-Logger",
+  "apps": [
+    {
+      "name": "TC Logger",
+      "bundleIdentifier": "sk.timecodelogger.companion",
+      "developerName": "CREATIVISION s. r. o.",
+      "subtitle": "Timecode, poznámky a klapka",
+      "localizedDescription": "Spoločník k aplikácii Timecode Logger na Macu: zapisovanie timecodu s poznámkami, rýchle tlačidlá, digitálna klapka, knižnice v iPhone (aj bez Macu) so synchronizáciou s Macom, exporty pre strih.",
+      "iconURL": "https://raw.githubusercontent.com/s6f8ws6nmf-wq/Timecode-Logger/main/ios/Resources/Assets.xcassets/AppIcon.appiconset/icon-1024.png",
+      "tintColor": "#3DFF8A",
+      "category": "utilities",
+      "version": "1.31",
+      "buildVersion": "24",
+      "versionDate": "2026-12-02T22:58:08Z",
+      "versionDescription": "• Automatické aktualizácie: appka sama zistí novú verziu a nainštaluje ju cez SideStore\n• Knižnice v iPhone fungujú aj bez Macu a synchronizujú sa s Macom",
+      "downloadURL": "https://media.githubusercontent.com/media/s6f8ws6nmf-wq/Timecode-Logger/main/download/TCLogger.ipa?v=1.31.24",
+      "size": 1427039,
+      "minOSVersion": "16.0",
+      "versions": [
+        {
+          "version": "1.31",
+          "buildVersion": "24",
+          "date": "2026-12-02T22:58:08Z",
+          "localizedDescription": "• Automatické aktualizácie: appka sama zistí novú verziu a nainštaluje ju cez SideStore\n• Knižnice v iPhone fungujú aj bez Macu a synchronizujú sa s Macom",
+          "downloadURL": "https://media.githubusercontent.com/media/s6f8ws6nmf-wq/Timecode-Logger/main/download/TCLogger.ipa?v=1.31.24",
+          "size": 1427039,
+          "minOSVersion": "16.0"
+        }
+      ],
+      "appPermissions": {
+        "entitlements": [],
+        "privacy": {
+          "NSCameraUsageDescription": "Fotoaparát slúži na naskenovanie QR kódu z Macu a na prečítanie timecodu z displeja.",
+          "NSLocalNetworkUsageDescription": "TC Logger sa pripája k aplikácii Timecode Logger na Macu vo vašej lokálnej sieti."
+        }
+      }
+    }
+  ],
+  "news": []
+}
