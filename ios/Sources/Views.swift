@@ -186,7 +186,7 @@ struct MainView: View {
                     let s = SlateSettings.load()
                     if s.logRightAway {                       // KLAPKA into the log now (TC of the tap), cameras afterwards
                         let tc = TC.string(store.currentFrames())
-                        let uid = store.log(label: L("KLAPKA"), note: s.note, tc: tc)
+                        let uid = store.log(label: L("KLAPKA"), note: s.noteApprox, tc: tc)
                         slateLogged = SlateLogged(id: uid, tc: tc)
                     } else { showSlateSetup = true }
                 } label: {

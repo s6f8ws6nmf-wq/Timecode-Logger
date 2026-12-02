@@ -79,7 +79,7 @@ struct SlateSetupView: View {
     @EnvironmentObject var store: Store
     @Environment(\.dismiss) private var dismiss
     @State private var s = SlateSettings.load()
-    @State private var approx = false      // ticked: the slate was not synchronised
+    @State private var approx = true       // ticked by default: the slate was not synchronised (can be unticked)
     var logged: SlateLogged?
     var onGo: () -> Void
     init(logged: SlateLogged? = nil, onGo: @escaping () -> Void = {}) { self.logged = logged; self.onGo = onGo }

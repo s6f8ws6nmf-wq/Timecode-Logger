@@ -104,7 +104,7 @@
     S = load();
     if (mode() === 'log' && Slate.host && Slate.host.log) {
       const tc = Slate.host.tc(Math.floor(Slate.host.exactFrames()));
-      const uid = Slate.host.log(tc, slateLabel(), noteFor(S, false));
+      const uid = Slate.host.log(tc, slateLabel(), noteFor(S, true));      // approximate by default (can be unticked)
       return setup({ uid, tc });
     }
     setup(null);
@@ -114,7 +114,7 @@
     const back = document.createElement('div'); back.className = 'sl-back'; back.id = 'slSetup';
     back.innerHTML = `<div class="sl-box">
       <h3>${icon()}${logged ? `Klapka zapísaná <span class="sl-tcin">${esc(logged.tc)}</span>` : 'Klapka'}</h3>
-      ${logged ? '<label class="sl-approx"><input type="checkbox" data-k="approx"> Približná klapka – bez syncu</label>' : ''}
+      ${logged ? '<label class="sl-approx"><input type="checkbox" data-k="approx" checked> Približná klapka – bez syncu</label>' : ''}
       <h4>Zvuk – číslo take</h4>
       <div class="sl-row"><label><input type="checkbox" data-k="a"> Zvuk A</label><div class="sl-take"><button data-d="a:-1">−</button><input data-t="a" inputmode="numeric"><button data-d="a:1">+</button></div></div>
       <div class="sl-row"><label><input type="checkbox" data-k="b"> Zvuk B</label><div class="sl-take"><button data-d="b:-1">−</button><input data-t="b" inputmode="numeric"><button data-d="b:1">+</button></div></div>
