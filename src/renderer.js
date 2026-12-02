@@ -339,6 +339,16 @@ function libraryData() {
   lib.current = { seq: curSeqId, day: curDayId };
   return lib;
 }
+// export filter: everything / only slates (KLAPKA) / only log entries without slates
+const isSlate = (e) => /^(KLAPKA|SLATE)$/i.test(String((e && e.label) || '').trim());
+let exportFilter = (() => { try { return localStorage.getItem('exportFilter') || 'all'; } catch (_) { return 'all'; } })();
+function setExportFilter(f) { exportFilter = ['all', 'slates', 'logs'].includes(f) ? f : 'all'; try { localStorage.setItem('exportFilter', exportFilter); } catch (_) {} }
+function expList(list) {
+  list = list || entries;
+  return exportFilter === 'slates' ? list.filter(isSlate) : exportFilter === 'logs' ? list.filter((e) => !isSlate(e)) : list;
+}
+const expSuffix = () => (exportFilter === 'slates' ? '_KLAPKY' : exportFilter === 'logs' ? '_BEZ-KLAPIEK' : '');
+const expNote = (e) => (isSlate(e) ? String(e.note || '').toUpperCase() : e.note);
 function buildTxt() {
   const now = new Date();
   const d = `${now.getDate()}.${now.getMonth() + 1}.${now.getFullYear()}`;
@@ -349,15 +359,20 @@ function buildTxt() {
     `Výrobný deň: ${shootDay()}`,
     `Export: ${d} ${pad(now.getHours())}:${pad(now.getMinutes())}`,
     `Timecode: ${RATE.label}`,
-    `Počet záznamov: ${entries.length}`,
+    ...(exportFilter !== 'all' ? [`Obsah: ${exportFilter === 'slates' ? 'iba klapky' : 'iba logy bez klapiek'}`] : []),
+    `Počet záznamov: ${expList().length}`,
     '-'.repeat(60)
   ];
-  const w = Math.max(0, ...entries.map((e) => (e.label || '').length));
-  entries.forEach((e, i) => {
+  const list = expList();
+  const w = Math.max(0, ...list.map((e) => (e.label || '').length));
+  list.forEach((e, i) => {
     const parts = [String(i + 1).padStart(3, '0'), e.tc];
     if (w) parts.push((e.label || '').padEnd(w));
-    parts.push(e.note);
-    lines.push(parts.join('  ').trimEnd());
+    parts.push(expNote(e));
+    const line = parts.join('  ').trimEnd();
+    // slates stand out in the full log: a separator line above and below
+    if (isSlate(e) && exportFilter === 'all') lines.push('='.repeat(60), line, '='.repeat(60));
+    else lines.push(line);
   });
   return lines.join('\n') + '\n';
 }
@@ -385,7 +400,8 @@ async function save() {
 }
 async function exportTxt() {
   document.activeElement && document.activeElement.blur();
-  const r = await window.api.exportTxt({ text: buildTxt(), suggestedName: exportBase() });
+  if (!expList().length) { status('Žiadne záznamy na export.'); return; }
+  const r = await window.api.exportTxt({ text: buildTxt(), suggestedName: exportBase() + expSuffix() });
   if (r.ok) status('Exportované: ' + r.filePath);
 }
 // Avid Media Composer marker list (Tools/Markers > Import Markers):
@@ -397,15 +413,15 @@ function avidColor(label) {
 }
 function buildAvid() {
   const clean = (s) => String(s || '').replace(/[\t\r\n]+/g, ' ').trim();
-  return entries.map((e) => {
-    const comment = [clean(e.label), clean(e.note)].filter(Boolean).join(' - ') || clean(e.tc);
+  return expList().map((e) => {
+    const comment = [clean(e.label), clean(expNote(e))].filter(Boolean).join(' - ') || clean(e.tc);
     return ['TCLogger', e.tc, 'V1', avidColor(e.label), comment, '1'].join('\t');
   }).join('\n') + '\n';
 }
 async function exportAvid() {
   document.activeElement && document.activeElement.blur();
-  if (!entries.length) { status('Žiadne záznamy na export.'); return; }
-  const r = await window.api.exportTxt({ text: buildAvid(), suggestedName: exportBase(), title: 'Exportovať Avid markery' });
+  if (!expList().length) { status('Žiadne záznamy na export.'); return; }
+  const r = await window.api.exportTxt({ text: buildAvid(), suggestedName: exportBase() + expSuffix(), title: 'Exportovať Avid markery' });
   if (r.ok) status('Avid markery exportované: ' + r.filePath);
 }
 
@@ -413,7 +429,7 @@ async function exportAvid() {
 const xmlEsc = (s) => String(s || '').replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;');
 const oneLine = (s) => String(s || '').replace(/[\t\r\n]+/g, ' ').trim();
 function sortedEntries() {
-  return entries.map((e) => ({ ...e, f: parseTc(e.tc) ?? 0 })).sort((a, b) => a.f - b.f);
+  return expList().map((e) => ({ ...e, note: expNote(e), f: parseTc(e.tc) ?? 0 })).sort((a, b) => a.f - b.f);
 }
 function buildPremiere() {
   const list = sortedEntries();
@@ -487,12 +503,12 @@ function buildResolve() {
 
 async function exportMarkers(kind) {
   document.activeElement && document.activeElement.blur();
-  if (!entries.length) { status('Žiadne záznamy na export.'); return; }
+  if (!expList().length) { status('Žiadne záznamy na export.'); return; }
   const cfg = {
     premiere: { text: buildPremiere, ext: 'xml', filterName: 'Premiere Pro XML', suffix: 'Premiere markers', title: 'Exportovať markery pre Premiere Pro', label: 'Premiere Pro' },
     resolve: { text: buildResolve, ext: 'edl', filterName: 'EDL', suffix: 'Resolve markers', title: 'Exportovať markery pre DaVinci Resolve', label: 'DaVinci Resolve' }
   }[kind];
-  const r = await window.api.exportTxt({ text: cfg.text(), suggestedName: exportBase(), title: cfg.title, ext: cfg.ext, filterName: cfg.filterName });
+  const r = await window.api.exportTxt({ text: cfg.text(), suggestedName: exportBase() + expSuffix(), title: cfg.title, ext: cfg.ext, filterName: cfg.filterName });
   if (r.ok) status(`Markery pre ${cfg.label} exportované: ${r.filePath}`);
 }
 const exportPremiere = () => exportMarkers('premiere');
@@ -724,11 +740,11 @@ function withDay(seqId, dayId, fn) {
   }
 }
 const EXPORT_KINDS = {
-  txt: { build: () => buildTxt(), suffix: '', ext: 'txt', has: () => entries.length },
+  txt: { build: () => buildTxt(), suffix: '', ext: 'txt', has: () => expList().length },
   transcript: { build: () => buildTranscriptTxt(), suffix: '_PREPIS', ext: 'txt', has: () => transcript.length },
-  avid: { build: () => buildAvid(), suffix: '_AVID', ext: 'txt', has: () => entries.length },
-  premiere: { build: () => buildPremiere(), suffix: '_PREMIERE', ext: 'xml', has: () => entries.length },
-  resolve: { build: () => buildResolve(), suffix: '_RESOLVE', ext: 'edl', has: () => entries.length }
+  avid: { build: () => buildAvid(), suffix: '_AVID', ext: 'txt', has: () => expList().length },
+  premiere: { build: () => buildPremiere(), suffix: '_PREMIERE', ext: 'xml', has: () => expList().length },
+  resolve: { build: () => buildResolve(), suffix: '_RESOLVE', ext: 'edl', has: () => expList().length }
 };
 async function exportMany(scope, kind) {
   if (!lib) return;
@@ -739,7 +755,7 @@ async function exportMany(scope, kind) {
   for (const q of seqs) for (const d of q.days) {
     withDay(q.id, d.id, () => {
       if (!k.has()) return;
-      const name = safeFileName(exportBase()) + k.suffix + '.' + k.ext;
+      const name = safeFileName(exportBase()) + (kind === 'transcript' ? '' : expSuffix()) + k.suffix + '.' + k.ext;
       files.push({ path: scope === 'lib' ? safeFileName(q.name) + '/' + name : name, text: k.build() });
     });
   }
@@ -1128,7 +1144,9 @@ $('btnImport').addEventListener('click', () => importTxt());
 $('btnMarkers').addEventListener('click', async () => {
   if (!lib) { showWelcome(); return; }
   const r = $('btnMarkers').getBoundingClientRect();
-  const choice = await window.api.markerMenu({ x: r.left, y: r.bottom + 4, day: shootDay(), seq: sequenceName() });
+  let choice;
+  // choosing what to include re-opens the menu with the new choice ticked
+  while ((choice = await window.api.markerMenu({ x: r.left, y: r.bottom + 4, day: shootDay(), seq: sequenceName(), filter: exportFilter })) && choice.startsWith('filter:')) setExportFilter(choice.slice(7));
   runExport(choice);
 });
 function runExport(choice) {

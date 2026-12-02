@@ -99,3 +99,8 @@ svg.ico{width:1.1em;height:1.1em;vertical-align:-0.18em;margin-right:.35em;flex:
 .slatebtn{flex:none;width:76px;height:76px;padding:0;display:flex;align-items:center;justify-content:center;background:#f2f2f2;color:#111;border-radius:14px;border:none}
 .slatebtn svg.ico{width:40px;height:40px;margin:0;stroke-width:1.6}
 .row.slate{background:rgba(255,255,255,.07)}
+
+.row.slate{background:rgba(255,214,10,.13);border:2px solid #ffd60a}
+.row.slate .rlab{color:#ffd60a;font-weight:900;letter-spacing:.06em}
+.row.slate .rnote{text-transform:uppercase;font-weight:800;color:#fff}
+.expflt{font-size:11px;padding:2px 4px;border-radius:8px;background:#2a2f39;color:#fff;border:1px solid #3a404c;margin-left:4px;max-width:44vw}

@@ -241,6 +241,9 @@ struct MainView: View {
             }
             Menu {
                 Menu {
+                    Picker(LK("Čo exportovať"), selection: $store.exportFilter) {
+                        Text(LK("Všetko")).tag("all"); Text(LK("Iba klapky")).tag("slates"); Text(LK("Iba logy bez klapiek")).tag("logs")
+                    }
                     Button(LK("Poznámky (TXT)")) { share("txt") }
                     Button(LK("Avid markery (TXT)")) { share("avid") }
                     Button(LK("Tabuľka (CSV / Excel)")) { share("csv") }
@@ -258,7 +261,7 @@ struct MainView: View {
     }
 
     private func share(_ kind: String) {
-        if let u = store.exportFile(kind) { shareURL = ShareItem(url: u) }
+        if let u = store.exportFile(kind) { shareURL = ShareItem(url: u) } else { tcError = L("Žiadne zápisy na export.") }
     }
 
     private func pill(_ t: String, on: Bool, icon: String) -> some View {
@@ -374,16 +377,18 @@ struct Row: View {
                 Text(e.tc).font(.system(size: 17, weight: .semibold, design: .monospaced)).foregroundColor(.tcGreen)
                 Image(systemName: "pencil").font(.caption).foregroundColor(.secondary)
                 Spacer()
-                Text(e.label).font(.subheadline.bold()).foregroundColor(.tag)
+                if e.isSlate { Image(systemName: "movieclapper.fill").foregroundColor(.tag) }
+                Text(e.label).font(e.isSlate ? .headline.weight(.black) : .subheadline.bold()).foregroundColor(.tag)
             }
-            Text(e.note.isEmpty ? L("ťuknite pre poznámku") : e.note)
-                .font(.body).foregroundColor(e.note.isEmpty ? .secondary : .primary).italic(e.note.isEmpty)
+            Text(e.note.isEmpty ? L("ťuknite pre poznámku") : (e.isSlate ? e.note.uppercased() : e.note))
+                .font(e.isSlate ? .body.weight(.heavy) : .body).foregroundColor(e.note.isEmpty ? .secondary : .primary).italic(e.note.isEmpty)
                 .frame(maxWidth: .infinity, alignment: .leading)
             if let s = status { Label(L(s.1), systemImage: s.0).font(.caption2).foregroundColor(e.delivery == "pending" ? .orange : .secondary) }
         }
         .padding(.horizontal, 12).padding(.vertical, 9)
-        .background(Color.panel)
+        .background(e.isSlate ? Color.tag.opacity(0.16) : Color.panel)
         .clipShape(RoundedRectangle(cornerRadius: 12))
+        .overlay(RoundedRectangle(cornerRadius: 12).stroke(e.isSlate ? Color.tag : .clear, lineWidth: 2))
         .overlay(RoundedRectangle(cornerRadius: 12).stroke(e.delivery == "pending" ? Color.orange : .clear, style: StrokeStyle(lineWidth: 1, dash: [4])))
     }
     private var status: (String, String)? {

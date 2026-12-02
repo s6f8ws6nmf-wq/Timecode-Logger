@@ -43,7 +43,7 @@ struct SlateSettings: Codable, Equatable {
         if aOn { p.append(L("Zvuk A") + ": take \(aTake)") }
         if bOn { p.append(L("Zvuk B") + ": take \(bTake)") }
         if !camsOn.isEmpty { p.append(L("Kamery") + ": " + camsOn.joined(separator: ", ")) }
-        return p.joined(separator: " · ")
+        return p.joined(separator: " · ").uppercased()
     }
 }
 

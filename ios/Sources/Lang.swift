@@ -8,6 +8,10 @@ func L(_ s: String) -> String { Lang.en ? (EN[s] ?? s) : s }
 func LK(_ s: String) -> LocalizedStringKey { LocalizedStringKey(L(s)) }
 
 let EN: [String: String] = [
+    "Čo exportovať": "What to export",
+    "Všetko": "Everything",
+    "Iba klapky": "Only slates",
+    "Iba logy bez klapiek": "Only log entries without slates",
     "ZVUK A": "SOUND A",
     "ZVUK B": "SOUND B",
     "Zvuk A": "Sound A",

@@ -17,6 +17,7 @@ struct Entry: Codable, Identifiable, Equatable {
     /// phone side only: connection id + project name this entry belongs to
     var ctx: String?
     var id: String { uid }
+    var isSlate: Bool { ["KLAPKA", "SLATE"].contains(label.trimmingCharacters(in: .whitespaces).uppercased()) }
 }
 
 struct Op: Codable, Equatable {
@@ -188,6 +189,8 @@ final class Store: ObservableObject {
     @Published var myName: String = "" { didSet { save("myName", myName) } }
     @Published var lang: String = (Lang.en ? "en" : "sk") { didSet { Lang.en = lang == "en"; UserDefaults.standard.set(lang, forKey: "tcl.lang") } }
     @Published var keepAwake = true { didSet { UIApplication.shared.isIdleTimerDisabled = keepAwake; save("keepAwake", keepAwake) } }
+    /// what the exports contain: "all", "slates" (only KLAPKA) or "logs" (without slates)
+    @Published var exportFilter: String = UserDefaults.standard.string(forKey: "tcl.expflt") ?? "all" { didSet { UserDefaults.standard.set(exportFilter, forKey: "tcl.expflt") } }
 
     var active: Connection? { connections.first { $0.id == activeId } }
     /// entries of the phone belong to one connection + one sequence open on the Mac
@@ -412,8 +415,11 @@ final class Store: ObservableObject {
     func exportFile(_ kind: String, entries given: [Entry]? = nil, project pj: String? = nil, sequence sq: String? = nil, day dy: String? = nil, date dt: String? = nil) -> URL? {
         let project = pj ?? self.project, sequence = sq ?? self.sequence, day = dy ?? self.day, date = dt ?? self.date
         let list = (given ?? allEntries).sorted { TC.frames($0.tc) < TC.frames($1.tc) }
+            .filter { exportFilter == "slates" ? $0.isSlate : exportFilter == "logs" ? !$0.isSlate : true }
+            .map { e -> Entry in var x = e; if x.isSlate { x.note = x.note.uppercased() }; return x }
+        if list.isEmpty { return nil }
         let clean = { (s: String) in s.replacingOccurrences(of: "\t", with: " ").replacingOccurrences(of: "\n", with: " ").trimmingCharacters(in: .whitespaces) }
-        var text = "", name = Store.exportBase(sequence, day, project), ext = "txt"
+        var text = "", name = Store.exportBase(sequence, day, project) + (exportFilter == "slates" ? "_KLAPKY" : exportFilter == "logs" ? "_BEZ-KLAPIEK" : ""), ext = "txt"
         switch kind {
         case "avid":
             let colors = ["red", "green", "blue", "cyan", "magenta", "yellow", "white", "black"]
@@ -445,7 +451,10 @@ final class Store: ObservableObject {
                 var parts = [String(format: "%03d", i + 1), e.tc]
                 if w > 0 { parts.append(e.label.padding(toLength: w, withPad: " ", startingAt: 0)) }
                 parts.append(clean(e.note))
-                lines.append(parts.joined(separator: "  ").trimmingCharacters(in: .whitespaces))
+                let line = parts.joined(separator: "  ").trimmingCharacters(in: .whitespaces)
+                // slates stand out in the full log: a separator line above and below
+                if e.isSlate && exportFilter == "all" { lines += [String(repeating: "=", count: 60), line, String(repeating: "=", count: 60)] }
+                else { lines.append(line) }
             }
             text = lines.joined(separator: "\n") + "\n"
         }

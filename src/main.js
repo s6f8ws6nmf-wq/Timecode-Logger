@@ -342,10 +342,14 @@ const EXPORT_FORMATS = [
   ['avid', 'Markery: Avid Media Composer (.txt)'], ['premiere', 'Markery: Adobe Premiere Pro (.xml)'], ['resolve', 'Markery: DaVinci Resolve (.edl)']
 ];
 const exportItems = (scope, pick) => EXPORT_FORMATS.map((f) => (f ? { label: f[1], click: () => pick(scope + ':' + f[0]) } : { type: 'separator' }));
-ipcMain.handle('marker-menu', (_e, { x, y, day, seq }) => new Promise((resolve) => {
+ipcMain.handle('marker-menu', (_e, { x, y, day, seq, filter }) => new Promise((resolve) => {
   let picked = null;
   const pick = (v) => { picked = v; };
+  const flt = (id, label) => ({ label, type: 'radio', checked: (filter || 'all') === id, click: () => pick('filter:' + id) });
   const m = Menu.buildFromTemplate(trMenu([
+    { label: 'Čo exportovať', enabled: false },
+    flt('all', 'Všetko'), flt('slates', 'Iba klapky'), flt('logs', 'Iba logy bez klapiek'),
+    { type: 'separator' },
     { label: `Tento deň${day ? ' (' + day + ')' : ''}`, enabled: false },
     ...exportItems('day', pick),
     { type: 'separator' },

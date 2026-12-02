@@ -216,7 +216,7 @@ function renderList() {
   }
   for (const e of list.slice(0, 300)) {
     const row = document.createElement('div');
-    row.className = 'row' + (e.pending ? ' pending' : '') + (e.uid === lastNewUid ? ' new' : '');
+    row.className = 'row' + (e.pending ? ' pending' : '') + (e.uid === lastNewUid ? ' new' : '') + (isSlate(e) ? ' slate' : '');
     const a = document.createElement('div'); a.className = 'rtc'; a.textContent = e.tc;
     const b = document.createElement('div'); b.className = 'rlab'; b.textContent = e.label || '';
     const c = document.createElement('div'); c.className = 'rnote' + (e.note ? '' : ' empty'); c.textContent = e.note || 'ťuknite pre poznámku';
@@ -282,12 +282,29 @@ document.querySelectorAll('.nudges button').forEach((b) => b.addEventListener('c
 $('sheet').addEventListener('click', (ev) => { if (ev.target.id === 'sheet') $('sheetSave').click(); });
 
 // ---------- export (same formats as the Mac app) ----------
-function exportFile(kind, entriesIn, meta) { shareFiles([buildExport(kind, entriesIn, meta)]); }
+// what to export: everything / only slates (KLAPKA) / only log entries without slates
+function isSlate(e) { return /^(KLAPKA|SLATE)$/i.test(String((e && e.label) || '').trim()); }
+let expFlt = store.get('tcl_expflt', 'all');
+function fltOptions() {
+  return [['all', 'Všetko'], ['slates', 'Iba klapky'], ['logs', 'Iba logy bez klapiek']]
+    .map(([v, t]) => `<option value="${v}"${v === expFlt ? ' selected' : ''}>${T(t)}</option>`).join('');
+}
+function bindFlt(root) {
+  (root || document).querySelectorAll('select.expflt').forEach((s) => {
+    s.innerHTML = fltOptions();
+    s.onchange = () => { expFlt = s.value; store.set('tcl_expflt', expFlt); document.querySelectorAll('select.expflt').forEach((x) => { x.value = expFlt; }); };
+  });
+}
+bindFlt();
+function exportFile(kind, entriesIn, meta) { const f = buildExport(kind, entriesIn, meta); if (f) shareFiles([f]); else alert(T('Žiadne zápisy na export.')); }
 function buildExport(kind, entriesIn, meta) {
   const P = meta || { project: state.project, sequence: state.sequence, day: state.day, date: state.date };
-  const list = (entriesIn || viewEntries()).slice().sort((a, b) => tcToFrames(a.tc) - tcToFrames(b.tc));
+  const list = (entriesIn || viewEntries()).slice().sort((a, b) => tcToFrames(a.tc) - tcToFrames(b.tc))
+    .filter((e) => (expFlt === 'slates' ? isSlate(e) : expFlt === 'logs' ? !isSlate(e) : true))
+    .map((e) => (isSlate(e) ? { ...e, note: String(e.note || '').toUpperCase() } : e));
+  if (!list.length) return null;
   const clean = (s) => String(s || '').replace(/[\t\r\n]+/g, ' ').trim();
-  const base = [P.sequence, P.day, P.project].filter(Boolean).join('_').replace(/[\/\\:*?"<>|]/g, '-') || 'TC Logger';
+  const base = ([P.sequence, P.day, P.project].filter(Boolean).join('_').replace(/[\/\\:*?"<>|]/g, '-') || 'TC Logger') + (expFlt === 'slates' ? '_KLAPKY' : expFlt === 'logs' ? '_BEZ-KLAPIEK' : '');
   let text, name = base, type = 'text/plain';
   if (kind === 'avid') {
     const colors = ['red', 'green', 'blue', 'cyan', 'magenta', 'yellow', 'white', 'black'];
@@ -305,7 +322,10 @@ function buildExport(kind, entriesIn, meta) {
     const w = Math.max(0, ...list.map((e) => (e.label || '').length));
     text = [...(P.date ? [`Dátum: ${fmtDate(P.date)}`] : []), `Knižnica: ${P.project || ''}`, `Sekvencia: ${P.sequence || ''}`, `Výrobný deň: ${P.day || ''}`,
       `Timecode: ${RATE_LABEL}`, `Počet záznamov: ${list.length}`, '-'.repeat(60),
-      ...list.map((e, i) => [String(i + 1).padStart(3, '0'), e.tc, ...(w ? [(e.label || '').padEnd(w)] : []), clean(e.note)].join('  ').trimEnd())].join('\n') + '\n';
+      ...list.flatMap((e, i) => {
+        const line = [String(i + 1).padStart(3, '0'), e.tc, ...(w ? [(e.label || '').padEnd(w)] : []), clean(e.note)].join('  ').trimEnd();
+        return isSlate(e) && expFlt === 'all' ? ['='.repeat(60), line, '='.repeat(60)] : [line];      // slates stand out
+      })].join('\n') + '\n';
     name += '.txt';
   }
   return new File([text], name, { type });
@@ -425,10 +445,11 @@ function pDays() {
   pLeaf = false;
   pShow(pSeq.name, `<div class="pmsg">${esc(pSeq.lib)} › ${esc(pSeq.name)}</div>` + pSeq.days.map((d) => `<button class="prow" data-id="${esc(d.id)}"><span class="pt">${esc(d.label)}</span>` +
       `<span class="ps">${esc(fmtDate(d.date))} · ${nEntries(d.count || 0)}</span>${d.id === pSeq.currentDay ? '<span class="pcur">NA MACU</span>' : ''}</button>`).join('') +
-    '<div class="pexp">Celá sekvencia (súbor za každý deň): <button data-k="txt">TXT</button><button data-k="avid">Avid</button><button data-k="csv">CSV</button></div>' +
+    '<div class="pexp">Celá sekvencia (súbor za každý deň): <select class="expflt"></select><button data-k="txt">TXT</button><button data-k="avid">Avid</button><button data-k="csv">CSV</button></div>' +
     '<div class="pmsg">Zapisuje sa vždy do dňa, ktorý je otvorený na Macu. Deň prepnete na Macu alebo v iPhone aplikácii.</div>', null);
   document.querySelectorAll('.prow').forEach((b) => b.addEventListener('click', () => pDay(pSeq.days.find((d) => d.id === b.dataset.id))));
   document.querySelectorAll('.pexp button').forEach((b) => b.addEventListener('click', () => exportSequence(b.dataset.k, b)));
+  bindFlt();
 }
 async function exportSequence(kind, btn) {
   const was = btn.textContent; btn.textContent = '…'; btn.disabled = true;
@@ -436,7 +457,7 @@ async function exportSequence(kind, btn) {
     const files = [];
     for (const d of pSeq.days) {
       const r = await papi(`/api/day/${pSeq.id}/${d.id}`);
-      if (r.entries.length) files.push(buildExport(kind, r.entries, dayMeta(d)));
+      const f = r.entries.length ? buildExport(kind, r.entries, dayMeta(d)) : null; if (f) files.push(f);
     }
     if (!files.length) alert(T('Žiadne zápisy na export.')); else shareFiles(files);
   } catch (err) { alert(err.message); }
@@ -450,11 +471,12 @@ async function pDay(d) {
     const list = r.entries.slice().sort((a, b) => tcToFrames(a.tc) - tcToFrames(b.tc));
     pShow(d.label, `<div class="pmsg">${esc(pSeq.name)} › ${esc(d.label)} · ${esc(fmtDate(d.date))}</div>` +
       (d.id === pSeq.currentDay ? '<div class="pmsg ok">✓ Tento deň je otvorený na Macu – sem idú nové zápisy</div>' : '') +
-      '<div class="pexp">Export dňa: <button data-k="txt">TXT</button><button data-k="avid">Avid</button><button data-k="csv">CSV</button></div>' +
+      '<div class="pexp">Export dňa: <select class="expflt"></select><button data-k="txt">TXT</button><button data-k="avid">Avid</button><button data-k="csv">CSV</button></div>' +
       `<div class="listhead"><span>Zápisy · ${nEntries(list.length)}</span></div>` +
-      (list.length ? list.map((e) => `<div class="row"><span class="rtc">${esc(e.tc)}</span><span class="rlab">${esc(e.label)}</span>` +
+      (list.length ? list.map((e) => `<div class="row${isSlate(e) ? ' slate' : ''}"><span class="rtc">${esc(e.tc)}</span><span class="rlab">${esc(e.label)}</span>` +
         (e.note ? `<span class="rnote">${esc(e.note)}</span>` : '') + (e.by ? `<span class="rsrc">${ico('phone')}${esc(e.by)}</span>` : '') + '</div>').join('') : '<div class="pmsg">Žiadne zápisy.</div>'), pSeq.name);
     document.querySelectorAll('.pexp button').forEach((b) => b.addEventListener('click', () => exportFile(b.dataset.k, list, dayMeta(d))));
+    bindFlt();
   } catch (err) { pShow(d.label, `<div class="pmsg err">${esc(err.message)}</div>`, pSeq.name); }
 }
 $('names').addEventListener('click', pLoad);

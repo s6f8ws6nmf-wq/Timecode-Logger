@@ -219,7 +219,7 @@
           el.classList.remove('flash'); el.classList.add('clap'); tcEl.textContent = clapTc;
           const parts = ['a', 'b'].filter((k) => S[k].on).map((k) => (en() ? 'Sound ' : 'Zvuk ') + k.toUpperCase() + ': take ' + S[k].take);
           if (camsOn.length) parts.push((en() ? 'Cameras: ' : 'Kamery: ') + camsOn.join(', '));
-          try { H.log(clapTc, en() ? 'SLATE' : 'KLAPKA', parts.join(' · ')); } catch (err) { console.error(err); }
+          try { H.log(clapTc, en() ? 'SLATE' : 'KLAPKA', parts.join(' · ').toUpperCase()); } catch (err) { console.error(err); }
           if (S.auto) { for (const k of ['a', 'b']) if (S[k].on) S[k].take++; save(S); }
           setTimeout(finish, 2000);
         }

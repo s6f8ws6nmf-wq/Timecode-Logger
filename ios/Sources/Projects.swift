@@ -250,6 +250,9 @@ struct ProjectsView: View {
                     Section {
                         Button { newItem = .day(q) } label: { Label(LK("Nový výrobný deň"), systemImage: "plus.circle.fill") }
                         Menu {
+                            Picker(LK("Čo exportovať"), selection: $store.exportFilter) {
+                                Text(LK("Všetko")).tag("all"); Text(LK("Iba klapky")).tag("slates"); Text(LK("Iba logy bez klapiek")).tag("logs")
+                            }
                             Button(LK("Poznámky (TXT)")) { Task { await exportSequence(q, "txt") } }
                             Button(LK("Avid markery (TXT)")) { Task { await exportSequence(q, "avid") } }
                             Button(LK("Tabuľka (CSV / Excel)")) { Task { await exportSequence(q, "csv") } }
@@ -356,6 +359,9 @@ struct DayDetailView: View {
                     .disabled(busy)
                 }
                 Menu {
+                    Picker(LK("Čo exportovať"), selection: $store.exportFilter) {
+                        Text(LK("Všetko")).tag("all"); Text(LK("Iba klapky")).tag("slates"); Text(LK("Iba logy bez klapiek")).tag("logs")
+                    }
                     Button(LK("Poznámky (TXT)")) { share("txt") }
                     Button(LK("Avid markery (TXT)")) { share("avid") }
                     Button(LK("Tabuľka (CSV / Excel)")) { share("csv") }
@@ -406,7 +412,7 @@ struct DayDetailView: View {
         guard let d = detail else { return }
         if let u = store.exportFile(kind, entries: d.entries, project: d.library, sequence: d.sequence, day: d.label, date: d.date ?? "") {
             shareURL = ShareItem(url: u)
-        }
+        } else { error = L("Žiadne zápisy na export.") }
     }
 
     private func openOnMac() async {

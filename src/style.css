@@ -542,3 +542,9 @@ body.compact .tc-panel > .slate-btn svg.ico{width:24px;height:24px}
   .tc-panel > .slate-btn{width:48px}
   .tc-panel > .slate-btn svg.ico{width:26px;height:26px}
 }
+
+/* slate rows: clearly separated, capitals (1.21.1) */
+#rows tr.slate-row td{background:rgba(255,214,10,.13);border-top:2px solid #ffd60a;border-bottom:2px solid #ffd60a}
+#rows tr.slate-row .c-lab,#rows tr.slate-row .c-lab *{color:#ffd60a;font-weight:900;letter-spacing:.06em}
+#rows tr.slate-row .c-note,#rows tr.slate-row .c-note input,#rows tr.slate-row .c-note textarea{text-transform:uppercase;font-weight:800;color:#fff}
+#rows tr.slate-row .c-tc{font-weight:800}
