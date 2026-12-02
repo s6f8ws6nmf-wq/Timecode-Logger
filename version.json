@@ -1,6 +1,6 @@
 {
-  "version": "1.23.2",
-  "notes": "• Klapka: voľba „Približná klapka – chýba SYNC“ – v logu je pri klapke poznámka PRIBLIŽNÁ KLAPKA – CHÝBA SYNC",
+  "version": "1.23.3",
+  "notes": "• Tlačidlo klapky je vľavo pred timecodom",
   "zip": {
     "x64": "https://media.githubusercontent.com/media/s6f8ws6nmf-wq/Timecode-Logger/main/download/Timecode-Logger-Intel.zip",
     "arm64": "https://media.githubusercontent.com/media/s6f8ws6nmf-wq/Timecode-Logger/main/download/Timecode-Logger-AppleSilicon.zip"
