@@ -800,11 +800,16 @@ async function fillDevices(sel, current) {
   } catch (_) {}
   sel.value = current || '';
 }
+function showSlateMode(m) {
+  $('setSlateMode').value = m;
+  document.querySelectorAll('.slate-mode').forEach((b) => b.classList.toggle('on', b.dataset.sm === m));
+}
+document.querySelectorAll('.slate-mode').forEach((b) => b.addEventListener('click', () => showSlateMode(b.dataset.sm)));
 async function openSettings(tab, only) {
   setDraft = labels.slice(); setRenderLabels();
   $('setLang').value = (window.I18N && I18N.lang) || 'sk';
   $('setCompact').checked = document.body.classList.contains('compact');
-  if (window.Slate) $('setSlateMode').value = Slate.mode();
+  if (window.Slate) showSlateMode(Slate.mode());
   try { $('setTwTop').checked = (await window.api.twCfg()).onTop !== false; } catch (_) {}
   $('setSrc').value = aiPrefs.source || 'mic';
   $('setAiCh').value = aiPrefs.channel || 'mix';
@@ -1226,7 +1231,7 @@ window.api.onMenu((cmd) => {
   if (cmd === 'redo') { if (isTyping()) document.execCommand('redo'); return; }
   if ((modalOpen() || formOpen() || !$('setModal').classList.contains('hidden')) && cmd !== 'setTc') return;
   ({
-    newLibrary: createLibrary, importTxt: () => importTxt(), editQuick: () => openSettings('quick'), settings: () => openSettings(), newSeq: () => newSequence(), new: () => newDay(), open: openLibrary, importOld: openLibrary, rename: editNames, save: () => save(),
+    newLibrary: createLibrary, importTxt: () => importTxt(), editQuick: () => openSettings('quick'), slateSettings: () => openSettings('slate'), settings: () => openSettings(), newSeq: () => newSequence(), new: () => newDay(), open: openLibrary, importOld: openLibrary, rename: editNames, save: () => save(),
     export: exportTxt, exportAvid, exportPremiere, exportResolve, log: () => logTc(), setTc: openSetTc,
     phone: openPhone,
     ai: () => window.api.openTranscriptWindow(),
@@ -2542,6 +2547,9 @@ if (window.Slate) {
     restoreVolume: (v) => { if (window.api.setVolume && v != null) window.api.setVolume(v); }
   };
   $('btnSlate').addEventListener('click', () => Slate.open());
+  $('btnSlate').addEventListener('contextmenu', (ev) => { ev.preventDefault(); openSettings('slate'); });
+  const slateTip = () => { $('btnSlate').title = (Slate.mode() === 'log' ? 'Klapka: zapíše KLAPKA do logu' : 'Klapka: digitálna klapka (pípne 3× a blikne)') + ' · pravé tlačidlo = nastavenia klapky'; };
+  slateTip(); $('setOk').addEventListener('click', () => setTimeout(slateTip, 50));
 }
 window.__isDirty = async () => { if (lib) await saveLibrary(); return false; };
 window.__saveForClose = () => saveLibrary();

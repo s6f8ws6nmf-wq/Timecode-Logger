@@ -149,6 +149,7 @@ function buildMenu() {
         { label: 'Nastavenia (štítky, živý prepis)…', accelerator: isMac ? undefined : 'CmdOrCtrl+,', click: () => send('settings') },
         { type: 'separator' },
         { label: 'Zapísať timecode', accelerator: 'CmdOrCtrl+Enter', click: () => send('log') },
+        { label: 'Nastavenia klapky…', click: () => send('slateSettings') },
         { label: 'Nastaviť timecode…', accelerator: 'CmdOrCtrl+T', click: () => send('setTc') },
         { type: 'separator' },
         { label: 'Synchronizovať na čas dňa', click: () => send('tod') },

@@ -556,3 +556,16 @@ body.compact .tc-panel > .slate-btn svg.ico{width:24px;height:24px}
 .undo-toast .ut-text{white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 .undo-toast .ut-btn{background:#0a84ff;border-color:#0a84ff;color:#fff;font-weight:700;padding:6px 14px;border-radius:8px}
 .undo-toast small{color:#8b93a1;font-size:11px}
+
+/* Settings › Klapka: two clear choices */
+.slate-modes{display:grid;grid-template-columns:1fr 1fr;gap:10px;margin:8px 0 12px}
+.slate-mode{display:flex;flex-direction:column;align-items:flex-start;gap:6px;text-align:left;padding:14px;border-radius:12px;border:2px solid var(--line);background:rgba(255,255,255,.03);color:var(--text);cursor:pointer;line-height:1.35}
+.slate-mode b{font-size:15px}
+.slate-mode span{font-size:12px;color:var(--muted)}
+.slate-mode em{font-size:11px;font-style:normal;color:var(--muted);opacity:.8}
+.slate-mode.on{border-color:#0a84ff;background:rgba(10,132,255,.14)}
+.slate-mode.on b::before{content:"✓ ";color:#0a84ff}
+@media (max-width: 640px) { .slate-modes{grid-template-columns:1fr} }
+
+/* settings tabs: never scroll sideways */
+.set-tabs{flex-wrap:wrap;overflow:visible!important;row-gap:4px}

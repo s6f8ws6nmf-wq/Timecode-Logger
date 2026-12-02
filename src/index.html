@@ -199,7 +199,7 @@
     <h2 id="setTitle" data-i="sliders">Nastavenia</h2>
     <div id="setTabs" class="set-tabs">
       <button data-tab="gen">Všeobecné</button><button data-tab="quick">Rýchle tlačidlá</button><button data-tab="ai">Živý prepis</button>
-      <button data-tab="tc">Timecode a Tentacle</button><button data-tab="phone">Telefón a zdieľanie</button><button data-tab="help">Pomoc</button>
+      <button data-tab="tc">Timecode</button><button data-tab="slate">Klapka</button><button data-tab="phone">Telefón</button><button data-tab="help">Pomoc</button>
     </div>
     <div class="set-pages">
       <section class="set-page" data-page="gen">
@@ -258,13 +258,19 @@
         <h3>Tentacle (LTC)</h3>
         <label class="set-field"><span>Zvukový vstup pre Tentacle</span><select id="setLtcDev"></select></label>
         <label class="set-check"><input type="checkbox" id="setLtcAuto"><span>Automaticky čítať Tentacle pri spustení aplikácie</span></label>
-        <h3>Klapka</h3>
-        <label class="set-field"><span>Tlačidlo klapky</span><select id="setSlateMode"><option value="log">Hneď zapísať KLAPKA do logu, potom doplniť kamery</option><option value="slate">Digitálna klapka (pípne 3× a blikne)</option></select></label>
-        <p class="hint">Na Macu stačí zvyčajne približný zápis, že bola klapka. Ako skutočnú klapku použite iPhone.</p>
         <h3>Nastavenie timecodu</h3>
         <div class="set-row wrap"><button id="setTcSet" class="small" data-i="target">Nastaviť TC…</button><button id="setTcTod" class="small" data-i="clock">Čas dňa</button><button id="setTcZero" class="small" data-i="zero">Od nuly</button></div>
         <h3>Synchronizácia</h3>
         <div class="set-row wrap"><button id="setLtcOpen" class="small" data-i="wave">Otvoriť Tentacle (LTC)…</button><button id="setCamOpen" class="small" data-i="camera">TC z kamery…</button><button id="setVidOpen" class="small" data-i="film">TC z videa…</button></div>
+      </section>
+      <section class="set-page" data-page="slate">
+        <h3>Čo urobí tlačidlo klapky</h3>
+        <input type="hidden" id="setSlateMode">
+        <div class="slate-modes">
+          <button type="button" class="slate-mode" data-sm="log"><b>Zapísať klapku do logu</b><span>Kliknutím sa hneď zapíše riadok KLAPKA s timecodom kliknutia. Potom zakliknete kamery a číslo zvukového take – zápis sa mení hneď.</span><em>Vhodné pre Mac na stole.</em></button>
+          <button type="button" class="slate-mode" data-sm="slate"><b>Digitálna klapka</b><span>Najprv nastavíte kamery a take, potom obrazovka 3× blikne s pípnutím a ukáže zastavený timecode so zvukom klapky. Potom sa zapíše KLAPKA.</span><em>Vhodné pre iPhone v ruke pred kamerou.</em></button>
+        </div>
+        <p class="hint">Každé zariadenie má vlastné nastavenie – na iPhone ho nájdete v menu … › Nastavenia. Kamery a čísla take nastavíte v okne klapky.</p>
       </section>
       <section class="set-page" data-page="phone">
         <p class="hint">iPhone aplikácia TC Logger alebo web v telefóne – zápisy, úpravy a knižnica.</p>
