@@ -161,7 +161,31 @@ function parseTcIn(s) {
   if (h > 23 || m > 59 || sec > 59 || f >= FPS) return null;
   return partsToFrames(h, m, sec, f);
 }
+// undo: deleted entries can be brought back (as a new entry with the same timecode, label and note)
+const undoStack = [];
+let undoTimer = null;
+function showUndo(e) {
+  let t = $('undoToast');
+  if (!t) {
+    t = document.createElement('div'); t.id = 'undoToast'; t.className = 'undo-toast';
+    t.innerHTML = '<span class="ut-text"></span><button class="ut-btn">Vrátiť</button>';
+    t.querySelector('.ut-btn').addEventListener('click', undoDelete);
+    document.body.appendChild(t);
+  }
+  t.querySelector('.ut-text').textContent = T('Vymazaný zápis') + ' ' + e.tc;
+  t.classList.add('on');
+  clearTimeout(undoTimer); undoTimer = setTimeout(() => t.classList.remove('on'), 10000);
+}
+function undoDelete() {
+  const e = undoStack.pop(); if (!e) return;
+  enqueue({ type: 'log', uid: uid(), tc: e.tc, label: e.label || '', note: e.note || '', by: myName });
+  if (navigator.vibrate) navigator.vibrate(30);
+  const t = $('undoToast');
+  if (undoStack.length) showUndo(undoStack[undoStack.length - 1]); else if (t) t.classList.remove('on');
+}
 function deleteEntry(u) {
+  const old = viewEntries().find((x) => x.uid === u);
+  if (old) { undoStack.push({ tc: old.tc, label: old.label, note: old.note }); showUndo(old); }
   const pendingLog = queue.some((o) => o.type === 'log' && o.uid === u);
   queue = queue.filter((o) => o.uid !== u);
   if (!pendingLog) queue.push({ type: 'delete', uid: u });     // the Mac has it → tell it to delete

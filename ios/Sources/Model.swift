@@ -361,7 +361,20 @@ final class Store: ObservableObject {
         Task { await flush() }
     }
 
+    /// deleted entries that can be brought back (newest last)
+    @Published var undoStack: [Entry] = []
+    @Published var undoShownAt: Date?
+    func undoDelete() {
+        guard let e = undoStack.popLast() else { return }
+        log(label: e.label, note: e.note, tc: e.tc)          // comes back as a new entry (same TC, label, note)
+        undoShownAt = undoStack.isEmpty ? nil : Date()
+    }
+
     func delete(uid: String) {
+        if let old = allEntries.first(where: { $0.uid == uid }) {
+            undoStack.append(old); if undoStack.count > 100 { undoStack.removeFirst() }
+            undoShownAt = Date()
+        }
         let neverSent = queue.contains { $0.type == "log" && $0.uid == uid }
         queue.removeAll { $0.uid == uid }
         if !neverSent { queue.append(Op(type: "delete", uid: uid, cid: activeId)) }

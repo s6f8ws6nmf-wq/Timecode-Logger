@@ -195,6 +195,7 @@ struct MainView: View {
         }
         .padding(.horizontal, 12)
         .background(Color.bg.ignoresSafeArea())
+        .overlay(alignment: .bottom) { undoBanner }
         .sheet(item: $editing) { t in EditSheet(target: t).environmentObject(store) }
         .sheet(isPresented: $showConnections) { ConnectionsView().environmentObject(store) }
         .sheet(isPresented: $showProjects) { ProjectsView().environmentObject(store) }
@@ -221,6 +222,31 @@ struct MainView: View {
         .confirmationDialog(toDelete.map { L("Vymazať zápis") + " \($0.tc)?" } ?? "", isPresented: Binding(get: { toDelete != nil }, set: { if !$0 { toDelete = nil } }), titleVisibility: .visible) {
             Button(LK("Vymazať"), role: .destructive) { if let e = toDelete { store.delete(uid: e.uid) }; toDelete = nil }
         } message: { Text(LK("Zápis sa vymaže aj na Macu.")) }
+    }
+
+    // after a delete: "Vrátiť" brings the entry back (10 s; also in the … menu)
+    @ViewBuilder private var undoBanner: some View {
+        if let shown = store.undoShownAt, let e = store.undoStack.last {
+            HStack(spacing: 12) {
+                Image(systemName: "trash").foregroundColor(.secondary)
+                Text(L("Vymazaný zápis") + " " + e.tc).font(.subheadline.weight(.semibold)).lineLimit(1)
+                Spacer(minLength: 4)
+                Button { store.undoDelete() } label: {
+                    Label(LK("Vrátiť"), systemImage: "arrow.uturn.backward").font(.headline)
+                        .padding(.horizontal, 14).padding(.vertical, 9)
+                        .background(Color.blue).foregroundColor(.white).clipShape(Capsule())
+                }
+            }
+            .padding(.leading, 16).padding(.trailing, 8).padding(.vertical, 8)
+            .background(Color.panel2).clipShape(RoundedRectangle(cornerRadius: 16))
+            .shadow(color: .black.opacity(0.5), radius: 12)
+            .padding(.horizontal, 12).padding(.bottom, 10)
+            .transition(.move(edge: .bottom).combined(with: .opacity))
+            .task(id: shown) {
+                try? await Task.sleep(nanoseconds: 10_000_000_000)
+                if store.undoShownAt == shown { withAnimation { store.undoShownAt = nil } }
+            }
+        }
     }
 
     private var header: some View {
@@ -254,6 +280,9 @@ struct MainView: View {
                 Button { showConnections = true } label: { Label(LK("Pripojenia…"), systemImage: "link") }
                 Button { showCamTC = true } label: { Label(LK("TC z kamery (pre celý projekt)…"), systemImage: "camera.viewfinder") }
                 Button { showSettings = true } label: { Label(LK("Nastavenia (meno, jazyk)…"), systemImage: "gearshape") }
+                if !store.undoStack.isEmpty {
+                    Button { store.undoDelete() } label: { Label(L("Vrátiť vymazaný zápis") + " (\(store.undoStack.last!.tc))", systemImage: "arrow.uturn.backward") }
+                }
                 Button(LK("Vymazať odoslané zo zoznamu")) { store.clearHistory() }
             } label: { Image(systemName: "ellipsis.circle").font(.title3) }
         }

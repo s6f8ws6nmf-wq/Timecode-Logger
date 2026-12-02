@@ -132,7 +132,17 @@ function buildMenu() {
         ...(isMac ? [] : [{ type: 'separator' }, { role: 'quit', label: 'Koniec' }])
       ]
     },
-    { role: 'editMenu', label: 'Upraviť' },
+    {
+      label: 'Upraviť',
+      submenu: [
+        // ⌘Z: in a text field = undo typing, otherwise = bring back the last deleted log entry
+        { label: 'Späť (vrátiť vymazaný zápis)', accelerator: 'CmdOrCtrl+Z', click: (_i, w) => { if (w && win && w === win) send('undo'); else if (w) w.webContents.undo(); } },
+        { label: 'Znova', accelerator: isMac ? 'Shift+CmdOrCtrl+Z' : 'CmdOrCtrl+Y', click: (_i, w) => { if (w && win && w === win) send('redo'); else if (w) w.webContents.redo(); } },
+        { type: 'separator' },
+        { role: 'cut', label: 'Vystrihnúť' }, { role: 'copy', label: 'Kopírovať' }, { role: 'paste', label: 'Vložiť' },
+        { role: 'selectAll', label: 'Vybrať všetko' }
+      ]
+    },
     {
       label: 'Timecode',
       submenu: [

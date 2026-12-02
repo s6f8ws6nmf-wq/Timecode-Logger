@@ -292,6 +292,7 @@ function renderTable(newId) {
     const del = document.createElement('button');
     del.className = 'del'; del.textContent = '✕'; del.title = 'Vymazať záznam';
     del.addEventListener('click', () => {
+      rememberDeleted(e);
       entries = entries.filter((x) => x.id !== e.id);
       setDirty(true); render(); status(`Záznam ${e.tc} vymazaný.`);
     });
@@ -1083,6 +1084,42 @@ function applySetTc() {
 }
 
 // ---------- Wiring ----------
+// ---------- undo deleted log entries (⌘Z or the Vrátiť button) ----------
+const undoStack = [];      // { e, seqId, dayId }
+function rememberDeleted(e, fromPhone) {
+  undoStack.push({ e: { ...e }, seqId: curSeqId, dayId: curDayId });
+  if (undoStack.length > 200) undoStack.shift();
+  showUndoToast(`${fromPhone ? 'Z iPhonu vymazaný' : 'Vymazaný'} zápis ${e.tc}${e.label ? ' · ' + e.label : ''}`);
+}
+let undoToastTimer = null;
+function showUndoToast(text) {
+  let t = $('undoToast');
+  if (!t) {
+    t = document.createElement('div'); t.id = 'undoToast'; t.className = 'undo-toast';
+    t.innerHTML = '<span class="ut-text"></span><button class="ut-btn">Vrátiť</button><small>⌘Z</small>';
+    t.querySelector('.ut-btn').addEventListener('click', () => undoDelete());
+    document.body.appendChild(t);
+  }
+  t.querySelector('.ut-text').textContent = text;
+  t.classList.add('on');
+  clearTimeout(undoToastTimer); undoToastTimer = setTimeout(() => t.classList.remove('on'), 10000);
+}
+function undoDelete() {
+  const u = undoStack.pop();
+  if (!u) { status('Nie je čo vrátiť.'); return false; }
+  if (lib && (u.seqId !== curSeqId || u.dayId !== curDayId)) {
+    const q = lib.sequences.find((x) => x.id === u.seqId), d = q && q.days.find((x) => x.id === u.dayId);
+    if (d) switchDay(u.seqId, u.dayId);
+  }
+  // a new uid: phones that saw the deletion must not hide the restored entry
+  const e = { ...u.e, id: nextId++, uid: newUid() };
+  insertEntry(e); activeUid = e.uid; setDirty(true); render(e.id);
+  status(`Vrátené: ${e.tc}${e.note ? ' – ' + e.note : ''}`);
+  LOG('info', 'log', `vrátený vymazaný zápis ${e.tc}`);
+  const t = $('undoToast');
+  if (t) { if (undoStack.length) showUndoToast(`Vrátené. Ďalší vymazaný: ${undoStack[undoStack.length - 1].e.tc}`); else t.classList.remove('on'); }
+  return true;
+}
 function isTyping() {
   const a = document.activeElement;
   return a && (a.tagName === 'INPUT' || a.tagName === 'TEXTAREA');
@@ -1182,6 +1219,8 @@ window.api.onMenu((cmd) => {
     return;
   }
   if (typeof cmd === 'string' && /^(day|seq|lib):/.test(cmd)) { if (lib) runExport(cmd); else showWelcome(); return; }
+  if (cmd === 'undo') { if (isTyping()) document.execCommand('undo'); else undoDelete(); return; }
+  if (cmd === 'redo') { if (isTyping()) document.execCommand('redo'); return; }
   if ((modalOpen() || formOpen() || !$('setModal').classList.contains('hidden')) && cmd !== 'setTc') return;
   ({
     newLibrary: createLibrary, importTxt: () => importTxt(), editQuick: () => openSettings('quick'), settings: () => openSettings(), newSeq: () => newSequence(), new: () => newDay(), open: openLibrary, importOld: openLibrary, rename: editNames, save: () => save(),
@@ -1219,7 +1258,7 @@ function applyRemoteOps(ops) {
     const existing = entries.find((x) => x.uid === op.uid);
     if (op.type === 'delete') {
       deletedUids.add(op.uid);
-      if (existing) { entries = entries.filter((x) => x.uid !== op.uid); changed = true; delMsg = `📱 Z iPhonu vymazané: ${existing.tc}` + (existing.note ? ` – ${existing.note}` : ''); }
+      if (existing) { rememberDeleted(existing, true); entries = entries.filter((x) => x.uid !== op.uid); changed = true; delMsg = `📱 Z iPhonu vymazané: ${existing.tc}` + (existing.note ? ` – ${existing.note}` : ''); }
       continue;
     }
     if (deletedUids.has(op.uid)) continue;

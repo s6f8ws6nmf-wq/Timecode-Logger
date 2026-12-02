@@ -108,3 +108,8 @@ svg.ico{width:1.1em;height:1.1em;vertical-align:-0.18em;margin-right:.35em;flex:
 .listhead{flex-wrap:wrap;row-gap:6px}
 .listhead > span:first-child{white-space:nowrap}
 .listhead .exp{white-space:nowrap;margin-left:auto}
+
+.undo-toast{position:fixed;left:50%;bottom:calc(20px + env(safe-area-inset-bottom));transform:translate(-50%,20px);opacity:0;pointer-events:none;z-index:8000;display:flex;align-items:center;gap:12px;
+  background:#2a2f39;color:#fff;border:1px solid #3a404c;border-radius:14px;padding:10px 10px 10px 16px;box-shadow:0 8px 30px rgba(0,0,0,.6);font-size:16px;transition:all .2s;width:max-content;max-width:calc(100vw - 32px)}
+.undo-toast.on{opacity:1;transform:translate(-50%,0);pointer-events:auto}
+.undo-toast .ut-btn{background:#0a84ff;color:#fff;font-weight:700;padding:10px 18px;border-radius:10px;border:none;font-size:16px}

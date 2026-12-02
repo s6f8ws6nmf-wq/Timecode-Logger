@@ -548,3 +548,11 @@ body.compact .tc-panel > .slate-btn svg.ico{width:24px;height:24px}
 #rows tr.slate-row .c-lab,#rows tr.slate-row .c-lab *{color:#ffd60a;font-weight:900;letter-spacing:.06em}
 #rows tr.slate-row .c-note,#rows tr.slate-row .c-note input,#rows tr.slate-row .c-note textarea{text-transform:uppercase;font-weight:800;color:#fff}
 #rows tr.slate-row .c-tc{font-weight:800}
+
+/* undo toast after deleting a log entry */
+.undo-toast{position:fixed;left:50%;bottom:40px;transform:translate(-50%,20px);opacity:0;pointer-events:none;z-index:8000;display:flex;align-items:center;gap:12px;
+  background:#2a2f39;color:#fff;border:1px solid #3a404c;border-radius:12px;padding:10px 12px 10px 16px;box-shadow:0 8px 30px rgba(0,0,0,.5);font-size:14px;transition:all .2s;max-width:calc(100vw - 32px)}
+.undo-toast.on{opacity:1;transform:translate(-50%,0);pointer-events:auto}
+.undo-toast .ut-text{white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.undo-toast .ut-btn{background:#0a84ff;border-color:#0a84ff;color:#fff;font-weight:700;padding:6px 14px;border-radius:8px}
+.undo-toast small{color:#8b93a1;font-size:11px}
