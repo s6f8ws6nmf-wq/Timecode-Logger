@@ -1,6 +1,6 @@
 {
-  "version": "1.23.0",
-  "notes": "• Klapka na Macu: kliknutie hneď zapíše KLAPKA s timecodom a potom zakliknete kamery a take (zápis sa mení hneď)\n• Nastavenia › Timecode › Klapka: výber, či tlačidlo zapíše klapku do logu, alebo spustí digitálnu klapku",
+  "version": "1.23.1",
+  "notes": "• Nastavenia › Klapka: jasná voľba, čo urobí tlačidlo klapky (zapísať do logu / digitálna klapka)\n• Pravý klik na tlačidlo klapky otvorí jej nastavenia (aj Timecode › Nastavenia klapky…)",
   "zip": {
     "x64": "https://media.githubusercontent.com/media/s6f8ws6nmf-wq/Timecode-Logger/main/download/Timecode-Logger-Intel.zip",
     "arm64": "https://media.githubusercontent.com/media/s6f8ws6nmf-wq/Timecode-Logger/main/download/Timecode-Logger-AppleSilicon.zip"
