@@ -43,6 +43,8 @@ Cieľový Mac používateľa: 12" MacBook (Intel Core M, macOS 11.7 Big Sur) –
   Swift sa lokálne nedá skompilovať – po builde skontroluj log (`** BUILD SUCCEEDED **`).
   Pri každej iOS verzii prepíš `ios/NOVINKY.txt` – workflow z neho a z `project.yml` vyrobí `sidestore.json`
   (zdroj pre SideStore, `scripts/ios-source.py`); appka ho číta (`Update.swift`) a ponúkne „Aktualizovať“ (`sidestore://install?url=`).
+  Používateľ má **Sideloadly** (nie SideStore): „Aktualizovať“ v iPhone → `POST /api/iosupdate` → Mac stiahne .ipa do Stiahnuté
+  a otvorí Sideloadly (`prepareIosUpdate`, aj Pomoc › Aktualizovať iPhone appku).
 
 ## Testovanie (bez Macu)
 - Electron pod xvfb s `--remote-debugging-port=9333`, Playwright `connectOverCDP`; mocky ntfy/AI/whisper/
