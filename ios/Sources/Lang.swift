@@ -8,6 +8,13 @@ func L(_ s: String) -> String { Lang.en ? (EN[s] ?? s) : s }
 func LK(_ s: String) -> LocalizedStringKey { LocalizedStringKey(L(s)) }
 
 let EN: [String: String] = [
+    "Najprv spárujte Mac (… › Pripojenia).": "Pair a Mac first (… › Connections).",
+    "Na Macu sa to nepodarilo.": "It did not work on the Mac.",
+    "Na Macu sa otvoril Sideloadly s novou verziou. Pripojte iPhone, vyberte ho a kliknite Start.": "Sideloadly opened on the Mac with the new version. Connect the iPhone, select it and click Start.",
+    "Nová verzia je na Macu v priečinku Stiahnuté. Otvorte ju v Sideloadly a kliknite Start.": "The new version is in the Mac’s Downloads folder. Open it in Sideloadly and click Start.",
+    "Mac je nedostupný. Na Macu: Pomoc › Aktualizovať iPhone appku (Sideloadly).": "The Mac is not reachable. On the Mac: Help › Update the iPhone app (Sideloadly).",
+    "Mac ju pripraví v Sideloadly.": "The Mac gets it ready in Sideloadly.",
+    "Appka sama upozorní na novú verziu. „Aktualizovať“ ju stiahne na Macu a otvorí v Sideloadly – pripojte iPhone a kliknite Start. Zápisy v iPhone ostanú.": "The app tells you about a new version. “Update” downloads it on the Mac and opens it in Sideloadly – connect the iPhone and click Start. Your entries stay on the iPhone.",
     "Aktualizácie sa nepodarilo skontrolovať.": "Could not check for updates.",
     "Je dostupná nová verzia": "A new version is available",
     "Máte najnovšiu verziu.": "You have the latest version.",

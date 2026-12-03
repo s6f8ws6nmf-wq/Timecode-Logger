@@ -63,7 +63,7 @@ extension Store {
     }
     func macAPIData<T: Decodable>(_ method: String, _ path: String, _ bodyData: Data?) async throws -> T {
         guard let c = active else { throw BrowserError(message: L("Nie ste pripojený k žiadnemu Macu.")) }
-        if lanOnline || c.topic == nil {
+        if lanOnline || c.topic == nil || !relayOnline {
             if let r = await direct(method, path, bodyData, c) { return try decodeAnswer(r.0, code: r.1) }
         }
         if c.topic != nil {

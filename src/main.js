@@ -182,6 +182,8 @@ function buildMenu() {
         { label: 'Uložiť diagnostiku na plochu…', click: () => saveDiagnostics() },
         { label: 'Zobraziť logy vo Finderi', click: () => shell.openPath(log.dir) },
         { type: 'separator' },
+        { label: 'Aktualizovať iPhone appku (Sideloadly)…', click: () => iosUpdateFromMenu() },
+        { type: 'separator' },
         { label: 'Návod (INSTALACIA.txt)', click: () => shell.openExternal('https://github.com/s6f8ws6nmf-wq/Timecode-Logger/blob/main/download/INSTALACIA.txt') },
         { type: 'separator' },
         { label: 'Napísať vývojárovi (CREATIVISION s. r. o.)…', click: () => shell.openExternal('mailto:info@creativision.sk?subject=' + encodeURIComponent('Timecode Logger ' + app.getVersion())) }
@@ -607,6 +609,15 @@ const libraryForPhone = {
     }
     try { return await syncLibraryFile(b); } catch (err) { log.error('kniznica', 'synchronizácia zlyhala: ' + err.message); return { ok: false, error: err.message }; }
   },
+  // the iPhone asks the Mac to get its update ready in Sideloadly
+  async iosUpdate(b, scope) {
+    if (scope !== 'library') return { ok: false, error: 'Len pre spárovaný iPhone.' };
+    try {
+      const r = await prepareIosUpdate();
+      if (win) { win.webContents.send('menu', { status: `📱 ${b.by || 'iPhone'}: aktualizácia iPhone appky ${r.version} je pripravená v Sideloadly` }); dialog.showMessageBox(win, iosUpdateMessage(r)); }
+      return r;
+    } catch (err) { return { ok: false, error: String(err.message || err) }; }
+  },
   async act(action, b, scope) {
     if (scope !== 'library') return { ok: false, error: 'Na prepínanie použite aplikáciu na Macu alebo iPhone aplikáciu.' };
     log.info('kniznica', `telefón (${b.by || '?'}): ${action}`);
@@ -787,6 +798,39 @@ app.whenReady().then(async () => {
 
 app.on('window-all-closed', () => { if (share) share.stop(); if (phone) phone.stop(); if (relay) relay.stop(); if (lw) lw.stop(); if (appleSpeech) appleSpeech.stop(); app.quit(); });
 app.on('will-quit', () => { if (lw) lw.stop(); if (share) share.stop(); });
+
+// ---- iPhone app update for Sideloadly: download the newest .ipa and open it in Sideloadly ----
+const IOS_SOURCE = 'https://raw.githubusercontent.com/s6f8ws6nmf-wq/Timecode-Logger/main/sidestore.json';
+async function prepareIosUpdate() {
+  const r = await net.fetch(IOS_SOURCE + '?t=' + Date.now(), { cache: 'no-store' });
+  if (!r.ok) throw new Error('HTTP ' + r.status);
+  const src = await r.json();
+  const a = src.apps[0], v = (a.versions && a.versions[0]) || a;
+  const ver = v.version || a.version, url = v.downloadURL || a.downloadURL;
+  const dest = path.join(app.getPath('downloads'), `TCLogger-${ver}.ipa`);
+  if (!fs.existsSync(dest) || fs.statSync(dest).size !== (v.size || a.size)) {
+    const res = await net.fetch(url);
+    if (!res.ok) throw new Error('Sťahovanie zlyhalo (HTTP ' + res.status + ').');
+    fs.writeFileSync(dest, Buffer.from(await res.arrayBuffer()));
+  }
+  const sl = ['/Applications/Sideloadly.app', path.join(os.homedir(), 'Applications', 'Sideloadly.app')].find((p) => fs.existsSync(p));
+  if (sl) require('child_process').execFile('/usr/bin/open', ['-a', sl, dest], () => {});
+  else shell.showItemInFolder(dest);
+  log.info('ios', `iPhone appka ${ver} pripravená: ${dest}`);
+  return { ok: true, version: ver, path: dest, sideloadly: !!sl };
+}
+function iosUpdateMessage(r) {
+  return {
+    type: 'info', buttons: ['OK'],
+    message: `iPhone appka ${r.version} je stiahnutá.`,
+    detail: (r.sideloadly ? 'Otvoril sa Sideloadly. ' : 'Sideloadly sa nenašiel v Aplikáciách – súbor je vo Finderi. ') +
+      `Pripojte iPhone (kábel alebo Wi‑Fi), v Sideloadly vyberte súbor ${path.basename(r.path)} (ak tam ešte nie je – pretiahnite ho z priečinka Stiahnuté), vyberte iPhone a kliknite Start. Zápisy v iPhone ostanú.`
+  };
+}
+async function iosUpdateFromMenu() {
+  try { const r = await prepareIosUpdate(); dialog.showMessageBox(win, iosUpdateMessage(r)); }
+  catch (err) { dialog.showMessageBox(win, { type: 'warning', message: 'iPhone appku sa nepodarilo stiahnuť.', detail: String(err.message || err) }); }
+}
 
 // ---- update check (GitHub) ----
 const UPDATE_URL = 'https://raw.githubusercontent.com/s6f8ws6nmf-wq/Timecode-Logger/main/version.json';

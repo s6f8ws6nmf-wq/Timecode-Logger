@@ -39,6 +39,11 @@ enum Updater {
         return AppUpdate(version: version, url: dl, notes: v?.localizedDescription ?? app.versionDescription ?? "")
     }
 
+    /// SideStore / AltStore on this iPhone? (otherwise the app came with Sideloadly from the Mac)
+    static var hasSideStore: Bool {
+        ["sidestore://", "altstore://"].contains { URL(string: $0).map { UIApplication.shared.canOpenURL($0) } ?? false }
+    }
+
     /// SideStore installs the .ipa from the link (AltStore as a fallback)
     static func install(_ u: AppUpdate, done: @escaping (Bool) -> Void) {
         let enc = u.url.addingPercentEncoding(withAllowedCharacters: .alphanumerics) ?? u.url
@@ -60,6 +65,21 @@ enum Updater {
 }
 
 extension Store {
+    /// Sideloadly: the Mac downloads the new .ipa and opens it in Sideloadly – then just connect and click Start
+    func prepareUpdateOnMac() async -> String {
+        struct R: Decodable { var ok: Bool; var error: String?; var version: String?; var sideloadly: Bool? }
+        guard active != nil else { return L("Najprv spárujte Mac (… › Pripojenia).") }
+        do {
+            let r: R = try await macAPI("POST", "/api/iosupdate", body: ["by": myName])
+            if !r.ok { return r.error ?? L("Na Macu sa to nepodarilo.") }
+            return (r.sideloadly ?? false)
+                ? L("Na Macu sa otvoril Sideloadly s novou verziou. Pripojte iPhone, vyberte ho a kliknite Start.")
+                : L("Nová verzia je na Macu v priečinku Stiahnuté. Otvorte ju v Sideloadly a kliknite Start.")
+        } catch {
+            return L("Mac je nedostupný. Na Macu: Pomoc › Aktualizovať iPhone appku (Sideloadly).")
+        }
+    }
+
     /// at start and when the app comes to the front (at most once an hour unless asked)
     func checkForUpdate(force: Bool = false) async {
         if !force, let last = lastUpdateCheck, Date().timeIntervalSince(last) < 3600 { return }
@@ -79,17 +99,25 @@ extension Store {
 struct UpdateBanner: View {
     @EnvironmentObject var store: Store
     @State private var failed = false
+    @State private var info = ""
+    @State private var busy = false
     var body: some View {
         if let u = store.appUpdate, store.hiddenUpdate != u.version {
             HStack(spacing: 10) {
                 Image(systemName: "arrow.down.circle.fill").font(.title3).foregroundColor(.blue)
                 VStack(alignment: .leading, spacing: 1) {
                     Text(L("Nová verzia") + " \(u.version)").font(.subheadline.bold())
-                    Text(failed ? L("Otvorte SideStore a aktualizujte TC Logger tam.") : L("Nainštaluje sa cez SideStore.")).font(.caption2).foregroundColor(.secondary).lineLimit(2)
+                    Text(!info.isEmpty ? info : Updater.hasSideStore ? (failed ? L("Otvorte SideStore a aktualizujte TC Logger tam.") : L("Nainštaluje sa cez SideStore."))
+                         : L("Mac ju pripraví v Sideloadly."))
+                        .font(.caption2).foregroundColor(.secondary).lineLimit(3)
                 }
                 Spacer(minLength: 4)
-                Button(LK("Aktualizovať")) { Updater.install(u) { ok in failed = !ok } }
-                    .font(.subheadline.bold()).buttonStyle(.borderedProminent).tint(.blue)
+                if busy { ProgressView() }
+                Button(LK("Aktualizovať")) {
+                    if Updater.hasSideStore { Updater.install(u) { ok in failed = !ok } }
+                    else { busy = true; Task { info = await store.prepareUpdateOnMac(); busy = false } }
+                }
+                .font(.subheadline.bold()).buttonStyle(.borderedProminent).tint(.blue).disabled(busy)
                 Button { store.hiddenUpdate = u.version } label: { Image(systemName: "xmark").font(.caption.bold()).foregroundColor(.secondary) }
                     .buttonStyle(.plain)
             }
@@ -107,10 +135,15 @@ struct UpdateSection: View {
     @State private var info = ""
     var body: some View {
         Section(header: Text(LK("Aktualizácie")),
-                footer: Text(LK("Pridajte si zdroj do SideStore – nové verzie sa potom ukážu v SideStore v záložke Aktualizácie a nainštalujú sa jedným ťuknutím. Appka sama upozorní na novú verziu."))) {
+                footer: Text(LK(Updater.hasSideStore
+                    ? "Pridajte si zdroj do SideStore – nové verzie sa potom ukážu v SideStore v záložke Aktualizácie a nainštalujú sa jedným ťuknutím. Appka sama upozorní na novú verziu."
+                    : "Appka sama upozorní na novú verziu. „Aktualizovať“ ju stiahne na Macu a otvorí v Sideloadly – pripojte iPhone a kliknite Start. Zápisy v iPhone ostanú."))) {
             HStack { Text(LK("Verzia")); Spacer(); Text("\(Updater.current) (\(Updater.build))").foregroundColor(.secondary) }
             if let u = store.appUpdate {
-                Button { Updater.install(u) { ok in if !ok { info = L("Otvorte SideStore a aktualizujte TC Logger tam.") } } } label: {
+                Button {
+                    if Updater.hasSideStore { Updater.install(u) { ok in if !ok { info = L("Otvorte SideStore a aktualizujte TC Logger tam.") } } }
+                    else { checking = true; Task { info = await store.prepareUpdateOnMac(); checking = false } }
+                } label: {
                     Label(L("Aktualizovať na") + " \(u.version)", systemImage: "arrow.down.circle.fill")
                 }
             }
@@ -118,11 +151,13 @@ struct UpdateSection: View {
                 checking = true
                 Task { await store.checkForUpdate(force: true); info = store.updateInfo; checking = false }
             } label: { HStack { Label(LK("Skontrolovať aktualizácie"), systemImage: "arrow.clockwise"); if checking { Spacer(); ProgressView() } } }
-            Button { Updater.addSource { ok in if !ok { info = L("SideStore sa nepodarilo otvoriť. Zdroj pridajte ručne:") + " " + Updater.sourceURL } } } label: {
-                Label(LK("Pridať zdroj do SideStore"), systemImage: "plus.app")
-            }
-            Button { UIPasteboard.general.string = Updater.sourceURL; info = L("Adresa zdroja je skopírovaná.") } label: {
-                Label(LK("Kopírovať adresu zdroja"), systemImage: "doc.on.doc")
+            if Updater.hasSideStore {
+                Button { Updater.addSource { ok in if !ok { info = L("SideStore sa nepodarilo otvoriť. Zdroj pridajte ručne:") + " " + Updater.sourceURL } } } label: {
+                    Label(LK("Pridať zdroj do SideStore"), systemImage: "plus.app")
+                }
+                Button { UIPasteboard.general.string = Updater.sourceURL; info = L("Adresa zdroja je skopírovaná.") } label: {
+                    Label(LK("Kopírovať adresu zdroja"), systemImage: "doc.on.doc")
+                }
             }
             if !info.isEmpty { Text(info).font(.footnote).foregroundColor(.secondary) }
         }

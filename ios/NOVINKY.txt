@@ -1,2 +1,2 @@
-• Automatické aktualizácie: appka sama zistí novú verziu a nainštaluje ju cez SideStore
+• Aktualizácia cez Sideloadly: appka ohlási novú verziu a jedným ťuknutím ju pripraví v Sideloadly na Macu
 • Knižnice v iPhone fungujú aj bez Macu a synchronizujú sa s Macom
