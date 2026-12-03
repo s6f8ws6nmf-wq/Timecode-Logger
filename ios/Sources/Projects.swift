@@ -1,5 +1,6 @@
 import SwiftUI
 import UIKit
+import UniformTypeIdentifiers
 
 // MARK: - Library: one file on the Mac › sequences (productions) › shoot days › log
 
@@ -208,6 +209,7 @@ struct ProjectsView: View {
     @State private var shareItems: ShareItems?
     @State private var newLocal: NewLocal?
     @State private var editDay: DayEdit?
+    @State private var importing = false
 
     var body: some View {
         NavigationStack(path: $path) {
@@ -220,6 +222,7 @@ struct ProjectsView: View {
                         }
                     }
                     Button { newLocal = .library } label: { Label(LK("Nová knižnica v iPhone"), systemImage: "plus.circle.fill") }
+                    Button { importing = true } label: { Label(LK("Otvoriť knižnicu zo Súborov (iCloud Drive)…"), systemImage: "folder") }
                 }
                 if store.active != nil {
                     Section(header: Text(L("Na Macu") + (tree.map { " · " + $0.name } ?? ""))) {
@@ -262,6 +265,20 @@ struct ProjectsView: View {
         .sheet(item: $shareItems) { item in ShareSheet(items: item.urls) }
         .sheet(item: $newLocal) { item in NewLocalView(item: item, onCreated: { dismiss() }).environmentObject(store) }
         .sheet(item: $editDay) { t in EditDayView(target: t, onSaved: { Task { await load() } }).environmentObject(store) }
+        .fileImporter(isPresented: $importing, allowedContentTypes: [UTType(filenameExtension: "tclib") ?? .data, .json, .data], allowsMultipleSelection: false) { result in
+            switch result {
+            case .success(let urls):
+                guard let u = urls.first else { return }
+                do {
+                    let id = try store.importLibraryFile(u)
+                    UINotificationFeedbackGenerator().notificationOccurred(.success)
+                    path = [.localLib(id)]
+                    error = nil
+                } catch { self.error = error.localizedDescription }
+            case .failure(let e):
+                error = e.localizedDescription
+            }
+        }
         .task {
             if !loaded {                                  // open straight where the log goes now
                 if let l = store.localLib, store.isLocal { path = [.localLib(l.id)] + (l.curSeq.map { [.localSeq(l.id, $0)] } ?? []) }

@@ -8,6 +8,12 @@ func L(_ s: String) -> String { Lang.en ? (EN[s] ?? s) : s }
 func LK(_ s: String) -> LocalizedStringKey { LocalizedStringKey(L(s)) }
 
 let EN: [String: String] = [
+    "Súbor sa nepodarilo načítať.": "The file could not be read.",
+    "Toto nie je knižnica Timecode Logger (.tclib).": "This is not a Timecode Logger library (.tclib).",
+    "Knižnica je prázdna.": "The library is empty.",
+    "Súbor .tclib otvorí aplikácia na Macu (napr. cez iCloud Drive alebo AirDrop).": "The Mac app opens the .tclib file (e.g. via iCloud Drive or AirDrop).",
+    "Uložiť ako súbor .tclib (iCloud, AirDrop…)": "Save as a .tclib file (iCloud, AirDrop…)",
+    "Otvoriť knižnicu zo Súborov (iCloud Drive)…": "Open a library from Files (iCloud Drive)…",
     "Upraviť výrobný deň": "Edit shoot day",
     "Deň sa nepodarilo upraviť.": "The day could not be changed.",
     "Najprv spárujte Mac (… › Pripojenia).": "Pair a Mac first (… › Connections).",

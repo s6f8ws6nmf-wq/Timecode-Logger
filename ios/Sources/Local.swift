@@ -441,6 +441,7 @@ struct LocalLibView: View {
     @State private var newItem: NewLocal?
     @State private var confirmDelete = false
     @State private var pairing = false
+    @State private var fileURL: ShareItem?
 
     var body: some View {
         if let l = store.libs.first(where: { $0.id == libId }) {
@@ -456,6 +457,11 @@ struct LocalLibView: View {
                     Button { newItem = .sequence(libId) } label: { Label(LK("Nová sekvencia"), systemImage: "plus.circle.fill") }
                 }
                 syncSection(l)
+                Section(footer: Text(LK("Súbor .tclib otvorí aplikácia na Macu (napr. cez iCloud Drive alebo AirDrop)."))) {
+                    Button { if let u = store.exportLibraryFile(libId) { fileURL = ShareItem(url: u) } } label: {
+                        Label(LK("Uložiť ako súbor .tclib (iCloud, AirDrop…)"), systemImage: "square.and.arrow.up")
+                    }
+                }
                 Section {
                     Button(role: .destructive) { confirmDelete = true } label: { Label(LK("Vymazať knižnicu z iPhonu"), systemImage: "trash") }
                 }
@@ -464,6 +470,7 @@ struct LocalLibView: View {
             .navigationBarTitleDisplayMode(.inline)
             .sheet(item: $newItem) { item in NewLocalView(item: item, onCreated: onOpen).environmentObject(store) }
             .sheet(isPresented: $pairing) { PairView(onDone: { pairing = false }).environmentObject(store) }
+            .sheet(item: $fileURL) { item in ShareSheet(items: [item.url]) }
             .confirmationDialog(L("Vymazať knižnicu z iPhonu?"), isPresented: $confirmDelete, titleVisibility: .visible) {
                 Button(LK("Vymazať"), role: .destructive) { store.deleteLocalLib(libId) }
             } message: { Text(LK("Na Macu ostane, ak bola synchronizovaná.")) }
@@ -699,5 +706,93 @@ struct EditDayView: View {
             if r.ok { UINotificationFeedbackGenerator().notificationOccurred(.success); dismiss(); onSaved() }
             else { error = r.error ?? L("Deň sa nepodarilo upraviť.") }
         } catch { self.error = error.localizedDescription }
+    }
+}
+
+// MARK: - Library files (.tclib) – open one from Files / iCloud Drive, save one for the Mac
+
+struct LibFileError: LocalizedError { let message: String; var errorDescription: String? { message } }
+
+extension Store {
+    /// Opens a .tclib saved by the Mac (e.g. in iCloud Drive). A library already on the iPhone (same id) is merged
+    /// with it (newer changes win); otherwise it becomes a new iPhone library. Returns its id.
+    func importLibraryFile(_ url: URL) throws -> String {
+        let scoped = url.startAccessingSecurityScopedResource()
+        defer { if scoped { url.stopAccessingSecurityScopedResource() } }
+        var data: Data?
+        var coordErr: NSError?
+        NSFileCoordinator().coordinate(readingItemAt: url, options: [], error: &coordErr) { u in data = try? Data(contentsOf: u) }
+        guard let d = data else { throw LibFileError(message: L("Súbor sa nepodarilo načítať.") + (coordErr.map { " " + $0.localizedDescription } ?? "")) }
+        guard let o = (try? JSONSerialization.jsonObject(with: d)) as? [String: Any], (o["kind"] as? String) == "library" else {
+            throw LibFileError(message: L("Toto nie je knižnica Timecode Logger (.tclib)."))
+        }
+        func num(_ v: Any?) -> Double { (v as? NSNumber)?.doubleValue ?? 0 }
+        func str(_ v: Any?) -> String { (v as? String) ?? "" }
+        let id = (o["id"] as? String).flatMap { $0.isEmpty ? nil : $0 } ?? LocalIds.new("l")
+        let fps = (o["fps"] as? String) ?? (o["fps"] as? NSNumber)?.stringValue ?? "25"
+        let name = str(o["name"]).isEmpty ? url.deletingPathExtension().lastPathComponent : str(o["name"])
+        var ch = WChanges(lib: WLib(id: id, name: name, fps: fps, m: num(o["m"])), seqs: [], days: [], entries: [], dels: [])
+        for q in (o["sequences"] as? [[String: Any]]) ?? [] {
+            let qid = str(q["id"]); if qid.isEmpty { continue }
+            ch.seqs.append(WSeq(id: qid, name: str(q["name"]), m: num(q["m"])))
+            for day in (q["days"] as? [[String: Any]]) ?? [] {
+                let did = str(day["id"]); if did.isEmpty { continue }
+                ch.days.append(WDay(seq: qid, id: did, label: str(day["label"]), date: day["date"] as? String, m: num(day["m"])))
+                for e in (day["entries"] as? [[String: Any]]) ?? [] {
+                    let uid = str(e["uid"]); if uid.isEmpty { continue }
+                    ch.entries.append(WEntry(seq: qid, day: did, uid: uid, tc: str(e["tc"]), label: e["label"] as? String, note: e["note"] as? String,
+                                             src: e["src"] as? String, by: e["by"] as? String, m: num(e["m"])))
+                }
+                for (uid, t) in (day["tomb"] as? [String: Any]) ?? [:] { ch.dels.append(WDel(seq: qid, day: did, uid: uid, m: num(t))) }
+            }
+        }
+        if ch.seqs.isEmpty { throw LibFileError(message: L("Knižnica je prázdna.")) }
+        let cur = o["current"] as? [String: Any]
+        if let i = libs.firstIndex(where: { $0.id == id }) {
+            libs[i].merge(ch)
+        } else {
+            var l = LLib(id: id, name: name, fps: fps, m: -1, sequences: [], curSeq: cur?["seq"] as? String, curDay: cur?["day"] as? String,
+                         labels: labels.isEmpty ? Store.defaultLabels : labels, offsetMs: 0, link: nil, lastSync: nil, macCursor: nil, syncedAt: nil)
+            l.merge(ch)
+            if l.m < 0 { l.m = 0 }
+            libs.append(l)
+        }
+        guard let i = libs.firstIndex(where: { $0.id == id }) else { return id }
+        if !libs[i].sequences.contains(where: { $0.id == libs[i].curSeq }) {
+            libs[i].curSeq = libs[i].sequences.last?.id
+            libs[i].curDay = libs[i].sequences.last?.days.last?.id
+        }
+        saveLibs()
+        let l = libs[i]
+        let q = l.sequences.first { $0.id == l.curSeq } ?? l.sequences.last
+        let dd = q?.days.first { $0.id == l.curDay } ?? q?.days.last
+        openLocal(libId: id, seq: q?.id ?? "", day: dd?.id ?? "")
+        return id
+    }
+
+    /// The library as a .tclib file (the Mac app opens it) – to save to Files / iCloud Drive or send by AirDrop.
+    func exportLibraryFile(_ id: String) -> URL? {
+        guard let l = libs.first(where: { $0.id == id }) else { return nil }
+        var seqs: [[String: Any]] = []
+        for q in l.sequences {
+            var days: [[String: Any]] = []
+            for d in q.days {
+                let entries: [[String: Any]] = d.entries.map { e in
+                    var x: [String: Any] = ["uid": e.uid, "tc": e.tc, "label": e.label, "note": e.note, "m": e.m]
+                    if let s = e.src { x["src"] = s }
+                    if let b = e.by { x["by"] = b }
+                    return x
+                }
+                days.append(["id": d.id, "label": d.label, "date": d.date, "m": d.m, "entries": entries, "transcript": [Any](), "suggestions": [Any](), "tomb": d.tomb])
+            }
+            seqs.append(["id": q.id, "name": q.name, "m": q.m, "days": days])
+        }
+        let iso = ISO8601DateFormatter().string(from: Date())
+        let o: [String: Any] = ["app": "TimecodeLogger", "kind": "library", "version": 2, "fps": l.fps, "id": l.id, "name": l.name,
+                                "created": iso, "modified": iso, "m": l.m, "current": ["seq": l.curSeq ?? "", "day": l.curDay ?? ""], "sequences": seqs]
+        guard let data = try? JSONSerialization.data(withJSONObject: o, options: [.prettyPrinted]) else { return nil }
+        let safe = l.name.replacingOccurrences(of: "/", with: "-").replacingOccurrences(of: ":", with: "-").trimmingCharacters(in: .whitespaces)
+        let url = FileManager.default.temporaryDirectory.appendingPathComponent((safe.isEmpty ? "Knižnica" : safe) + ".tclib")
+        do { try data.write(to: url, options: .atomic); return url } catch { return nil }
     }
 }
