@@ -1104,6 +1104,13 @@ async function handleRemoteProject(m) {
     } else if (m.action === 'newDay') {
       if (!q) return done({ ok: false, error: 'Sekvencia sa nenašla.' });
       await newDay(q.id, m.label || undefined, m.date || undefined, m.by || 'Telefón');
+    } else if (m.action === 'editDay') {             // name / date of a shoot day changed on the iPhone
+      const d = q && q.days.find((x) => x.id === m.day);
+      if (!d) return done({ ok: false, error: 'Deň sa nenašiel.' });
+      if (m.label && m.label.trim()) d.label = m.label.trim();
+      if (/^\d{4}-\d\d-\d\d$/.test(m.date || '')) d.date = m.date;
+      renderLibUi(); setDirty(true);
+      status(`📱 ${m.by || 'Telefón'} upravil deň: ${d.label}${d.date ? ' · ' + fmtDate(d.date) : ''}`);
     } else return done({ ok: false, error: 'unknown' });
     await saveLibrary();
     pushState(true);

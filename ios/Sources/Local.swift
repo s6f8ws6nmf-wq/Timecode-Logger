@@ -290,6 +290,16 @@ extension Store {
         saveLibs(); scheduleSync()
         return day.id
     }
+    func editLocalDay(libId: String, seqId: String, dayId: String, label: String, date: Date) {
+        guard let li = libs.firstIndex(where: { $0.id == libId }), let qi = libs[li].sequences.firstIndex(where: { $0.id == seqId }),
+              let di = libs[li].sequences[qi].days.firstIndex(where: { $0.id == dayId }) else { return }
+        if !label.isEmpty { libs[li].sequences[qi].days[di].label = label }
+        libs[li].sequences[qi].days[di].date = Fmt.iso(date)
+        libs[li].sequences[qi].days[di].m = nowMs
+        saveLibs()
+        if localLibId == libId { refreshLocal() }
+        scheduleSync()
+    }
     func nextLocalDayLabel(libId: String, seqId: String) -> String {
         guard let q = libs.first(where: { $0.id == libId })?.sequences.first(where: { $0.id == seqId }) else { return "Deň 0" }
         let nums = q.days.compactMap { d -> Int? in
@@ -501,6 +511,7 @@ struct LocalSeqView: View {
     @State private var newItem: NewLocal?
     @State private var shareItems: ShareItems?
     @State private var error: String?
+    @State private var editDay: DayEdit?
 
     var body: some View {
         if let l = store.libs.first(where: { $0.id == libId }), let q = l.sequences.first(where: { $0.id == seqId }) {
@@ -508,16 +519,23 @@ struct LocalSeqView: View {
                 if let e = error { Section { Text(e).foregroundColor(.orange).font(.footnote) } }
                 Section(header: Text(LK("Výrobné dni")), footer: Text(LK("Ťuknutím na deň doň budete zapisovať."))) {
                     ForEach(q.days.reversed()) { d in
-                        Button {
-                            store.openLocal(libId: libId, seq: seqId, day: d.id)
-                            UINotificationFeedbackGenerator().notificationOccurred(.success)
-                            onOpen()
-                        } label: {
-                            Row2(title: d.label, subtitle: Fmt.day(d.date) + " · " + Fmt.entries(d.entries.count),
-                                 current: store.localLibId == libId && l.curSeq == seqId && l.curDay == d.id, badge: L("OTVORENÉ"))
-                                .contentShape(Rectangle())
+                        HStack {
+                            Button {
+                                store.openLocal(libId: libId, seq: seqId, day: d.id)
+                                UINotificationFeedbackGenerator().notificationOccurred(.success)
+                                onOpen()
+                            } label: {
+                                Row2(title: d.label, subtitle: Fmt.day(d.date) + " · " + Fmt.entries(d.entries.count),
+                                     current: store.localLibId == libId && l.curSeq == seqId && l.curDay == d.id, badge: L("OTVORENÉ"))
+                                    .contentShape(Rectangle())
+                            }
+                            .buttonStyle(.plain)
+                            Button { editDay = DayEdit(id: d.id, seqId: seqId, label: d.label, date: d.date, libId: libId) } label: {
+                                Image(systemName: "pencil").font(.title3)
+                            }
+                            .buttonStyle(.borderless)
+                            .padding(.leading, 8)
                         }
-                        .buttonStyle(.plain)
                     }
                 }
                 Section {
@@ -538,6 +556,7 @@ struct LocalSeqView: View {
             .navigationBarTitleDisplayMode(.inline)
             .sheet(item: $newItem) { item in NewLocalView(item: item, onCreated: onOpen).environmentObject(store) }
             .sheet(item: $shareItems) { item in ShareSheet(items: item.urls) }
+            .sheet(item: $editDay) { t in EditDayView(target: t).environmentObject(store) }
         } else {
             Text(LK("Sekvencia sa nenašla.")).foregroundColor(.secondary)
         }
@@ -620,5 +639,65 @@ struct NewLocalView: View {
         UINotificationFeedbackGenerator().notificationOccurred(.success)
         dismiss()
         onCreated()
+    }
+}
+
+// MARK: - Edit a shoot day (name and date) – in an iPhone library or on the Mac
+
+struct DayEdit: Identifiable { let id: String; let seqId: String; let label: String; let date: String; let libId: String? }
+
+struct EditDayView: View {
+    @EnvironmentObject var store: Store
+    @Environment(\.dismiss) private var dismiss
+    let target: DayEdit
+    var onSaved: () -> Void = {}
+    @State private var label = ""
+    @State private var date = Date()
+    @State private var busy = false
+    @State private var error: String?
+
+    var body: some View {
+        NavigationView {
+            Form {
+                Section {
+                    TextField(LK("Názov dňa (napr. Deň 2)"), text: $label)
+                    DatePicker(L("Dátum"), selection: $date, displayedComponents: .date)
+                }
+                if let e = error { Section { Text(e).foregroundColor(.orange).font(.footnote) } }
+            }
+            .navigationTitle(LK("Upraviť výrobný deň"))
+            .navigationBarTitleDisplayMode(.inline)
+            .toolbar {
+                ToolbarItem(placement: .cancellationAction) { Button(LK("Zrušiť")) { dismiss() } }
+                ToolbarItem(placement: .confirmationAction) {
+                    if busy { ProgressView() } else {
+                        Button(LK("Uložiť")) { Task { await save() } }.font(.body.bold())
+                            .disabled(label.trimmingCharacters(in: .whitespaces).isEmpty)
+                    }
+                }
+            }
+            .onAppear {
+                label = target.label
+                date = Fmt.date(target.date) ?? Date()
+            }
+        }
+        .preferredColorScheme(.dark)
+    }
+
+    private func save() async {
+        let name = label.trimmingCharacters(in: .whitespaces)
+        if let lib = target.libId {
+            store.editLocalDay(libId: lib, seqId: target.seqId, dayId: target.id, label: name, date: date)
+            UINotificationFeedbackGenerator().notificationOccurred(.success)
+            dismiss(); onSaved()
+            return
+        }
+        busy = true
+        defer { busy = false }
+        do {
+            let r: ActionResult = try await store.macAPI("POST", "/api/day/edit", body: ["seq": target.seqId, "day": target.id, "label": name, "date": Fmt.iso(date), "by": store.myName])
+            if r.ok { UINotificationFeedbackGenerator().notificationOccurred(.success); dismiss(); onSaved() }
+            else { error = r.error ?? L("Deň sa nepodarilo upraviť.") }
+        } catch { self.error = error.localizedDescription }
     }
 }

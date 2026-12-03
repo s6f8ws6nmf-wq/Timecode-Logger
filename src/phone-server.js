@@ -154,7 +154,7 @@ function createPhoneServer({ tokenFile, onOps, onClients, library }) {
       const body = { seq: str(b.seq, 40), day: str(b.day, 40), name: str(b.name, 120), label: str(b.label, 60), date: str(b.date, 10), by: str(b.by, 40), frames: Number(b.frames), at: Number(b.at), mode: str(b.mode, 10),
         labels: (Array.isArray(b.labels) ? b.labels : typeof b.labels === 'string' ? b.labels.split('\u001f') : null)?.filter((x) => typeof x === 'string').map((x) => x.slice(0, 30)).slice(0, 30) || null };
       if (method === 'POST') {
-        const action = { '/api/open': 'open', '/api/sequence/new': 'newSeq', '/api/day/new': 'newDay', '/api/settc': 'setTc', '/api/labels': 'setLabels' }[p];
+        const action = { '/api/open': 'open', '/api/sequence/new': 'newSeq', '/api/day/new': 'newDay', '/api/day/edit': 'editDay', '/api/settc': 'setTc', '/api/labels': 'setLabels' }[p];
         if (action) return { code: 200, obj: await library.act(action, body, scope) };
       }
     } catch (err) { return { code: 500, obj: { error: String(err && err.message || err) } }; }

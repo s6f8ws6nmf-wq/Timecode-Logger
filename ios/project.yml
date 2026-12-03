@@ -14,8 +14,8 @@ targets:
       base:
         PRODUCT_BUNDLE_IDENTIFIER: sk.timecodelogger.companion
         PRODUCT_NAME: TCLogger
-        MARKETING_VERSION: "1.32"
-        CURRENT_PROJECT_VERSION: "25"
+        MARKETING_VERSION: "1.33"
+        CURRENT_PROJECT_VERSION: "26"
         TARGETED_DEVICE_FAMILY: "1"
         ASSETCATALOG_COMPILER_APPICON_NAME: AppIcon
         SWIFT_VERSION: "5.0"

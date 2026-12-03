@@ -44,6 +44,7 @@ enum Fmt {
         return p.count == 3 ? "\(p[2]).\(p[1])." : ""
     }
     static func iso(_ d: Date) -> String { let f = DateFormatter(); f.dateFormat = "yyyy-MM-dd"; return f.string(from: d) }
+    static func date(_ iso: String?) -> Date? { let f = DateFormatter(); f.dateFormat = "yyyy-MM-dd"; return f.date(from: iso ?? "") }
     static func nextDayLabel(_ q: SeqInfo) -> String {
         let nums = q.days.compactMap { d -> Int? in
             let digits = d.label.reversed().prefix { $0.isNumber }
@@ -206,6 +207,7 @@ struct ProjectsView: View {
     @State private var showConnections = false
     @State private var shareItems: ShareItems?
     @State private var newLocal: NewLocal?
+    @State private var editDay: DayEdit?
 
     var body: some View {
         NavigationStack(path: $path) {
@@ -259,6 +261,7 @@ struct ProjectsView: View {
         .sheet(isPresented: $showConnections) { ConnectionsView().environmentObject(store) }
         .sheet(item: $shareItems) { item in ShareSheet(items: item.urls) }
         .sheet(item: $newLocal) { item in NewLocalView(item: item, onCreated: { dismiss() }).environmentObject(store) }
+        .sheet(item: $editDay) { t in EditDayView(target: t, onSaved: { Task { await load() } }).environmentObject(store) }
         .task {
             if !loaded {                                  // open straight where the log goes now
                 if let l = store.localLib, store.isLocal { path = [.localLib(l.id)] + (l.curSeq.map { [.localSeq(l.id, $0)] } ?? []) }
@@ -292,6 +295,9 @@ struct ProjectsView: View {
                                 }
                                 .buttonStyle(.borderless)
                                 .disabled(busy != nil)
+                                Button { editDay = DayEdit(id: d.id, seqId: q.id, label: d.label, date: d.date ?? "", libId: nil) } label: { Image(systemName: "pencil").font(.title3) }
+                                    .buttonStyle(.borderless)
+                                    .padding(.leading, 8)
                                 Button { path.append(.day(q.id, d)) } label: { Image(systemName: "doc.text").font(.title3) }
                                     .buttonStyle(.borderless)
                                     .padding(.leading, 8)

@@ -8,6 +8,8 @@ func L(_ s: String) -> String { Lang.en ? (EN[s] ?? s) : s }
 func LK(_ s: String) -> LocalizedStringKey { LocalizedStringKey(L(s)) }
 
 let EN: [String: String] = [
+    "Upraviť výrobný deň": "Edit shoot day",
+    "Deň sa nepodarilo upraviť.": "The day could not be changed.",
     "Najprv spárujte Mac (… › Pripojenia).": "Pair a Mac first (… › Connections).",
     "Na Macu sa to nepodarilo.": "It did not work on the Mac.",
     "Na Macu sa otvoril Sideloadly s novou verziou. Pripojte iPhone, vyberte ho a kliknite Start.": "Sideloadly opened on the Mac with the new version. Connect the iPhone, select it and click Start.",
