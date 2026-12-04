@@ -8,6 +8,14 @@ func L(_ s: String) -> String { Lang.en ? (EN[s] ?? s) : s }
 func LK(_ s: String) -> LocalizedStringKey { LocalizedStringKey(L(s)) }
 
 let EN: [String: String] = [
+    "Pripraviť": "Prepare",
+    "na Macu v Sideloadly": "on the Mac in Sideloadly",
+    "Stiahnutie sa nepodarilo.": "The download failed.",
+    "V telefóne – otvoriť v inštalátore": "On the phone – open in an installer",
+    "Cez Mac – Sideloadly": "Through the Mac – Sideloadly",
+    "Stiahnuť": "Download",
+    "a otvoriť v inštalátore v telefóne": "and open it in an installer on the phone",
+    "Appka sama upozorní na novú verziu. Aktualizovať sa dá priamo v telefóne (súbor .ipa otvoríte v inštalátore, napr. Sideinstaller) alebo cez Mac v Sideloadly. Zápisy v iPhone ostanú.": "The app tells you about a new version. Update right on the phone (open the .ipa in an installer such as Sideinstaller) or through the Mac with Sideloadly. Your entries stay on the iPhone.",
     "Zadajte 6-miestny kód z Macu.": "Enter the 6-digit code from the Mac.",
     "Bez internetu sa kód nedá použiť.": "The code needs the internet.",
     "Na Macu odmietnuté.": "Denied on the Mac.",

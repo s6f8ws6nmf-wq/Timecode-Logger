@@ -44,6 +44,15 @@ enum Updater {
         ["sidestore://", "altstore://"].contains { URL(string: $0).map { UIApplication.shared.canOpenURL($0) } ?? false }
     }
 
+    /// the new .ipa downloaded into the iPhone – to open it in an installer app on the phone (share sheet)
+    static func download(_ u: AppUpdate) async -> URL? {
+        guard let url = URL(string: u.url) else { return nil }
+        guard let res = try? await URLSession.shared.download(from: url), (res.1 as? HTTPURLResponse)?.statusCode == 200 else { return nil }
+        let dest = FileManager.default.temporaryDirectory.appendingPathComponent("TCLogger-\(u.version).ipa")
+        try? FileManager.default.removeItem(at: dest)
+        do { try FileManager.default.moveItem(at: res.0, to: dest); return dest } catch { return nil }
+    }
+
     /// SideStore installs the .ipa from the link (AltStore as a fallback)
     static func install(_ u: AppUpdate, done: @escaping (Bool) -> Void) {
         let enc = u.url.addingPercentEncoding(withAllowedCharacters: .alphanumerics) ?? u.url
@@ -101,6 +110,7 @@ struct UpdateBanner: View {
     @State private var failed = false
     @State private var info = ""
     @State private var busy = false
+    @State private var ipa: ShareItem?
     var body: some View {
         if let u = store.appUpdate, store.hiddenUpdate != u.version {
             HStack(spacing: 10) {
@@ -113,17 +123,30 @@ struct UpdateBanner: View {
                 }
                 Spacer(minLength: 4)
                 if busy { ProgressView() }
-                Button(LK("Aktualizovať")) {
-                    if Updater.hasSideStore { Updater.install(u) { ok in failed = !ok } }
-                    else { busy = true; Task { info = await store.prepareUpdateOnMac(); busy = false } }
+                if Updater.hasSideStore {
+                    Button(LK("Aktualizovať")) { Updater.install(u) { ok in failed = !ok } }
+                        .font(.subheadline.bold()).buttonStyle(.borderedProminent).tint(.blue)
+                } else {
+                    Menu {
+                        Button { busy = true; Task { if let f = await Updater.download(u) { ipa = ShareItem(url: f) } else { info = L("Stiahnutie sa nepodarilo.") }; busy = false } } label: {
+                            Label(LK("V telefóne – otvoriť v inštalátore"), systemImage: "iphone")
+                        }
+                        Button { busy = true; Task { info = await store.prepareUpdateOnMac(); busy = false } } label: {
+                            Label(LK("Cez Mac – Sideloadly"), systemImage: "laptopcomputer")
+                        }
+                    } label: {
+                        Text(LK("Aktualizovať")).font(.subheadline.bold()).padding(.horizontal, 12).padding(.vertical, 7)
+                            .background(Color.blue).foregroundColor(.white).clipShape(Capsule())
+                    }
+                    .disabled(busy)
                 }
-                .font(.subheadline.bold()).buttonStyle(.borderedProminent).tint(.blue).disabled(busy)
                 Button { store.hiddenUpdate = u.version } label: { Image(systemName: "xmark").font(.caption.bold()).foregroundColor(.secondary) }
                     .buttonStyle(.plain)
             }
             .padding(10)
             .background(Color.panel2)
             .clipShape(RoundedRectangle(cornerRadius: 12))
+            .sheet(item: $ipa) { item in ShareSheet(items: [item.url]) }
         }
     }
 }
@@ -133,18 +156,25 @@ struct UpdateSection: View {
     @EnvironmentObject var store: Store
     @State private var checking = false
     @State private var info = ""
+    @State private var ipa: ShareItem?
     var body: some View {
         Section(header: Text(LK("Aktualizácie")),
                 footer: Text(LK(Updater.hasSideStore
                     ? "Pridajte si zdroj do SideStore – nové verzie sa potom ukážu v SideStore v záložke Aktualizácie a nainštalujú sa jedným ťuknutím. Appka sama upozorní na novú verziu."
-                    : "Appka sama upozorní na novú verziu. „Aktualizovať“ ju stiahne na Macu a otvorí v Sideloadly – pripojte iPhone a kliknite Start. Zápisy v iPhone ostanú."))) {
+                    : "Appka sama upozorní na novú verziu. Aktualizovať sa dá priamo v telefóne (súbor .ipa otvoríte v inštalátore, napr. Sideinstaller) alebo cez Mac v Sideloadly. Zápisy v iPhone ostanú."))) {
             HStack { Text(LK("Verzia")); Spacer(); Text("\(Updater.current) (\(Updater.build))").foregroundColor(.secondary) }
+            if let u = store.appUpdate, !Updater.hasSideStore {
+                Button {
+                    checking = true
+                    Task { if let f = await Updater.download(u) { ipa = ShareItem(url: f) } else { info = L("Stiahnutie sa nepodarilo.") }; checking = false }
+                } label: { Label(L("Stiahnuť") + " \(u.version) " + L("a otvoriť v inštalátore v telefóne"), systemImage: "iphone") }
+            }
             if let u = store.appUpdate {
                 Button {
                     if Updater.hasSideStore { Updater.install(u) { ok in if !ok { info = L("Otvorte SideStore a aktualizujte TC Logger tam.") } } }
                     else { checking = true; Task { info = await store.prepareUpdateOnMac(); checking = false } }
                 } label: {
-                    Label(L("Aktualizovať na") + " \(u.version)", systemImage: "arrow.down.circle.fill")
+                    Label(Updater.hasSideStore ? L("Aktualizovať na") + " \(u.version)" : L("Pripraviť") + " \(u.version) " + L("na Macu v Sideloadly"), systemImage: Updater.hasSideStore ? "arrow.down.circle.fill" : "laptopcomputer")
                 }
             }
             Button {
@@ -161,5 +191,6 @@ struct UpdateSection: View {
             }
             if !info.isEmpty { Text(info).font(.footnote).foregroundColor(.secondary) }
         }
+        .sheet(item: $ipa) { item in ShareSheet(items: [item.url]) }
     }
 }

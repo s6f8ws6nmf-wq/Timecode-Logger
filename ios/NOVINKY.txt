@@ -1,3 +1,2 @@
-• Pripojenie k Macu bez QR kódu: Mac v rovnakej Wi‑Fi sa nájde sám, z inej siete stačí 6-miestny kód z Macu
-• Spárovaný Mac sa nájde aj po zmene Wi‑Fi alebo IP adresy
-• O aplikácii (menu …): verzia, build a kontakt na vývojára
+• Aktualizácia priamo v telefóne: nová verzia sa stiahne a otvorí v inštalátore (napr. Sideinstaller)
+• Pripojenie k Macu bez QR kódu: v rovnakej Wi‑Fi sa Mac nájde sám, z inej siete stačí 6-miestny kód z Macu
