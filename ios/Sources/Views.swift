@@ -370,7 +370,7 @@ struct MainView: View {
 
     private var tcDisplay: some View {
         VStack(spacing: 0) {
-            Text(LK("\(TC.label) · \(store.syncText)")).font(.caption2).foregroundColor(.secondary).textCase(.uppercase).lineLimit(1)
+            Text(TC.label + " · " + Ltail(store.syncText)).font(.caption2).foregroundColor(.secondary).textCase(.uppercase).lineLimit(1)
             TimelineView(.periodic(from: .now, by: 0.02)) { _ in
                 Text(TC.string(store.currentFrames()))
                     .font(.system(size: 40, weight: .bold, design: .monospaced))
@@ -446,7 +446,7 @@ struct Row: View {
         case "pending": return ("clock", "čaká na odoslanie do Macu")
         case "wifi": return ("wifi", "odoslané cez Wi‑Fi")
         case "internet": return ("globe", "odoslané cez internet")
-        default: return e.ctx == "local" ? nil : e.src == "phone" ? ("iphone", (e.by ?? "").isEmpty ? "z telefónu" : e.by!) : nil
+        default: return e.ctx == "local" ? nil : e.src == "phone" ? ("iphone", (e.by ?? "").isEmpty ? "z telefónu" : e.by!) : nil      // shown through L()
         }
     }
 }
@@ -511,7 +511,7 @@ struct EditSheet: View {
                 ScrollView(.horizontal, showsIndicators: false) {
                     HStack(spacing: 6) {
                         ForEach([""] + store.labels, id: \.self) { l in
-                            Button(l.isEmpty ? "bez štítka" : l) { label = l }
+                            Button(l.isEmpty ? L("bez štítka") : l) { label = l }
                                 .font(.subheadline.bold())
                                 .padding(.horizontal, 12).padding(.vertical, 8)
                                 .background(label == l ? Color.tag : Color.panel2)

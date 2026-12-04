@@ -6,8 +6,24 @@ enum Lang {
 }
 func L(_ s: String) -> String { Lang.en ? (EN[s] ?? s) : s }
 func LK(_ s: String) -> LocalizedStringKey { LocalizedStringKey(L(s)) }
+/// "text (±3 ms)" – translates the text, keeps the part in brackets
+func Ltail(_ s: String) -> String {
+    guard let r = s.range(of: " (") else { return L(s) }
+    return L(String(s[..<r.lowerBound])) + String(s[r.lowerBound...])
+}
 
 let EN: [String: String] = [
+    "zápisy": "entries",
+    "výrobné dni": "shoot days",
+    "bez štítka": "no label",
+    "Deň": "Day",
+    "Štítok": "Label",
+    "Poznámka": "Note",
+    "Zapísal": "Logged by",
+    "Sekvencia": "Sequence",
+    "Výrobný deň": "Shoot day",
+    "Počet záznamov": "Entries",
+    "Zdieľaný odkaz": "Shared link",
     "Pripraviť": "Prepare",
     "na Macu v Sideloadly": "on the Mac in Sideloadly",
     "Stiahnutie sa nepodarilo.": "The download failed.",

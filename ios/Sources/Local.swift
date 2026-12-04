@@ -176,7 +176,7 @@ extension Store {
         offsetMs = l.offsetMs ?? 0
         clockDelta = 0
         tzOffsetMin = TimeZone.current.secondsFromGMT() / -60
-        syncText = L("čas z hodín iPhonu")
+        syncText = "čas z hodín iPhonu"
     }
 
     /// (library, sequence, day) of the open iPhone day
@@ -266,7 +266,7 @@ extension Store {
     // MARK: library management on the iPhone
     func createLocalLib(name: String, seqName: String, date: Date) -> String {
         let t = nowMs
-        let day = LDay(id: LocalIds.new("d"), label: "Deň 0", date: Fmt.iso(date), m: t, entries: [], tomb: [:])
+        let day = LDay(id: LocalIds.new("d"), label: L("Deň") + " 0", date: Fmt.iso(date), m: t, entries: [], tomb: [:])
         let seq = LSeq(id: LocalIds.new("q"), name: seqName, m: t, days: [day])
         let lib = LLib(id: LocalIds.new("l"), name: name, fps: fpsId.isEmpty ? "25" : fpsId, m: t, sequences: [seq], curSeq: seq.id, curDay: day.id,
                        labels: labels.isEmpty ? Store.defaultLabels : labels, offsetMs: 0, link: nil, lastSync: nil, macCursor: nil, syncedAt: nil)
@@ -277,7 +277,7 @@ extension Store {
     func addLocalSeq(libId: String, name: String, date: Date) -> (String, String)? {
         guard let li = libs.firstIndex(where: { $0.id == libId }) else { return nil }
         let t = nowMs
-        let day = LDay(id: LocalIds.new("d"), label: "Deň 0", date: Fmt.iso(date), m: t, entries: [], tomb: [:])
+        let day = LDay(id: LocalIds.new("d"), label: L("Deň") + " 0", date: Fmt.iso(date), m: t, entries: [], tomb: [:])
         let seq = LSeq(id: LocalIds.new("q"), name: name, m: t, days: [day])
         libs[li].sequences.append(seq)
         saveLibs(); scheduleSync()
@@ -301,12 +301,12 @@ extension Store {
         scheduleSync()
     }
     func nextLocalDayLabel(libId: String, seqId: String) -> String {
-        guard let q = libs.first(where: { $0.id == libId })?.sequences.first(where: { $0.id == seqId }) else { return "Deň 0" }
+        guard let q = libs.first(where: { $0.id == libId })?.sequences.first(where: { $0.id == seqId }) else { return L("Deň") + " 0" }
         let nums = q.days.compactMap { d -> Int? in
             let digits = d.label.reversed().prefix { $0.isNumber }
             return digits.isEmpty ? nil : Int(String(digits.reversed()))
         }
-        return "Deň \((nums.max() ?? -1) + 1)"
+        return L("Deň") + " \((nums.max() ?? -1) + 1)"
     }
     func deleteLocalLib(_ id: String) {
         libs.removeAll { $0.id == id }

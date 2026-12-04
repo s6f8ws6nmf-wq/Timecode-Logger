@@ -51,7 +51,7 @@ enum Fmt {
             let digits = d.label.reversed().prefix { $0.isNumber }
             return digits.isEmpty ? nil : Int(String(digits.reversed()))
         }
-        return "Deň \((nums.max() ?? -1) + 1)"
+        return L("Deň") + " \((nums.max() ?? -1) + 1)"
     }
 }
 

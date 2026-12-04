@@ -79,7 +79,7 @@ struct Connection: Codable, Identifiable, Equatable {
             if let kd = Data(base64Encoded: kk), kd.count == 32 { key = kk }
         }
         let relay = (r != nil && key != nil)
-        let name = scheme == "https" ? "Zdieľaný odkaz" : "Mac \(host)"
+        let name = scheme == "https" ? L("Zdieľaný odkaz") : "Mac \(host)"
         return Connection(id: relay ? r! : "\(host)|\(token)", name: name, bases: [base], token: token,
                           topic: relay ? r : nil, key: relay ? key : nil)
     }
@@ -291,7 +291,7 @@ final class Store: ObservableObject {
         clockDelta = s?.clockDelta ?? 0
         macEntries = []
         activeHost = nil
-        syncText = L("čas z hodín iPhonu")
+        syncText = "čas z hodín iPhonu"
     }
     func saveConnectionState() {
         guard let id = activeId else { return }
@@ -482,14 +482,14 @@ final class Store: ObservableObject {
             name += "_RESOLVE"; ext = "edl"
         case "csv":
             let q = { (s: String) in "\"" + s.replacingOccurrences(of: "\"", with: "\"\"") + "\"" }
-            text = "\u{FEFF}Timecode;Štítok;Poznámka;Zapísal\n" + list.map { [q($0.tc), q($0.label), q($0.note), q($0.by ?? "")].joined(separator: ";") }.joined(separator: "\n") + "\n"
+            text = "\u{FEFF}Timecode;" + L("Štítok") + ";" + L("Poznámka") + ";" + L("Zapísal") + "\n" + list.map { [q($0.tc), q($0.label), q($0.note), q($0.by ?? "")].joined(separator: ";") }.joined(separator: "\n") + "\n"
             ext = "csv"
         default:
             let f = DateFormatter(); f.dateFormat = "d.M.yyyy HH:mm"
             var lines: [String] = []
-            if !date.isEmpty { lines.append("Dátum: \(Fmt.day(date))") }
-            lines += ["Knižnica: \(project)", "Sekvencia: \(sequence)", "Výrobný deň: \(day)"]
-            lines += ["Export: \(f.string(from: Date())) (iPhone)", "Timecode: \(TC.label)", "Počet záznamov: \(list.count)", String(repeating: "-", count: 60)]
+            if !date.isEmpty { lines.append(L("Dátum") + ": \(Fmt.day(date))") }
+            lines += [L("Knižnica") + ": \(project)", L("Sekvencia") + ": \(sequence)", L("Výrobný deň") + ": \(day)"]
+            lines += ["Export: \(f.string(from: Date())) (iPhone)", "Timecode: \(TC.label)", L("Počet záznamov") + ": \(list.count)", String(repeating: "-", count: 60)]
             let w = list.map { $0.label.count }.max() ?? 0
             for (i, e) in list.enumerated() {
                 var parts = [String(format: "%03d", i + 1), e.tc]
@@ -624,7 +624,7 @@ final class Store: ObservableObject {
         }
         if let b = best {
             clockDelta = b.delta; tzOffsetMin = b.tz; saveConnectionState()
-            syncText = L("zosynchronizované s Macom") + " (±\(max(1, Int(b.rtt / 2))) ms)"
+            syncText = "zosynchronizované s Macom (±\(max(1, Int(b.rtt / 2))) ms)"
         }
     }
 
