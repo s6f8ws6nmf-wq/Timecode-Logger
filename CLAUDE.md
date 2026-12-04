@@ -28,6 +28,10 @@ Cieľový Mac používateľa: 12" MacBook (Intel Core M, macOS 11.7 Big Sur) –
   (čas zmeny), vymazané `day.tomb {uid:m}`, vyhráva novší. Mac: otvorená knižnica sa zlučuje živo, iná cez
   `library-index.json` (id → súbor), nová z iPhonu sa uloží do `~/Documents/Timecode Logger/` a ponúkne „Otvoriť“.
 
+- **Párovanie bez QR**: Mac sa ohlasuje cez Bonjour (`dns-sd -R … _tclogger._tcp`, TXT `id`=relay topic, `addrs`),
+  iPhone (`Discovery.swift`, NWBrowser) → `POST /api/pair` → dialóg Povoliť na Macu → odkaz ako z QR. Z inej siete:
+  6-miestny kód (Mac okno iPhone › Zobraziť kód) → ntfy téma/kľúč z SHA256 kódu (`startPairing`, `store.pair(code:)`).
+
 ## Preklady a ikony
 - `i18n-dict.js` (SK→EN slovník + RULES s regexmi) zdieľa Mac, okno prepisu aj web; `i18n.js` prekladá
   DOM cez MutationObserver (SKIP = používateľský obsah). Menu a dialógy prekladá `main.js` (trMenu, trOpts).
