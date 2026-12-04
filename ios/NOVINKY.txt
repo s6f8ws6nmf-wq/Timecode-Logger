@@ -1,2 +1,2 @@
+• O aplikácii (menu …): verzia, build a kontakt na vývojára
 • Otvorenie knižnice .tclib zo Súborov / iCloud Drive a uloženie knižnice ako .tclib pre Mac
-• Výrobný deň sa dá upraviť (názov aj dátum) – ceruzka pri dni v Knižnici

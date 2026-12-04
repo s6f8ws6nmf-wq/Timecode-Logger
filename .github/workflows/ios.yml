@@ -30,6 +30,11 @@ jobs:
       - name: Xcode version
         run: xcodebuild -version
 
+      - name: Build info
+        run: |
+          printf 'enum BuildInfo {\n    static let commit = "%s"\n    static let date = "%s"\n}\n' "${GITHUB_SHA::7}" "$(date -u +%Y-%m-%dT%H:%M:%SZ)" > ios/Sources/BuildInfo.swift
+          cat ios/Sources/BuildInfo.swift
+
       - name: Generate Xcode project
         run: |
           brew install xcodegen
@@ -61,6 +66,7 @@ jobs:
           git config user.name "github-actions[bot]"
           git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
           git lfs install --local
+          git checkout -- ios/Sources/BuildInfo.swift
           cp ios/TCLogger.ipa download/TCLogger.ipa
           python3 scripts/ios-source.py download/TCLogger.ipa > sidestore.json
           git add download/TCLogger.ipa sidestore.json

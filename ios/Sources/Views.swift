@@ -166,6 +166,7 @@ struct MainView: View {
     @State private var nameDraft = ""
     @State private var showSlateSetup = false
     @State private var showSlateRun = false
+    @State private var showAbout = false
     @State private var slateLogged: SlateLogged?
 
     private let cols = Array(repeating: GridItem(.flexible(), spacing: 6), count: 4)
@@ -209,6 +210,7 @@ struct MainView: View {
         .sheet(isPresented: $showConnections) { ConnectionsView().environmentObject(store) }
         .sheet(isPresented: $showProjects) { ProjectsView().environmentObject(store) }
         .sheet(isPresented: $showSettings) { SettingsView().environmentObject(store) }
+        .sheet(isPresented: $showAbout) { AboutView() }
         .fullScreenCover(isPresented: $showCamTC) { CameraTCView().environmentObject(store) }
         .sheet(isPresented: $showSlateSetup) { SlateSetupView { showSlateRun = true }.environmentObject(store) }
         .sheet(item: $slateLogged) { l in SlateSetupView(logged: l).environmentObject(store) }
@@ -293,6 +295,7 @@ struct MainView: View {
                 Button { showConnections = true } label: { Label(LK("Pripojenia…"), systemImage: "link") }
                 Button { showCamTC = true } label: { Label(LK("TC z kamery (pre celý projekt)…"), systemImage: "camera.viewfinder") }
                 Button { showSettings = true } label: { Label(LK("Nastavenia (meno, jazyk)…"), systemImage: "gearshape") }
+                Button { showAbout = true } label: { Label(LK("O aplikácii"), systemImage: "info.circle") }
                 if !store.undoStack.isEmpty {
                     Button { store.undoDelete() } label: { Label(L("Vrátiť vymazaný zápis") + " (\(store.undoStack.last!.tc))", systemImage: "arrow.uturn.backward") }
                 }

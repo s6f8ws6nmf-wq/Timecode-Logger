@@ -8,6 +8,16 @@ func L(_ s: String) -> String { Lang.en ? (EN[s] ?? s) : s }
 func LK(_ s: String) -> LocalizedStringKey { LocalizedStringKey(L(s)) }
 
 let EN: [String: String] = [
+    "Spoločník k aplikácii Timecode Logger pre Mac – timecode, poznámky, klapka a exporty pre strih.": "Companion to Timecode Logger for Mac – timecode, notes, slate and exports for editing.",
+    "Build": "Build",
+    "Zostavené": "Built",
+    "Zdrojový kód": "Source code",
+    "minimum": "minimum",
+    "Inštalácia": "Installation",
+    "Vývojár": "Developer",
+    "Firma": "Company",
+    "Stránka projektu": "Project page",
+    "O aplikácii": "About",
     "Súbor sa nepodarilo načítať.": "The file could not be read.",
     "Toto nie je knižnica Timecode Logger (.tclib).": "This is not a Timecode Logger library (.tclib).",
     "Knižnica je prázdna.": "The library is empty.",
