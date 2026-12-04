@@ -14,8 +14,8 @@ targets:
       base:
         PRODUCT_BUNDLE_IDENTIFIER: sk.timecodelogger.companion
         PRODUCT_NAME: TCLogger
-        MARKETING_VERSION: "1.35"
-        CURRENT_PROJECT_VERSION: "28"
+        MARKETING_VERSION: "1.36"
+        CURRENT_PROJECT_VERSION: "29"
         TARGETED_DEVICE_FAMILY: "1"
         ASSETCATALOG_COMPILER_APPICON_NAME: AppIcon
         SWIFT_VERSION: "5.0"
@@ -31,6 +31,7 @@ targets:
         UILaunchScreen: {}
         UIRequiresFullScreen: true
         LSApplicationQueriesSchemes: [sidestore, altstore]
+        NSBonjourServices: [_tclogger._tcp]
         UISupportedInterfaceOrientations: [UIInterfaceOrientationPortrait, UIInterfaceOrientationLandscapeLeft, UIInterfaceOrientationLandscapeRight]
         NSCameraUsageDescription: "Fotoaparát slúži na naskenovanie QR kódu z Macu a na prečítanie timecodu z displeja (Tentacle, klapka)."
         NSLocalNetworkUsageDescription: "TC Logger sa pripája k aplikácii Timecode Logger na Macu vo vašej lokálnej sieti."

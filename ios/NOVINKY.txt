@@ -1,2 +1,3 @@
+• Pripojenie k Macu bez QR kódu: iPhone nájde Mac v rovnakej Wi‑Fi, na Macu stačí kliknúť Povoliť
+• Spárovaný Mac sa nájde aj po zmene Wi‑Fi alebo IP adresy
 • O aplikácii (menu …): verzia, build a kontakt na vývojára
-• Otvorenie knižnice .tclib zo Súborov / iCloud Drive a uloženie knižnice ako .tclib pre Mac

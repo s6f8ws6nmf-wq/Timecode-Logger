@@ -201,6 +201,7 @@ final class Store: ObservableObject {
     @Published var updateInfo: String = ""
     @Published var hiddenUpdate: String? = UserDefaults.standard.string(forKey: "tcl.hiddenUpdate") { didSet { UserDefaults.standard.set(hiddenUpdate, forKey: "tcl.hiddenUpdate") } }
     var lastUpdateCheck: Date?
+    let finder = MacFinder()
     var syncing = false
     var syncTick = 0
     var syncDue: Date?
@@ -265,6 +266,8 @@ final class Store: ObservableObject {
         }
         restart()
         Task { await checkForUpdate() }
+        finder.onFound = { [weak self] f in Task { @MainActor in self?.noteFound(f) } }
+        finder.start()
     }
 
     // MARK: persistence

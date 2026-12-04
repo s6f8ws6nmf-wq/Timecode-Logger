@@ -8,6 +8,15 @@ func L(_ s: String) -> String { Lang.en ? (EN[s] ?? s) : s }
 func LK(_ s: String) -> LocalizedStringKey { LocalizedStringKey(L(s)) }
 
 let EN: [String: String] = [
+    "Chyba.": "Error.",
+    "Mac sa nepodarilo zastihnúť. Je na rovnakej Wi‑Fi a je Timecode Logger spustený?": "Could not reach the Mac. Is it on the same Wi‑Fi with Timecode Logger running?",
+    "Odpoveď z Macu sa nepodarilo použiť.": "The Mac’s answer could not be used.",
+    "Macy v tejto Wi‑Fi": "Macs on this Wi‑Fi",
+    "Hľadám Mac s otvoreným Timecode Loggerom…": "Looking for a Mac running Timecode Logger…",
+    "Spárované": "Paired",
+    "Pripojiť": "Connect",
+    "Na Macu kliknite „Povoliť“. Kód:": "Click “Allow” on the Mac. Code:",
+    "Alebo naskenujte QR kód:": "Or scan the QR code:",
     "Spoločník k aplikácii Timecode Logger pre Mac – timecode, poznámky, klapka a exporty pre strih.": "Companion to Timecode Logger for Mac – timecode, notes, slate and exports for editing.",
     "Build": "Build",
     "Zostavené": "Built",

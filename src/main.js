@@ -779,10 +779,23 @@ app.whenReady().then(async () => {
     tokenFile: path.join(app.getPath('userData'), 'phone.json'),
     library: libraryForPhone,
     onOps: (ops) => { if (win) win.webContents.send('remote-ops', ops); },
-    onClients: (n) => { log.info('phone', 'pripojené zariadenia: ' + n); if (win) win.webContents.send('phone-clients', n); }
+    onClients: (n) => { log.info('phone', 'pripojené zariadenia: ' + n); if (win) win.webContents.send('phone-clients', n); },
+    onPairRequest: async ({ name, code, device }) => {
+      if (!win) return false;
+      if (win.isMinimized()) win.restore();
+      win.show(); app.focus({ steal: true });
+      const r = await dialog.showMessageBox(win, {
+        type: 'question', buttons: ['Povoliť', 'Odmietnuť'], defaultId: 0, cancelId: 1,
+        message: `${device || 'iPhone'} „${name}“ sa chce pripojiť k tomuto Macu.`,
+        detail: (code ? `Kód na iPhone: ${code}\n\n` : '') + 'Po povolení bude zapisovať do Timecode Loggeru a synchronizovať knižnice (Wi‑Fi aj internet).'
+      });
+      log.info('phone', `párovanie bez QR (${name}): ${r.response === 0 ? 'povolené' : 'odmietnuté'}`);
+      return r.response === 0;
+    }
   });
   const port = await phone.start();
   if (!port) console.error('Phone server could not start');
+  else startBonjour(port);
   const rc = phone.relayConfig;
   relay = createRelay({
     topic: rc.topic, keyB64: rc.key, lastId: rc.lastId,
@@ -798,6 +811,27 @@ app.whenReady().then(async () => {
 
 app.on('window-all-closed', () => { if (share) share.stop(); if (phone) phone.stop(); if (relay) relay.stop(); if (lw) lw.stop(); if (appleSpeech) appleSpeech.stop(); app.quit(); });
 app.on('will-quit', () => { if (lw) lw.stop(); if (share) share.stop(); });
+
+// ---- Bonjour: the iPhone app finds this Mac on the Wi‑Fi by itself (no QR code needed) ----
+let bonjour = null, bonjourKey = '';
+function startBonjour(port) {
+  if (process.platform !== 'darwin' || !fs.existsSync('/usr/bin/dns-sd')) return;
+  const { execFile, spawn } = require('child_process');
+  const run = () => execFile('/usr/sbin/scutil', ['--get', 'ComputerName'], (err, out) => {
+    const name = (!err && String(out).trim()) || os.hostname().replace(/\.local$/, '');
+    const addrs = phone ? phone.addresses().join(',') : '';
+    const key = name + '|' + addrs;
+    if (key === bonjourKey && bonjour) return;
+    bonjourKey = key;
+    if (bonjour) { try { bonjour.kill(); } catch (_) {} }
+    bonjour = spawn('/usr/bin/dns-sd', ['-R', name, '_tclogger._tcp', 'local', String(port), 'id=' + phone.relayConfig.topic, 'addrs=' + addrs, 'v=1'], { stdio: 'ignore' });
+    bonjour.on('exit', () => { bonjour = null; });
+    log.info('phone', 'Bonjour: ' + name + ' ' + addrs);
+  });
+  run();
+  setInterval(run, 30000);          // new Wi‑Fi / IP address → announce again
+  app.on('will-quit', () => { if (bonjour) try { bonjour.kill(); } catch (_) {} });
+}
 
 // ---- iPhone app update for Sideloadly: download the newest .ipa and open it in Sideloadly ----
 const IOS_SOURCE = 'https://raw.githubusercontent.com/s6f8ws6nmf-wq/Timecode-Logger/main/sidestore.json';

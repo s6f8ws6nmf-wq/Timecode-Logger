@@ -22,7 +22,7 @@ const STATIC = {
   '/m/icons.js': ['../icons.js', 'application/javascript; charset=utf-8']
 };
 
-function createPhoneServer({ tokenFile, onOps, onClients, library }) {
+function createPhoneServer({ tokenFile, onOps, onClients, library, onPairRequest }) {
   let cfg = {};
   try { cfg = JSON.parse(fs.readFileSync(tokenFile, 'utf8')) || {}; } catch (_) {}
   let changed = false;
@@ -49,6 +49,7 @@ function createPhoneServer({ tokenFile, onOps, onClients, library }) {
   // keep connections alive through Wi-Fi power saving / proxies
   setInterval(() => { for (const res of clients) { try { res.write(': ping\n\n'); } catch (_) {} } }, 15000).unref();
 
+  let pairBusy = false;
   function authorized(req, url) {
     const t = url.searchParams.get('t') || req.headers['x-token'];
     return t === token || (cfg.shareToken && t === cfg.shareToken);
@@ -76,6 +77,26 @@ function createPhoneServer({ tokenFile, onOps, onClients, library }) {
     }
 
     if (!p.startsWith('/api/')) { res.writeHead(404); return res.end('Not found'); }
+    // pairing without the QR code: an iPhone on the same Wi‑Fi asks, the person at the Mac allows it
+    if (p === '/api/pair' && req.method === 'POST') {
+      const ra = req.socket.remoteAddress || '';
+      if (req.headers['cf-connecting-ip'] || /^(::ffff:)?127\./.test(ra) || ra === '::1') return json(res, 403, { ok: false, error: 'Párovanie funguje len v rovnakej Wi‑Fi.' });
+      if (pairBusy) return json(res, 429, { ok: false, error: 'Na Macu už čaká iná žiadosť o pripojenie.' });
+      let body = '';
+      req.on('data', (c) => { body += c; if (body.length > 2000) req.destroy(); });
+      req.on('end', async () => {
+        let b = {}; try { b = JSON.parse(body || '{}'); } catch (_) {}
+        const name = String(b.name || 'iPhone').slice(0, 40), code = String(b.code || '').replace(/\D/g, '').slice(0, 6);
+        pairBusy = true;
+        try {
+          const ok = onPairRequest ? await onPairRequest({ name, code, device: String(b.device || '').slice(0, 30) }) : false;
+          if (!ok) return json(res, 403, { ok: false, error: 'Na Macu odmietnuté.' });
+          const host = String(req.headers.host || '').replace(/[^a-zA-Z0-9.:\[\]-]/g, '');
+          json(res, 200, { ok: true, link: `http://${host}/m?t=${token}#r=${cfg.topic}&k=${keyUrl}` });
+        } finally { pairBusy = false; }
+      });
+      return;
+    }
     if (!authorized(req, url)) return json(res, 403, { error: 'Neplatný kľúč – naskenujte QR kód z Macu znova.' });
 
     if (p === '/api/time' && req.method === 'GET') return json(res, 200, { now: Date.now(), tzOffsetMin: tzOffsetMin() });

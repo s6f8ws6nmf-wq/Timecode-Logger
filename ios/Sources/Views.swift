@@ -48,6 +48,9 @@ struct PairView: View {
                 Text(LK("TC Logger")).font(.largeTitle.bold())
                 Text(LK("Spoločník k aplikácii Timecode Logger na Macu. Zapisujte timecode a poznámky z iPhonu – na Wi‑Fi priamo, inak cez internet."))
                     .foregroundColor(.secondary)
+                FoundMacsSection(finder: store.finder, onDone: onDone)
+                Divider()
+                Text(LK("Alebo naskenujte QR kód:")).font(.footnote).foregroundColor(.secondary)
                 VStack(alignment: .leading, spacing: 8) {
                     Label(LK("Na Macu kliknite na **iPhone**."), systemImage: "1.circle.fill")
                     Label(LK("Ťuknite nižšie a naskenujte QR kód."), systemImage: "2.circle.fill")
