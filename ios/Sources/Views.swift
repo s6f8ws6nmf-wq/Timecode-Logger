@@ -50,6 +50,8 @@ struct PairView: View {
                     .foregroundColor(.secondary)
                 FoundMacsSection(finder: store.finder, onDone: onDone)
                 Divider()
+                CodePairSection(onDone: onDone)
+                Divider()
                 Text(LK("Alebo naskenujte QR kód:")).font(.footnote).foregroundColor(.secondary)
                 VStack(alignment: .leading, spacing: 8) {
                     Label(LK("Na Macu kliknite na **iPhone**."), systemImage: "1.circle.fill")

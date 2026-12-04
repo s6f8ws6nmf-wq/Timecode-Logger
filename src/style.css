@@ -571,3 +571,7 @@ body.compact .tc-panel > .slate-btn svg.ico{width:24px;height:24px}
 .set-tabs{flex-wrap:wrap;overflow:visible!important;row-gap:4px}
 
 .undo-toast .ut-x{background:transparent;border:none;color:#8b93a1;padding:4px 6px}
+
+.pair-code-box{border-top:1px solid var(--line);margin-top:12px;padding-top:8px}
+.pair-row{display:flex;align-items:center;gap:12px;flex-wrap:wrap}
+.pair-code{font:700 28px "SF Mono",Menlo,monospace;letter-spacing:.08em;color:#3dff8a}

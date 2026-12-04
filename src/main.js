@@ -64,7 +64,7 @@ ipcMain.handle('set-lang', (_e, l) => {
 });
 const { createPhoneServer } = require('./phone-server');
 const { createAppleSpeech } = require('./apple-speech');
-const { createRelay } = require('./relay');
+const { createRelay, encrypt: relayEncrypt, decrypt: relayDecrypt, RELAY_BASE } = require('./relay');
 const { createAI } = require('./ai');
 const { createAes67 } = require('./aes67');
 const { createDanteClient } = require('./dante-client');
@@ -730,6 +730,64 @@ ipcMain.handle('mic-access', async () => {
   if (process.platform !== 'darwin') return true;
   try { return await systemPreferences.askForMediaAccess('microphone'); } catch (_) { return false; }
 });
+// ---- pairing with a 6-digit code (works from any network): both sides derive topic + key from the code ----
+let pairing = null;    // { code, until, req, timer }
+function pairTopicKey(code) {
+  const h = (s) => crypto.createHash('sha256').update(s).digest();
+  return { topic: 'tclpair-' + h('tcl-pair-topic:' + code).toString('hex').slice(0, 24), key: h('tcl-pair-key:' + code) };
+}
+function stopPairing() { if (pairing) { try { pairing.req && pairing.req.destroy(); } catch (_) {} clearTimeout(pairing.timer); pairing = null; } }
+function startPairing() {
+  stopPairing();
+  const code = String(crypto.randomInt(0, 1000000)).padStart(6, '0');
+  const { topic, key } = pairTopicKey(code);
+  const base = new URL(RELAY_BASE);
+  const lib = base.protocol === 'http:' ? require('http') : require('https');
+  const p = { code, until: Date.now() + 10 * 60000 };
+  pairing = p;
+  p.timer = setTimeout(() => { if (pairing === p) stopPairing(); }, 10 * 60000);
+  const publish = (obj) => new Promise((resolve) => {
+    const u = new URL(`${base.pathname.replace(/\/$/, '')}/${topic}`, base);
+    const r = lib.request(u, { method: 'POST', headers: { 'User-Agent': 'TimecodeLogger', 'Content-Type': 'text/plain' }, timeout: 15000 }, (res) => { res.resume(); resolve(res.statusCode === 200); });
+    r.on('error', () => resolve(false)); r.on('timeout', () => r.destroy()); r.end(relayEncrypt(key, obj));
+  });
+  let busy = false, buf = '';
+  const listen = () => {
+    if (pairing !== p) return;
+    const u = new URL(`${base.pathname.replace(/\/$/, '')}/${topic}/json?since=${Math.floor(Date.now() / 1000) - 5}`, base);
+    p.req = lib.get(u, { headers: { 'User-Agent': 'TimecodeLogger' }, timeout: 75000 }, (res) => {
+      res.setEncoding('utf8');
+      res.on('data', async (chunk) => {
+        buf += chunk; let i;
+        while ((i = buf.indexOf('\n')) >= 0) {
+          const line = buf.slice(0, i); buf = buf.slice(i + 1);
+          let m, msg; try { m = JSON.parse(line); if (m.event !== 'message') continue; msg = relayDecrypt(key, m.message); } catch (_) { continue; }
+          if (msg.from !== 'phone' || msg.kind !== 'pair' || busy || pairing !== p) continue;
+          busy = true;
+          const name = String(msg.name || 'iPhone').slice(0, 40), device = String(msg.device || 'iPhone').slice(0, 30);
+          if (win) { if (win.isMinimized()) win.restore(); win.show(); app.focus({ steal: true }); }
+          const r = process.env.TCL_TEST_PAIR_ALLOW ? { response: 0 } : await dialog.showMessageBox(win, { type: 'question', buttons: ['Povoliť', 'Odmietnuť'], defaultId: 0, cancelId: 1,
+            message: `${device} „${name}“ sa chce pripojiť k tomuto Macu.`,
+            detail: `Pripája sa kódom ${code}.\n\nPo povolení bude zapisovať do Timecode Loggeru a synchronizovať knižnice (Wi‑Fi aj internet).` });
+          const ok = r.response === 0;
+          const urls = phone ? phone.urls() : [];
+          log.info('phone', `párovanie kódom (${name}): ${ok ? 'povolené' : 'odmietnuté'}`);
+          await publish(ok && urls.length ? { from: 'mac', kind: 'pairok', nonce: msg.nonce, link: urls[0].url } : { from: 'mac', kind: 'pairno', nonce: msg.nonce });
+          busy = false;
+          if (ok) { stopPairing(); if (win) win.webContents.send('pair-done', name); }
+        }
+      });
+      res.on('end', () => setTimeout(listen, 1000));
+      res.on('error', () => setTimeout(listen, 3000));
+    });
+    p.req.on('timeout', () => p.req.destroy());
+    p.req.on('error', () => setTimeout(listen, 3000));
+  };
+  listen();
+  return { code, until: p.until };
+}
+ipcMain.handle('pair-code', () => startPairing());
+ipcMain.handle('pair-stop', () => { stopPairing(); return true; });
 ipcMain.handle('phone-info', async () => {
   if (!phone || !phone.port) return { ok: false };
   const urls = phone.urls();

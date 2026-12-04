@@ -8,6 +8,13 @@ func L(_ s: String) -> String { Lang.en ? (EN[s] ?? s) : s }
 func LK(_ s: String) -> LocalizedStringKey { LocalizedStringKey(L(s)) }
 
 let EN: [String: String] = [
+    "Zadajte 6-miestny kód z Macu.": "Enter the 6-digit code from the Mac.",
+    "Bez internetu sa kód nedá použiť.": "The code needs the internet.",
+    "Na Macu odmietnuté.": "Denied on the Mac.",
+    "Mac neodpovedal. Je kód správny a platný (10 minút)?": "The Mac did not answer. Is the code right and still valid (10 minutes)?",
+    "Pripojiť kódom (aj z inej Wi‑Fi)": "Connect with a code (also from another Wi‑Fi)",
+    "Na Macu: tlačidlo iPhone › Zobraziť kód na pripojenie.": "On the Mac: iPhone button › Show a pairing code.",
+    "Na Macu kliknite „Povoliť“…": "Click “Allow” on the Mac…",
     "Chyba.": "Error.",
     "Mac sa nepodarilo zastihnúť. Je na rovnakej Wi‑Fi a je Timecode Logger spustený?": "Could not reach the Mac. Is it on the same Wi‑Fi with Timecode Logger running?",
     "Odpoveď z Macu sa nepodarilo použiť.": "The Mac’s answer could not be used.",

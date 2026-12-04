@@ -1353,6 +1353,23 @@ function applyRemoteOps(ops) {
   else status(delMsg || '📱 Úprava z iPhonu');
 }
 
+// a 6-digit code instead of the QR code (also from another network); valid 10 minutes
+let pairTimer = null;
+$('pairCodeBtn').addEventListener('click', async () => {
+  const r = await window.api.pairCode();
+  $('pairCode').textContent = r.code.slice(0, 3) + ' ' + r.code.slice(3);
+  clearInterval(pairTimer);
+  const tick = () => {
+    const s = Math.max(0, Math.round((r.until - Date.now()) / 1000));
+    $('pairLeft').textContent = s ? `platí ešte ${Math.floor(s / 60)}:${String(s % 60).padStart(2, '0')}` : 'kód vypršal';
+    if (!s) { clearInterval(pairTimer); $('pairCode').textContent = ''; }
+  };
+  tick(); pairTimer = setInterval(tick, 1000);
+});
+if (window.api.onPairDone) window.api.onPairDone((n) => {
+  clearInterval(pairTimer); $('pairCode').textContent = ''; $('pairLeft').textContent = `✓ ${n} je pripojený`;
+  status(`📱 ${n} sa pripojil kódom`);
+});
 async function openPhone() {
   $('phoneModal').classList.remove('hidden');
   const box = $('phoneBody');
