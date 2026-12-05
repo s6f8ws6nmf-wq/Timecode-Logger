@@ -58,7 +58,7 @@
     const t = now();
     return Object.assign({
       format: FORMAT, version: VERSION, id: rid('r'), created: new Date(t).toISOString(), m: t,
-      show: 'NA NOŽE', title: 'NÁZOV', season: '', episode: '', tagline: '', watermark: 'NETLAČIŤ – POUŽÍVAŤ IBA ELEKTRONICKÚ VERZIU',
+      show: 'NA NOŽE', title: 'NÁZOV', season: '', episode: '', tagline: '', watermark: 'NETLAČIŤ – POUŽÍVAŤ IBA ELEKTRONICKÚ VERZIU', footer: '',
       logo: '', qr: '', header: [
         { label: 'MIESTO', value: '' }, { label: 'VÝROBA', value: '' },
         { label: 'PREZENTÁCIA', value: '' }, { label: 'VŠETKY FOTKY', value: '' }, { label: '360° KAMERY', value: '' }],
@@ -193,7 +193,7 @@
     const p = newProject();
     p.days = [];
     p.id = S(x.id, 64) || p.id; p.m = Number(x.m) || 0; p.created = S(x.created) || p.created;
-    for (const k of ['show', 'title', 'tagline', 'watermark', 'logo', 'qr', 'intro', 'peopleNote', 'library']) if (typeof x[k] === 'string') p[k] = x[k];
+    for (const k of ['show', 'title', 'tagline', 'watermark', 'footer', 'logo', 'qr', 'intro', 'peopleNote', 'library']) if (typeof x[k] === 'string') p[k] = x[k];
     if (typeof x.color === 'string' && /^#[0-9a-f]{6}$/i.test(x.color)) p.color = x.color;
     for (const k of ['season', 'episode']) if (x[k] != null) p[k] = S(String(x[k]), 10);
     if (Array.isArray(x.header)) p.header = x.header.filter((r) => r && typeof r.label === 'string').map((r) => ({ label: S(r.label, 80), value: S(r.value, 2000) }));
@@ -554,6 +554,8 @@
   }
 
   // file name: <SHOW>_<Title>_YYYYMMDD_HHMM (without diacritics), e.g. NANOZE_Penzion_Pod_Lesom_20261205_1548
+  // text at the bottom of every page (left; the page number is on the right): own text, or the name of the document
+  function footerText(p, base) { return S(p.footer).trim() || base || fileBase(p); }
   function fileBase(p, date) {
     const plain = (s) => S(s).normalize('NFD').replace(/[̀-ͯ]/g, '').replace(/[^A-Za-z0-9 ]+/g, ' ').trim();
     const show = plain(p.show).replace(/\s+/g, '').toUpperCase() || 'RUNDOWN';
@@ -572,5 +574,5 @@
   }
 
   return { epCode, newCrew, peopleNames, FORMAT, VERSION, BLOCK_TYPES, CREW_COLORS, DEFAULT_LISTS, rid, esc, newBlock, newDay, newProject, normalize, serialize, merge, crewMap, crewLabel,
-    techSummary, syncItems, cropOf, cropRect, AUTO_RATIO, themeColor, tint, checks, toText, fromText, cleanHtml, htmlToText, htmlToMd, mdToHtml, fileBase, fmtDate };
+    techSummary, syncItems, cropOf, cropRect, AUTO_RATIO, themeColor, tint, checks, toText, fromText, cleanHtml, htmlToText, htmlToMd, mdToHtml, fileBase, footerText, fmtDate };
 });
