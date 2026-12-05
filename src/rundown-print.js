@@ -41,6 +41,9 @@
   .pdesc .p{break-inside:avoid;margin-bottom:9px}
   .pdesc .p b.n{display:block}
   .pdesc .abs b.n,.pdesc .abs .d{text-decoration:line-through}
+  .pdesc .hear{margin-top:4px;font-size:8.5pt}
+  .pdesc .hear b{display:block;color:#3B4D6B;font-size:7.5pt;letter-spacing:.04em}
+  .pdesc .hear ul{margin:2px 0 0;padding-left:14px}
   .pnote{border:1px solid #dfe2e7;border-top:0;padding:6px 8px;font-size:9pt}
   .day{break-before:page;page-break-before:always;margin-top:6px;padding:0 1px}
   .day:first-child{break-before:auto;page-break-before:auto}
@@ -165,10 +168,10 @@
         h += `<td class="${q.absent ? 'abs' : ''}"><div class="ph">${q.photo ? `<img src="${q.photo}">` : ''}</div><div class="nm">${esc(q.name.toUpperCase())}${q.age ? ` (${esc(q.age)})` : ''}<small>${q.absent ? 'NEÚČINKUJE' : esc(q.role)}</small></div></td>`;
       }
       h += '</tr></table>';
-      const withDesc = p.people.filter((q) => q.desc || q.story || q.absent);
+      const withDesc = p.people.filter((q) => q.desc || q.story || q.absent || q.hear);
       if (withDesc.length) {
         h += '<div class="pdesc">';
-        for (const q of withDesc) h += `<div class="p ${q.absent ? 'abs' : ''}"><b class="n">${esc(q.name.toUpperCase())}${q.age ? ` (${esc(q.age)})` : ''}${q.role ? ' – ' + esc(q.role) : ''}</b><div class="d">${q.desc}</div>${q.story ? `<div class="r">Pozícia v príbehu: „${esc(q.story)}“.</div>` : ''}${q.absent ? '<div class="r">NEBUDE ÚČINKOVAŤ</div>' : ''}</div>`;
+        for (const q of withDesc) h += `<div class="p ${q.absent ? 'abs' : ''}"><b class="n">${esc(q.name.toUpperCase())}${q.age ? ` (${esc(q.age)})` : ''}${q.role ? ' – ' + esc(q.role) : ''}</b><div class="d">${q.desc}</div>${q.story ? `<div class="r">Pozícia v príbehu: „${esc(q.story)}“.</div>` : ''}${q.hear && RD.htmlToText(q.hear).trim() ? `<div class="hear"><b>POTREBUJEME POČUŤ:</b>${q.hear}</div>` : ''}${q.absent ? '<div class="r">NEBUDE ÚČINKOVAŤ</div>' : ''}</div>`;
         h += '</div>';
       }
     }
@@ -215,7 +218,7 @@
         + (ph.length ? `<tr class="bandpics"><td colspan="${N}">${pics(ph)}</td></tr>` : '');
     }
     if (b.type === 'sync') {
-      return `<tr class="sync"><td colspan="${N}"><h2>${esc(b.title || 'SYNCHRÓNY')}</h2><div class="g">${b.items.map((it) => `<div class="it"><div class="h">${esc((it.name || '').toUpperCase())}${it.sub ? ' - ' + esc(it.sub) : ''}</div>${it.text || ''}</div>`).join('')}</div></td></tr>`;
+      return `<tr class="sync"><td colspan="${N}"><h2>${esc(b.title || 'SYNCHRÓNY')}</h2><div class="g">${RD.syncItems(opts.p, b).map((it) => `<div class="it"><div class="h">${esc((it.name || '').toUpperCase())}${it.sub ? ' - ' + esc(it.sub) : ''}</div>${it.text || ''}</div>`).join('')}</div></td></tr>`;
     }
     if (b.type === 'note') return `<tr class="note"><td colspan="${N}">${b.title ? `<b>${esc(b.title)}</b><br>` : ''}${b.text}${pics(b.media.filter((m) => m.kind === 'photo'))}</td></tr>`;
     const crewBg = info && info.inside && b.crew ? RD.CREW_COLORS[b.crew] : '';
@@ -254,7 +257,7 @@
 
   function html(p, opts) {
     opts = Object.assign({}, opts || {}, { p });
-    let body = header(p) + people(p);
+    let body = opts.only ? '' : header(p) + people(p);
     for (const d of p.days) if ((!opts.day || opts.day === d.id) && (d.blocks.length || opts.day)) body += day(d, opts);
     return `<!DOCTYPE html><html lang="sk"><head><meta charset="utf-8"><title>${esc(RD.fileBase(p))}</title><style>@page{size:A4}${CSS}</style></head><body>${body}</body></html>`;
   }

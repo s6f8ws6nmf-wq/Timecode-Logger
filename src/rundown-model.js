@@ -180,7 +180,7 @@
     if (Array.isArray(x.header)) p.header = x.header.filter((r) => r && typeof r.label === 'string').map((r) => ({ label: S(r.label, 80), value: S(r.value, 2000) }));
     if (x.place) p.place = { title: S(x.place.title, 120) || 'KDE SME', text: S(x.place.text), photos: arr(x.place.photos).map(normMedia).filter(Boolean) };
     p.people = arr(x.people).filter((q) => q && typeof q === 'object').map((q) => ({ id: S(q.id) || rid('p'), name: S(q.name, 80), age: S(String(q.age == null ? '' : q.age), 10),
-      role: S(q.role, 120), desc: S(q.desc), story: S(q.story, 400), photo: typeof q.photo === 'string' ? q.photo : '', absent: !!q.absent,
+      role: S(q.role, 120), desc: S(q.desc), story: S(q.story, 400), hear: S(q.hear), photo: typeof q.photo === 'string' ? q.photo : '', absent: !!q.absent,
       host: !!q.host, videos: arr(q.videos).map(normMedia).filter(Boolean).map((v) => Object.assign(v, { kind: 'video' })) }));
     if (x.dispo) p.dispo = x.dispo;
     if (x.nextcloud) p.nextcloud = { url: S(x.nextcloud.url, 500), password: S(x.nextcloud.password, 200), dir: S(x.nextcloud.dir, 500) };
@@ -228,6 +228,12 @@
   }
   const crewLabel = (id) => 'ŠTÁB ' + id;
   // names of the characters ticked in a block
+  // SYNCHRÓNY boxes: a box linked to a person shows the person's „Potrebujeme počuť“; an empty block = all people that have it
+  const hasText = (h) => !!htmlToText(h || '').trim();
+  function syncItems(p, b) {
+    if (!(b.items || []).length) return p.people.filter((q) => !q.absent && hasText(q.hear)).map((q) => ({ id: q.id, name: q.name, sub: '', text: q.hear, person: q.id }));
+    return b.items.map((it) => { const q = it.person && p.people.find((x) => x.id === it.person); return q ? Object.assign({}, it, { name: q.name || it.name, text: hasText(q.hear) ? q.hear : it.text }) : it; });
+  }
   const peopleNames = (p, b) => (b.people || []).map((id) => (p.people.find((q) => q.id === id) || {}).name).filter(Boolean);
 
   // technical summary like in the script: "CAM A+B · PTZ · ZVUK B"
@@ -332,7 +338,10 @@
     if (p.intro) { L.push('', 'ÚVOD:', htmlToMd(p.intro)); }
     if (p.people.length) {
       L.push('', 'POSTAVY:');
-      for (const q of p.people) L.push(`- ${q.name}${q.age ? ' (' + q.age + ')' : ''}${q.role ? ' – ' + q.role : ''}${q.host ? ' – MODERÁTOR' : ''}${q.absent ? ' – NEÚČINKUJE' : ''}${q.desc ? ': ' + htmlToText(q.desc).replace(/\n+/g, ' ') : ''}`);
+      for (const q of p.people) {
+        L.push(`- ${q.name}${q.age ? ' (' + q.age + ')' : ''}${q.role ? ' – ' + q.role : ''}${q.host ? ' – MODERÁTOR' : ''}${q.absent ? ' – NEÚČINKUJE' : ''}${q.desc ? ': ' + htmlToText(q.desc).replace(/\n+/g, ' ') : ''}`);
+        if (q.hear && htmlToText(q.hear).trim()) { L.push('  potrebujeme počuť:'); for (const l of htmlToMd(q.hear).split('\n')) if (l.trim()) L.push('    ' + l); }
+      }
     }
     if (p.peopleNote) L.push('', 'ĎALŠIE POSTAVY:', htmlToMd(p.peopleNote));
     for (const d of p.days) {
@@ -391,7 +400,7 @@
     const lines = S(text).replace(/\r/g, '').split('\n');
     const known = new Map();
     for (const d of p.days) for (const b of d.blocks) known.set(b.id, b);
-    let day = null, block = null, section = null, buf = [], head = true;
+    let day = null, block = null, section = null, buf = [], head = true, pCur = null;
     const touchedDays = new Map();
     const flush = () => {
       if (!section) return;
@@ -454,10 +463,13 @@
         if (/^(ĎALŠIE POSTAVY|DALSIE POSTAVY)\s*:\s*$/i.test(ln)) { flush(); section = 'peopleNote'; continue; }
         if (/^POSTAVY\s*:\s*$/i.test(ln)) { flush(); section = 'people'; continue; }
         if (section === 'people') {
+          if (/^\s+potrebujeme po[čc]u[ťt]\s*:/i.test(ln) && pCur) { pCur._hear = []; const r = ln.replace(/^\s+potrebujeme po[čc]u[ťt]\s*:\s*/i, ''); if (r) pCur._hear.push(r); continue; }
+          if (/^\s{2,}\S/.test(ln) && pCur && pCur._hear) { pCur._hear.push(ln.trim()); pCur.hear = mdToHtml(pCur._hear.join('\n')); continue; }
           const pm = /^\s*-\s*([^(–:-]+?)\s*(?:\((\d+\??)\))?\s*(?:[–-]\s*([^:]*?))?\s*(?::\s*(.*))?$/.exec(ln);
           if (pm) {
             const name = pm[1].trim(); let q = p.people.find((x) => fold(x.name) === fold(name));
-            if (!q) { q = { id: rid('p'), name, age: '', role: '', desc: '', story: '', photo: '', absent: false }; p.people.push(q); }
+            if (!q) { q = { id: rid('p'), name, age: '', role: '', desc: '', story: '', hear: '', photo: '', absent: false }; p.people.push(q); }
+            if (pCur) delete pCur._hear; pCur = q;
             if (pm[2]) q.age = pm[2]; let role = (pm[3] || '').trim();
             if (/NEÚČINKUJE/i.test(role) || /NEÚČINKUJE/i.test(ln)) { q.absent = true; role = role.replace(/[–-]?\s*NEÚČINKUJE/i, '').trim(); }
             if (/MODERÁTOR/i.test(role)) { q.host = true; role = role.replace(/[–-]?\s*MODERÁTOR/i, '').trim(); }
@@ -513,6 +525,7 @@
     flush();
     for (const [dayId, blocks] of touchedDays) { const d = p.days.find((x) => x.id === dayId); d.blocks = blocks; }
     p.m = now();
+    for (const q of p.people) delete q._hear;
     return { project: p, days: touchedDays.size, blocks: [...touchedDays.values()].reduce((a, b) => a + b.length, 0) };
   }
 
@@ -535,5 +548,5 @@
   }
 
   return { epCode, newCrew, peopleNames, FORMAT, VERSION, BLOCK_TYPES, CREW_COLORS, DEFAULT_LISTS, rid, esc, newBlock, newDay, newProject, normalize, serialize, merge, crewMap, crewLabel,
-    techSummary, checks, toText, fromText, cleanHtml, htmlToText, htmlToMd, mdToHtml, fileBase, fmtDate };
+    techSummary, syncItems, checks, toText, fromText, cleanHtml, htmlToText, htmlToMd, mdToHtml, fileBase, fmtDate };
 });
