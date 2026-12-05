@@ -81,6 +81,10 @@
   .sub{margin-top:5px;font-size:8.5pt;color:#6b7280;line-height:1.3}
   .sub b{font-size:7pt;letter-spacing:.06em;color:#9ca3af;display:block}
   .ppl-s{margin-top:4px}
+  .chips{display:flex;flex-wrap:wrap;gap:3px;margin:3px 0 4px}
+  .chip{display:inline-flex;align-items:center;gap:3px;border:1px solid #b9c0cc;border-radius:9px;padding:1px 6px;font-size:7.5pt;font-weight:bold;background:#fff;color:#1f2937;line-height:1.25;white-space:nowrap}
+  .chip img{width:13px;height:13px;border-radius:50%;object-fit:cover;margin-left:-4px;display:block}
+  .chip.pp{padding-left:5px}
   .ppl-s b{color:#3B4D6B}
   .crews td{background:#fafafa;font-size:8.5pt;padding:0 !important}
   .crews table td{border:0;border-right:1px solid #cfd3da;padding:5px 7px;vertical-align:top}
@@ -178,6 +182,15 @@
     return `<div class="pics n${Math.min(list.length, 3)}">${list.map((m) => `<figure><img src="${imgSrc(m)}">${m.title ? `<figcaption>${esc(m.title)}</figcaption>` : ''}</figure>`).join('')}</div>`;
   }
 
+  // the same chips as in the app: ticked cameras / sound, people with a small photo
+  function chips(p, x) {
+    const t = [];
+    if (x.camCount && !(x.cams || []).length) t.push(`<span class="chip">${x.camCount}× CAM</span>`);
+    for (const c of (x.cams || []).concat(x.sound || [])) t.push(`<span class="chip">${esc(c)}</span>`);
+    const pp = [];
+    for (const id of x.people || []) { const q = p.people.find((z) => z.id === id); if (q) pp.push(`<span class="chip pp">${q.photo ? `<img src="${q.photo}">` : ''}${esc(q.name.toUpperCase())}</span>`); }
+    return (t.length ? `<div class="chips">${t.join('')}</div>` : '') + (pp.length ? `<div class="chips">${pp.join('')}</div>` : '');
+  }
   function block(b, info, opts) {
     const N = opts.logs ? 3 : 2;
     if (b.type === 'split') {
@@ -188,7 +201,7 @@
           const tech = RD.techSummary({ cams: c.cams, sound: c.sound });
           const ppl = c.people.map((id) => (opts.p.people.find((q) => q.id === id) || {}).name).filter(Boolean);
           return `<td style="width:${Math.floor(100 / cr.length)}%"><div class="ch" style="background:${RD.CREW_COLORS[c.id] || '#ddd'}">${RD.crewLabel(c.id)}${c.name ? ' – ' + esc(c.name.toUpperCase()) : ''}</div>`
-            + (tech ? `<div>${esc(tech)}</div>` : '') + (ppl.length ? `<div class="ppl-s"><b>Postavy:</b> ${esc(ppl.join(', '))}</div>` : '')
+            + chips(opts.p, c)
             + (c.who ? `<div class="cn">${esc(c.who)}</div>` : '') + (c.notes ? `<div class="cn">${c.notes}</div>` : '') + '</td>';
         }).join('')}</tr></table></td></tr>`;
       }
@@ -214,8 +227,7 @@
     L += pics(photos);
     let R = '';
     if (b.location) R += `<div class="loc">${esc(b.location)}</div>`;
-    const tech = RD.techSummary(b); if (tech) R += `<div class="tech">${esc(tech)}</div>`;
-    const pn = RD.peopleNames(opts.p, b); if (pn.length) R += `<div class="ppl-s"><b>Postavy:</b> ${esc(pn.join(', '))}</div>`;
+    R += chips(opts.p, b);
     if (b.type === 'tmz' && b.tmz) { if (b.tmz.source) R += `<div class="lnk">Súbor: ${/^https?:/i.test(b.tmz.source) ? `<a href="${esc(b.tmz.source)}">${esc(b.tmz.source)}</a>` : esc(b.tmz.source)}</div>`; if (b.tmz.dur) R += `<div>Dĺžka: ${esc(b.tmz.dur)}</div>`; }
     if (b.notes) R += `<div class="notes">${b.notes}</div>`;
     if (b.goal) R += `<div class="goal">CIEĽ: ${esc(b.goal)}</div>`;
