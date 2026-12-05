@@ -58,7 +58,7 @@
     const t = now();
     return Object.assign({
       format: FORMAT, version: VERSION, id: rid('r'), created: new Date(t).toISOString(), m: t,
-      show: 'NA NOŽE', title: 'NÁZOV', season: '', episode: '', tagline: '', watermark: 'NETLAČIŤ – POUŽÍVAŤ IBA ELEKTRONICKÚ VERZIU', footer: '',
+      show: 'NA NOŽE', title: 'NÁZOV', season: '', episode: '', tagline: '', watermark: 'NETLAČIŤ – POUŽÍVAŤ IBA ELEKTRONICKÚ VERZIU', footer: '', props: [],
       logo: '', qr: '', header: [
         { label: 'MIESTO', value: '' }, { label: 'VÝROBA', value: '' },
         { label: 'PREZENTÁCIA', value: '' }, { label: 'VŠETKY FOTKY', value: '' }, { label: '360° KAMERY', value: '' }],
@@ -200,8 +200,10 @@
     if (x.place) p.place = { title: S(x.place.title, 120) || 'KDE SME', text: S(x.place.text), photos: arr(x.place.photos).map(normMedia).filter(Boolean) };
     p.people = arr(x.people).filter((q) => q && typeof q === 'object').map((q) => ({ id: S(q.id) || rid('p'), name: S(q.name, 80), age: S(String(q.age == null ? '' : q.age), 10),
       role: S(q.role, 120), desc: S(q.desc), story: S(q.story, 400), hear: S(q.hear), photo: typeof q.photo === 'string' ? q.photo : '', absent: !!q.absent,
-      host: !!q.host, videos: arr(q.videos).map(normMedia).filter(Boolean).map((v) => Object.assign(v, { kind: 'video' })) }));
-    if (x.dispo) p.dispo = x.dispo;
+      host: !!q.host, minor: !!q.minor, videos: arr(q.videos).map(normMedia).filter(Boolean).map((v) => Object.assign(v, { kind: 'video' })) }));
+    if (x.dispo) p.dispo = normDispo(x.dispo);
+    p.props = arr(x.props).filter((r) => r && typeof r === 'object').map((r) => ({ id: S(r.id, 64) || rid('k'), name: S(r.name, 300), qty: S(String(r.qty == null ? '' : r.qty), 20),
+      block: S(r.block, 64), who: S(r.who, 200), note: S(r.note, 1000), done: !!r.done, m: Number(r.m) || 0 }));
     if (x.nextcloud) p.nextcloud = { url: S(x.nextcloud.url, 500), password: S(x.nextcloud.password, 200), dir: S(x.nextcloud.dir, 500) };
     const l = x.lists || {};
     p.lists = { cameras: l.cameras ? strs(l.cameras) : DEFAULT_LISTS.cameras.slice(), sound: l.sound ? strs(l.sound) : DEFAULT_LISTS.sound.slice(), locations: strs(l.locations) };
@@ -209,7 +211,41 @@
       blocks: arr(d.blocks).map(normBlock).filter(Boolean) })).filter(Boolean);
     if (!p.days.length) p.days.push(newDay('DEŇ 0'));
     if (x.logger) p.logger = x.logger;
+    // deleted days / blocks (so that merging with an older copy does not bring them back)
+    p.gone = {}; if (x.gone && typeof x.gone === 'object') for (const [k, v] of Object.entries(x.gone).slice(-3000)) if (Number(v)) p.gone[S(k, 64)] = Number(v);
     return p;
+  }
+  // ---------- dispozície (call sheet): per day departures (zraz, presun), program from the scenario, own rows, return, lodging ----------
+  const NOTICE = 'ZDÔRAZNIŤ ÚČINKUJÚCIM SYSTÉM PORTOVANIA:\nKEĎ PRÍDU DO PRÁCE – PRÍDU NAJPRV NA URČENÉ MIESTO, KDE DOSTANÚ PORT. TEN MAJÚ NA SEBE AŽ DO MOMENTU, KÝM NEODÍDU. AK BUDÚ CHCIEŤ ODÍSŤ, VŠETKO SI ZBALIA A PRÍDU NA URČENÉ MIESTO, KDE ICH ODPORTUJEME! V REŠTAURÁCII SA MÔŽU POHYBOVAŤ IBA S PORTOM!!! NIKTO SA NEPÝTA, KEDY IM UŽ DÁME PORT DOLE.';
+  function newDispo() { return { client: '', terms: '', placeName: '', placeAddr: '', placeNote: '', contacts: [{ role: 'Plac', name: '', phone: '', email: '' }, { role: 'Produkcia', name: '', phone: '', email: '' }], notice: NOTICE, baseName: '', base: '', reserve: 15, days: [], m: 0 }; }
+  function normDispo(x) {
+    if (!x || typeof x !== 'object') return null;
+    const T = (v) => { const m = /^(\d{1,2})[:.](\d{2})$/.exec(S(v).trim()); return m ? `${Number(m[1])}:${m[2]}` : ''; };
+    const num = (v) => { v = Number(v); return isFinite(v) && v >= 0 ? v : 0; };
+    const route = (r) => (r && typeof r === 'object' ? { key: S(r.key, 700), km: num(r.km), min: num(r.min), manual: !!r.manual } : null);
+    const strMap = (o) => { const out = {}; if (o && typeof o === 'object') for (const [k, v] of Object.entries(o)) if (typeof v === 'string') out[S(k, 64)] = S(v, 500); return out; };
+    const d0 = newDispo();
+    return {
+      client: S(x.client, 200), terms: S(x.terms, 1000), placeName: S(x.placeName, 200), placeAddr: S(x.placeAddr, 300), placeNote: S(x.placeNote, 500),
+      contacts: arr(x.contacts).filter((c) => c && typeof c === 'object').map((c) => ({ role: S(c.role, 60), name: S(c.name, 120), phone: S(c.phone, 60), email: S(c.email, 160) })),
+      notice: typeof x.notice === 'string' ? S(x.notice, 4000) : d0.notice, baseName: S(x.baseName, 120), base: S(x.base, 300), reserve: x.reserve == null ? 15 : Math.min(240, num(x.reserve)),
+      days: arr(x.days).filter((d) => d && typeof d === 'object').map((d) => ({
+        id: S(d.id, 64) || rid('x'), dayId: S(d.dayId, 64), label: S(d.label, 80), date: S(d.date, 10), start: T(d.start), end: T(d.end),
+        departs: arr(d.departs).filter((g) => g && typeof g === 'object').map((g) => ({ id: S(g.id, 64) || rid('g'), time: T(g.time), who: S(g.who, 600), vehicle: S(g.vehicle, 160),
+          fromName: S(g.fromName, 160), from: S(g.from, 300), toName: S(g.toName, 160), to: S(g.to, 300), arrive: T(g.arrive), route: route(g.route) })),
+        ret: d.ret === true ? true : d.ret === false ? false : null, retName: S(d.retName, 160), retTo: S(d.retTo, 300), retRoute: route(d.retRoute),
+        rows: arr(d.rows).filter((r) => r && typeof r === 'object').map((r) => ({ id: S(r.id, 64) || rid('r'), after: S(r.after, 64), time: T(r.time), text: S(r.text, 1500), who: S(r.who, 600), shade: !!r.shade })),
+        who: strMap(d.who), hide: arr(d.hide).filter((v) => typeof v === 'string').map((v) => S(v, 64)),
+        lodging: arr(d.lodging).filter((l) => l && typeof l === 'object').map((l) => ({ who: S(l.who, 300), name: S(l.name, 200), addr: S(l.addr, 300) })),
+        m: Number(d.m) || 0,
+      })),
+      m: Number(x.m) || 0,
+    };
+  }
+  // rekvizity with a readable "when" (day – scene)
+  function propsList(p) {
+    const where = (id) => { for (const d of p.days) { const b = d.blocks.find((x) => x.id === id); if (b) return `${d.label} – ${b.time ? b.time + ' ' : ''}${b.title || ''}`.trim(); } return ''; };
+    return (p.props || []).filter((r) => r.name || r.note).map((r) => ({ name: r.name, qty: r.qty, when: r.block ? where(r.block) : 'celé natáčanie', who: r.who, note: r.note, done: r.done }));
   }
   const serialize = (p) => JSON.stringify(p, null, 1);
 
@@ -218,17 +254,22 @@
     if (!theirs || theirs.id !== mine.id) return mine;
     const out = JSON.parse(JSON.stringify((theirs.m || 0) > (mine.m || 0) ? theirs : mine));
     const other = out === mine ? theirs : mine;
+    const gone = Object.assign({}, other.gone || {}, out.gone || {}); out.gone = gone;
     const days = new Map(out.days.map((d) => [d.id, d]));
     for (const od of other.days) {
       const d = days.get(od.id);
-      if (!d) { out.days.push(JSON.parse(JSON.stringify(od))); continue; }
+      if (!d) { if (!gone[od.id]) out.days.push(JSON.parse(JSON.stringify(od))); continue; }
       const blocks = new Map(d.blocks.map((b) => [b.id, b]));
       od.blocks.forEach((ob, i) => {
         const b = blocks.get(ob.id);
+        if (!b && gone[ob.id]) return;
         if (!b) d.blocks.splice(Math.min(i, d.blocks.length), 0, JSON.parse(JSON.stringify(ob)));
         else if ((ob.m || 0) > (b.m || 0)) Object.assign(b, JSON.parse(JSON.stringify(ob)));
       });
     }
+    { const pm = new Map((out.props || []).map((r) => [r.id, r])); for (const r of other.props || []) { const o = pm.get(r.id); if (!o) (out.props = out.props || []).push(JSON.parse(JSON.stringify(r))); else if ((r.m || 0) > (o.m || 0)) Object.assign(o, JSON.parse(JSON.stringify(r))); } }
+    if (other.dispo && (!out.dispo || (other.dispo.m || 0) > (out.dispo.m || 0))) out.dispo = JSON.parse(JSON.stringify(other.dispo));
+    out.days = out.days.filter((d) => !gone[d.id]); for (const d of out.days) d.blocks = d.blocks.filter((b) => !gone[b.id]);
     out.m = Math.max(mine.m || 0, theirs.m || 0);
     return out;
   }
@@ -254,6 +295,9 @@
     return b.items.map((it) => { const q = it.person && p.people.find((x) => x.id === it.person); return q ? Object.assign({}, it, { name: q.name || it.name, text: hasText(q.hear) ? q.hear : it.text }) : it; });
   }
   // header / day bar colour of the exports (default navy) and a light tint for text on it
+  // avatar for people without a photo (grey silhouette)
+  const AVATAR = 'data:image/svg+xml;utf8,' + encodeURIComponent('<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 100 100"><rect width="100" height="100" fill="#D9DEE6"/><circle cx="50" cy="38" r="18" fill="#A3ADBD"/><path d="M14 100c2-22 17-34 36-34s34 12 36 34z" fill="#A3ADBD"/></svg>');
+  const photoOf = (q) => (q && q.photo) || AVATAR;
   const NAVY = '#3B4D6B';
   const themeColor = (p) => (p && /^#[0-9a-f]{6}$/i.test(p.color || '') ? p.color : NAVY);
   const tint = (hex, f) => '#' + [1, 3, 5].map((i) => Math.round(parseInt(hex.slice(i, i + 2), 16) + (255 - parseInt(hex.slice(i, i + 2), 16)) * f).toString(16).padStart(2, '0')).join('').toUpperCase();
@@ -362,7 +406,7 @@
     if (p.people.length) {
       L.push('', 'POSTAVY:');
       for (const q of p.people) {
-        L.push(`- ${q.name}${q.age ? ' (' + q.age + ')' : ''}${q.role ? ' – ' + q.role : ''}${q.host ? ' – MODERÁTOR' : ''}${q.absent ? ' – NEÚČINKUJE' : ''}${q.desc ? ': ' + htmlToText(q.desc).replace(/\n+/g, ' ') : ''}`);
+        L.push(`- ${q.name}${q.age ? ' (' + q.age + ')' : ''}${q.role ? ' – ' + q.role : ''}${q.host ? ' – MODERÁTOR' : ''}${q.minor ? ' – VEDĽAJŠIA' : ''}${q.absent ? ' – NEÚČINKUJE' : ''}${q.desc ? ': ' + htmlToText(q.desc).replace(/\n+/g, ' ') : ''}`);
         if (q.hear && htmlToText(q.hear).trim()) { L.push('  potrebujeme počuť:'); for (const l of htmlToMd(q.hear).split('\n')) if (l.trim()) L.push('    ' + l); }
       }
     }
@@ -496,6 +540,7 @@
             if (pCur) delete pCur._hear; pCur = q;
             if (pm[2]) q.age = pm[2]; let role = (pm[3] || '').trim();
             if (/NEÚČINKUJE/i.test(role) || /NEÚČINKUJE/i.test(ln)) { q.absent = true; role = role.replace(/[–-]?\s*NEÚČINKUJE/i, '').trim(); }
+            if (/VEDĽAJŠ|VEDLAJS/i.test(role)) { q.minor = true; role = role.replace(/[–-]?\s*VEDĽAJŠ\S*|[–-]?\s*VEDLAJS\S*/i, '').trim(); }
             if (/MODERÁTOR/i.test(role)) { q.host = true; role = role.replace(/[–-]?\s*MODERÁTOR/i, '').trim(); }
             if (role) q.role = role; if (pm[4]) q.desc = esc(pm[4].trim());
           }
@@ -574,5 +619,5 @@
   }
 
   return { epCode, newCrew, peopleNames, FORMAT, VERSION, BLOCK_TYPES, CREW_COLORS, DEFAULT_LISTS, rid, esc, newBlock, newDay, newProject, normalize, serialize, merge, crewMap, crewLabel,
-    techSummary, syncItems, cropOf, cropRect, AUTO_RATIO, themeColor, tint, checks, toText, fromText, cleanHtml, htmlToText, htmlToMd, mdToHtml, fileBase, footerText, fmtDate };
+    techSummary, syncItems, cropOf, cropRect, AUTO_RATIO, themeColor, tint, checks, toText, fromText, cleanHtml, htmlToText, htmlToMd, mdToHtml, fileBase, footerText, fmtDate, newDispo, normDispo, propsList, AVATAR, photoOf };
 });

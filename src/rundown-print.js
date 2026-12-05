@@ -6,7 +6,7 @@
   const esc = RD.esc;
   const CSS = `
   *{box-sizing:border-box}
-  body{margin:0;font-family:Arial,"Liberation Sans",Helvetica,sans-serif;font-size:10.5pt;color:#111;-webkit-print-color-adjust:exact;print-color-adjust:exact}
+  body{margin:0;font-family:Arial,"Liberation Sans",Helvetica,sans-serif;font-size:9pt;color:#111;-webkit-print-color-adjust:exact;print-color-adjust:exact}
   a{color:#1a56c4}
   .r{color:#B01C1C;font-weight:bold}
   table{border-collapse:collapse;width:100%}
@@ -23,14 +23,17 @@
   .hdr .qr{width:170px;text-align:center;vertical-align:middle;font-size:7.5pt;color:#666}
   .hdr .qr svg{width:120px;height:120px;display:block;margin:0 auto 4px}
   .intro{margin-top:22px;background:#F4F5F7;border:1px solid #dfe2e7;padding:8px 10px;font-size:9.5pt;line-height:1.35}
-  h2.sec{font-size:12pt;color:#3B4D6B;margin:22px 0 10px;padding-bottom:3px;border-bottom:3px solid #3B4D6B}
-  h2.bar{font-size:12pt;color:#fff;background:#3B4D6B;margin:0 0 10px;padding:2px 6px}
+  h2.sec{font-size:10pt;color:#3B4D6B;margin:22px 0 10px;padding-bottom:3px;border-bottom:3px solid #3B4D6B}
+  h2.bar{font-size:10pt;color:#fff;background:#3B4D6B;margin:0 0 10px;padding:2px 6px}
   .gal{border:1px solid #cfd3da}
   .gal td{border:1px solid #cfd3da;padding:6px;text-align:center;font-size:7.5pt;color:#555;width:33%}
   .gal img{width:100%;height:120px;object-fit:cover;display:block;margin-bottom:4px}
   .ppl{table-layout:fixed}
   .ppl td{border:1px solid #9aa3b2;padding:0;text-align:center;width:20%}
-  .ppl .ph{height:125px;padding:4px;background:#fff}
+  .ppl .ph{height:125px;padding:4px;background:#fff;position:relative}
+  .play{position:absolute;right:6px;bottom:6px;width:22px;height:22px;border-radius:50%;background:#E0001B;display:flex;align-items:center;justify-content:center;text-decoration:none}
+  .play svg{margin-left:2px}
+  a.vlink{color:#E0001B;font-weight:bold;text-decoration:none;white-space:nowrap}
   .ppl .ph img{height:117px;max-width:100%;object-fit:cover}
   .ppl .nm{background:#3B4D6B;color:#fff;padding:4px 2px;font-weight:bold;font-size:9.5pt}
   .ppl .nm small{display:block;font-weight:normal;font-size:7.5pt;color:#dfe5ef}
@@ -44,17 +47,20 @@
   .pdesc .hear{margin-top:4px;font-size:8.5pt}
   .pdesc .hear b{display:block;color:#3B4D6B;font-size:7.5pt;letter-spacing:.04em}
   .pdesc .hear ul{margin:2px 0 0;padding-left:14px}
+  .pminor{border:1px solid #dfe2e7;border-top:0;padding:5px 8px;font-size:9pt;line-height:1.35}
+  .pminor>b{display:block;color:#3B4D6B;font-size:8pt;letter-spacing:.05em;margin-bottom:2px}
+  .pminor .abs{text-decoration:line-through}
   .pnote{border:1px solid #dfe2e7;border-top:0;padding:6px 8px;font-size:9pt}
   .day{break-before:page;page-break-before:always;margin-top:6px;padding:0 1px}
   .day:first-child{break-before:auto;page-break-before:auto}
   .day td{border:1px solid #cfd3da}
   .dh td{background:#3B4D6B;color:#fff;padding:4px 6px}
-  .dh .l{font-size:17pt;font-weight:bold}
+  .dh .l{font-size:12pt;font-weight:bold}
   .dh .d{font-size:9pt;color:#C9D3E3;font-weight:bold}
   tr{break-inside:avoid}
-  .blk .L{padding:5px 7px 9px;font-size:9.5pt;line-height:1.35}
-  .blk .R{background:#F1F2F4;width:28%;padding:5px 7px;font-size:8.5pt;color:#333;line-height:1.3}
-  .blk .T{font-size:12pt;font-weight:bold;text-transform:uppercase;margin-bottom:4px;color:#111}
+  .blk .L{padding:3px 6px 5px;font-size:9pt;line-height:1.3}
+  .blk .R{background:#F1F2F4;width:28%;padding:3px 6px;font-size:9pt;color:#333;line-height:1.25}
+  .blk .T{font-size:10pt;font-weight:bold;text-transform:uppercase;margin-bottom:2px;color:#111}
   .blk .T .tm{color:#3B4D6B}
   .blk .tech{color:#444}
   .blk .loc{color:#444;text-transform:uppercase;margin-bottom:4px}
@@ -84,7 +90,7 @@
   .bandpics .pics{margin:0;gap:12px;justify-content:center}
   .bandpics .pics figure{width:calc(33.33% - 8px)}
   .bandpics figcaption{font-size:8.5pt;color:#444;padding-top:4px}
-  .sub{margin-top:5px;font-size:8.5pt;color:#6b7280;line-height:1.3}
+  .sub{margin-top:3px;font-size:8.5pt;color:#6b7280;line-height:1.3}
   .sub b{font-size:7pt;letter-spacing:.06em;color:#9ca3af;display:block}
   .ppl-s{margin-top:4px}
   .chips{display:flex;flex-wrap:wrap;gap:3px;margin:3px 0 4px}
@@ -98,10 +104,10 @@
   .crews .ch{font-weight:bold;padding:2px 5px;margin:-1px -2px 4px;color:#111}
   .crews .cn{color:#444;margin-top:3px}
   .sync td{padding:0 !important;border:0 !important}
-  .sync h2{font-size:15pt;color:#fff;background:#3B4D6B;margin:14px 0 8px;padding:6px 10px}
+  .sync h2{font-size:10pt;color:#fff;background:#3B4D6B;margin:10px 0 6px;padding:3px 8px}
   .sync .g{display:flex;flex-wrap:wrap;gap:6px}
-  .sync .it{width:calc(50% - 3px);background:#EEF0F3;padding:6px 10px 8px;break-inside:avoid;font-size:10pt;line-height:1.35}
-  .sync .it .h{color:#3B4D6B;font-weight:bold;font-size:12pt;margin-bottom:2px}
+  .sync .it{width:calc(50% - 3px);background:#EEF0F3;padding:4px 8px 5px;break-inside:avoid;font-size:9pt;line-height:1.3}
+  .sync .it .h{color:#3B4D6B;font-weight:bold;font-size:10pt;margin-bottom:2px}
   .sync ul{margin:2px 0 0 20px;padding:0}
   .log{margin-top:8px;border-top:1px solid #c9ccd3;padding-top:4px}
   .log b{color:#3B4D6B}
@@ -118,6 +124,9 @@
   .G table.lg tr:first-child td{border-top:0}
   .G td.tc{font-family:Menlo,"DejaVu Sans Mono",monospace;font-size:7.3pt;white-space:nowrap;color:#3B4D6B;width:1%;padding-right:5px}
   .G .nolog{color:#bbb}
+  .pt th{text-align:left;font-size:8pt;background:#F1F2F4;border:1px solid #cfd3da;padding:3px 5px}
+  .pt td{border:1px solid #cfd3da;padding:3px 5px;font-size:9pt}
+  .pt td.ok{width:18px;text-align:center;color:#2b7a3d}
   .colh td{background:#E4E8EF;font-size:7.5pt;font-weight:bold;letter-spacing:.08em;padding:2px 7px}
   `;
 
@@ -158,8 +167,11 @@
     return h;
   }
 
+  const PLAY = '<svg viewBox="0 0 24 24" width="12" height="12"><path d="M9 6v12l9-6z" fill="#fff"/></svg>';
   function people(p) {
-    if (!p.people.length && !p.peopleNote) return '';
+    const minor = p.people.filter((q) => q.minor && q.name);
+    p = Object.assign({}, p, { people: p.people.filter((q) => !q.minor) });
+    if (!p.people.length && !p.peopleNote && !minor.length) return '';
     let h = '<div class="day" style="margin-top:0"><h2 class="bar">POSTAVY</h2>';
     if (p.people.length) {
       h += '<table class="ppl"><tr>';
@@ -168,16 +180,17 @@
         if (i && i % 5 === 0) h += '</tr><tr>';
         const q = p.people[i];
         if (!q) { h += '<td><div class="ph"></div><div class="nm" style="background:#fff">&nbsp;<small>&nbsp;</small></div></td>'; continue; }
-        h += `<td class="${q.absent ? 'abs' : ''}"><div class="ph">${q.photo ? `<img src="${q.photo}">` : ''}</div><div class="nm">${esc(q.name.toUpperCase())}${q.age ? ` (${esc(q.age)})` : ''}<small>${q.absent ? 'NEÚČINKUJE' : esc(q.role)}</small></div></td>`;
+        h += `<td class="${q.absent ? 'abs' : ''}"><div class="ph"><img src="${RD.photoOf(q)}">${(q.videos || []).length ? `<a class="play" href="${esc(q.videos[0].url)}">${PLAY}</a>` : ''}</div><div class="nm">${esc(q.name.toUpperCase())}${q.age ? ` (${esc(q.age)})` : ''}<small>${q.absent ? 'NEÚČINKUJE' : esc(q.role)}</small></div></td>`;
       }
       h += '</tr></table>';
       const withDesc = p.people.filter((q) => q.desc || q.story || q.absent || q.hear);
       if (withDesc.length) {
         h += '<div class="pdesc">';
-        for (const q of withDesc) h += `<div class="p ${q.absent ? 'abs' : ''}"><b class="n">${esc(q.name.toUpperCase())}${q.age ? ` (${esc(q.age)})` : ''}${q.role ? ' – ' + esc(q.role) : ''}</b><div class="d">${q.desc}</div>${q.story ? `<div class="r">Pozícia v príbehu: „${esc(q.story)}“.</div>` : ''}${q.hear && RD.htmlToText(q.hear).trim() ? `<div class="hear"><b>POTREBUJEME POČUŤ:</b>${q.hear}</div>` : ''}${q.absent ? '<div class="r">NEBUDE ÚČINKOVAŤ</div>' : ''}</div>`;
+        for (const q of withDesc) h += `<div class="p ${q.absent ? 'abs' : ''}"><b class="n">${esc(q.name.toUpperCase())}${q.age ? ` (${esc(q.age)})` : ''}${q.role ? ' – ' + esc(q.role) : ''}</b>${(q.videos || []).map((v, i) => ` <a class="vlink" href="${esc(v.url)}">▶ VIDEO${q.videos.length > 1 ? ' ' + (i + 1) : ''}</a>`).join('')}<div class="d">${q.desc}</div>${q.story ? `<div class="r">POZNÁMKA: ${esc(q.story)}</div>` : ''}${q.hear && RD.htmlToText(q.hear).trim() ? `<div class="hear"><b>POTREBUJEME POČUŤ:</b>${q.hear}</div>` : ''}${q.absent ? '<div class="r">NEBUDE ÚČINKOVAŤ</div>' : ''}</div>`;
         h += '</div>';
       }
     }
+    if (minor.length) h += `<div class="pminor"><b>VEDĽAJŠIE POSTAVY</b>${minor.map((q) => `<div class="${q.absent ? 'abs' : ''}"><b>${esc(q.name.toUpperCase())}</b>${RD.htmlToText(q.desc || '').trim() ? ' – ' + esc(RD.htmlToText(q.desc).replace(/\s+/g, ' ').trim()) : ''}</div>`).join('')}</div>`;
     if (p.peopleNote) h += `<div class="pnote">${p.peopleNote}</div>`;
     return h + '</div>';
   }
@@ -201,7 +214,7 @@
     if (x.camCount && !(x.cams || []).length) t.push(`<span class="chip">${x.camCount}× CAM</span>`);
     for (const c of (x.cams || []).concat(x.sound || [])) t.push(`<span class="chip">${esc(c)}</span>`);
     const pp = [];
-    for (const id of x.people || []) { const q = p.people.find((z) => z.id === id); if (q) pp.push(`<span class="chip pp">${q.photo ? `<img src="${q.photo}">` : ''}${esc(q.name.toUpperCase())}</span>`); }
+    for (const id of x.people || []) { const q = p.people.find((z) => z.id === id); if (q) pp.push(`<span class="chip pp"><img src="${RD.photoOf(q)}">${esc(q.name.toUpperCase())}</span>`); }
     return (t.length ? `<div class="chips">${t.join('')}</div>` : '') + (pp.length ? `<div class="chips">${pp.join('')}</div>` : '');
   }
   function block(b, info, opts) {
@@ -269,6 +282,8 @@
     opts = Object.assign({}, opts || {}, { p });
     let body = opts.only ? '' : header(p) + people(p);
     for (const d of p.days) if ((!opts.day || opts.day === d.id) && (d.blocks.length || opts.day)) body += day(d, opts);
+    const pr = opts.only || opts.day ? [] : RD.propsList(p);
+    if (pr.length) body += `<div class="day props"><h2 class="bar">REKVIZITY</h2><table class="pt"><tr><th></th><th>Rekvizita</th><th>Počet</th><th>Kedy</th><th>Kto zabezpečí</th><th>Poznámka</th></tr>${pr.map((r) => `<tr><td class="ok">${r.done ? '✓' : '☐'}</td><td><b>${esc(r.name)}</b></td><td>${esc(r.qty)}</td><td>${esc(r.when)}</td><td>${esc(r.who)}</td><td>${esc(r.note)}</td></tr>`).join('')}</table></div>`;
     const out = `<!DOCTYPE html><html lang="sk"><head><meta charset="utf-8"><title>${esc(RD.fileBase(p))}</title><style>@page{size:A4}${CSS}</style></head><body>${body}</body></html>`;
     const c = RD.themeColor(p);       // chosen header colour replaces the navy (and its light tint)
     return c.toUpperCase() === '#3B4D6B' ? out : out.replace(/#3B4D6B/gi, c).replace(/#C9D3E3/gi, RD.tint(c, 0.72));
