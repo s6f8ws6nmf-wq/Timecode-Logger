@@ -76,6 +76,7 @@
   .pics figure{margin:0;width:calc(33.33% - 4px);break-inside:avoid}
   .pics.n1 figure{width:60%} .pics.n2 figure{width:calc(50% - 3px)}
   .pics img{width:100%;aspect-ratio:110/76;height:auto;object-fit:cover;display:block}
+  .pics.n1 img{aspect-ratio:auto;object-fit:contain;max-height:120mm;width:auto;max-width:100%}
   .pics figcaption{font-size:7pt;color:#555;text-align:center;margin-top:2px}
   .bandpics td{padding:8px 6px;border:0 !important}
   .bandpics .pics{margin:0;gap:12px;justify-content:center}
