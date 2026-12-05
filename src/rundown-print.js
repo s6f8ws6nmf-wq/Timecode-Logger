@@ -75,8 +75,10 @@
   .pics{display:flex;flex-wrap:wrap;gap:6px;margin-top:6px}
   .pics figure{margin:0;width:calc(33.33% - 4px);break-inside:avoid}
   .pics.n1 figure{width:60%} .pics.n2 figure{width:calc(50% - 3px)}
-  .pics img{width:100%;aspect-ratio:110/76;height:auto;object-fit:cover;display:block}
-  .pics.n1 img{aspect-ratio:auto;object-fit:contain;max-height:120mm;width:auto;max-width:100%}
+  .pics .crop{width:100%;overflow:hidden}
+  .pics .crop img{width:100%;height:100%;object-fit:cover;display:block}
+  .pics img.whole{display:block;width:100%;height:auto}
+  .pics.n1 img.whole{width:auto;max-width:100%;max-height:120mm}
   .pics figcaption{font-size:7pt;color:#555;text-align:center;margin-top:2px}
   .bandpics td{padding:8px 6px;border:0 !important}
   .bandpics .pics{margin:0;gap:12px;justify-content:center}
@@ -183,7 +185,14 @@
   // all photos of a scene cut to the same shape as in the app (no big + long + small mix)
   function pics(list) {
     if (!list.length) return '';
-    return `<div class="pics n${Math.min(list.length, 3)}">${list.map((m) => `<figure><img src="${imgSrc(m)}">${m.title ? `<figcaption>${esc(m.title)}</figcaption>` : ''}</figure>`).join('')}</div>`;
+    return `<div class="pics n${Math.min(list.length, 3)}">${list.map((m) => `<figure>${cropImg(m, list.length)}${m.title ? `<figcaption>${esc(m.title)}</figcaption>` : ''}</figure>`).join('')}</div>`;
+  }
+  // the photo cut as chosen in the app (Orezať): whole, or a frame with a ratio, position and zoom
+  function cropImg(m, count) {
+    const c = RD.cropOf(m, count);
+    if (!c.r) return `<img class="whole" src="${imgSrc(m)}">`;
+    const pos = `${(c.x * 100).toFixed(1)}% ${(c.y * 100).toFixed(1)}%`;
+    return `<div class="crop" style="aspect-ratio:${c.r.toFixed(4)}"><img src="${imgSrc(m)}" style="object-position:${pos};transform-origin:${pos};transform:scale(${c.z})"></div>`;
   }
 
   // the same chips as in the app: ticked cameras / sound, people with a small photo

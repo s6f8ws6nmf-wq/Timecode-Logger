@@ -143,7 +143,25 @@
     const o = { id: S(x.id) || rid('m'), kind, url: S(x.url, 2000), title: S(x.title, 300) };
     if (kind === 'photo' && typeof x.thumb === 'string' && x.thumb.startsWith('data:image/')) o.thumb = x.thumb;
     if (x.w) o.w = Number(x.w) || 0; if (x.h) o.h = Number(x.h) || 0;
+    if (kind === 'photo' && x.crop && typeof x.crop === 'object') {
+      const n = (v, a, b, d) => { v = Number(v); return isFinite(v) ? Math.min(b, Math.max(a, v)) : d; };
+      o.crop = { r: n(x.crop.r, 0, 10, 0), x: n(x.crop.x, 0, 1, 0.5), y: n(x.crop.y, 0, 1, 0.5), z: n(x.crop.z, 1, 5, 1) };
+    }
     return (o.url || o.thumb) ? o : null;
+  }
+  // how a photo is cut: its own setting, or automatic (one photo = whole, more = the same 110:76 shape)
+  const AUTO_RATIO = 110 / 76;
+  function cropOf(m, count) {
+    if (m && m.crop) return m.crop;
+    return count === 1 ? { r: 0, x: 0.5, y: 0.5, z: 1 } : { r: AUTO_RATIO, x: 0.5, y: 0.5, z: 1 };
+  }
+  // the part of a w×h picture that is shown → { sx, sy, sw, sh } (the same as CSS cover + object-position + scale)
+  function cropRect(w, h, c) {
+    if (!c || !c.r) return { sx: 0, sy: 0, sw: w, sh: h };
+    let bw = w, bh = h;
+    if (w / h > c.r) bw = h * c.r; else bh = w / c.r;
+    const sw = bw / (c.z || 1), sh = bh / (c.z || 1);
+    return { sx: (w - sw) * c.x, sy: (h - sh) * c.y, sw, sh };
   }
   function normBlock(x) {
     if (!x || typeof x !== 'object') return null;
@@ -554,5 +572,5 @@
   }
 
   return { epCode, newCrew, peopleNames, FORMAT, VERSION, BLOCK_TYPES, CREW_COLORS, DEFAULT_LISTS, rid, esc, newBlock, newDay, newProject, normalize, serialize, merge, crewMap, crewLabel,
-    techSummary, syncItems, themeColor, tint, checks, toText, fromText, cleanHtml, htmlToText, htmlToMd, mdToHtml, fileBase, fmtDate };
+    techSummary, syncItems, cropOf, cropRect, AUTO_RATIO, themeColor, tint, checks, toText, fromText, cleanHtml, htmlToText, htmlToMd, mdToHtml, fileBase, fmtDate };
 });
