@@ -10,6 +10,10 @@ enum Playback {
 /// tv-archiv.sk video nehostí – vkladá oficiálne prehrávače televízií, z ktorých adresu zistíme tu.
 enum Resolver {
     static func resolve(path: String) async -> Playback {
+        // priame zdroje: v ceste je rovno adresa prehrávača (STVR, TV JOJ, TV Lux…)
+        if path.hasPrefix("http"), let url = URL(string: path) {
+            return await resolveTarget(url, depth: 0)
+        }
         let html: String
         do {
             html = try await Net.page(path)

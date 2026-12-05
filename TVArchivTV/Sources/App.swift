@@ -45,7 +45,7 @@ struct RootView: View {
                 Stack { HomeView() }
                     .tabItem { Label(tr("Domov"), systemImage: "house.fill") }
                     .tag("home")
-                Stack { AZView() }
+                Stack { BrowseView() }
                     .tabItem { Label(tr("Relácie"), systemImage: "tv.fill") }
                     .tag("shows")
                 Stack { SearchView() }

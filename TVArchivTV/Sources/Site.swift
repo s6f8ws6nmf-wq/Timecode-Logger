@@ -22,7 +22,10 @@ struct ShowCard: Identifiable, Hashable, Codable {
     var slug: String { path.split(separator: "/").first.map(String.init) ?? "" }
 
     /// Obrázky od najkvalitnejšieho: veľký krajinkový (774×393), potom pôvodný.
-    var artwork: [URL] { Artwork.urls(slug: slug, extra: image) }
+    var artwork: [URL] {
+        if path.contains(":") { return image.flatMap { URL(string: $0) }.map { [$0] } ?? [] }
+        return Artwork.urls(slug: slug, extra: image)
+    }
 
     var asVideo: VideoItem {
         VideoItem(path: path, title: title, showTitle: info, source: .from(logo: logo), logo: logo, kind: .full)
@@ -48,6 +51,7 @@ struct HeroItem: Identifiable, Hashable {
     let video: VideoItem
     let image: String?
     var artwork: [URL] {
+        if let image, image.hasPrefix("http"), let u = URL(string: image) { return [u] }
         let slug = video.showPath.trimmingCharacters(in: CharacterSet(charactersIn: "/"))
         return Artwork.urls(slug: slug, extra: image)
     }
@@ -142,6 +146,16 @@ struct VideoItem: Identifiable, Hashable, Codable {
     var note: String = ""
     var logo: String? = nil
     var kind: ContentKind? = nil
+    /// Obrázok epizódy (priame zdroje) a relácia, ku ktorej patrí („stvr:8438“).
+    var image: String? = nil
+    var show: String? = nil
+
+    /// Dátum z názvu ako yyyymmdd.
+    var dateKey: Int? {
+        guard let d = dateText else { return nil }
+        let p = d.replacingOccurrences(of: " ", with: "").split(separator: ".").compactMap { Int($0) }
+        return p.count == 3 ? p[2] * 10000 + p[1] * 100 + p[0] : nil
+    }
 
     var contentKind: ContentKind {
         if source == .youtube || path.hasSuffix("/reel") { return .youtube }
@@ -149,7 +163,9 @@ struct VideoItem: Identifiable, Hashable, Codable {
     }
 
     var artwork: [URL] {
-        Artwork.urls(slug: showPath.trimmingCharacters(in: CharacterSet(charactersIn: "/")), extra: nil)
+        if let image, let u = URL(string: image) { return [u] }
+        if show != nil { return [] }
+        return Artwork.urls(slug: showPath.trimmingCharacters(in: CharacterSet(charactersIn: "/")), extra: nil)
     }
 
     /// Dátum na konci názvu, napr. „E7 (13.03.2012)“ → „13.03.2012“.
@@ -166,6 +182,7 @@ struct VideoItem: Identifiable, Hashable, Codable {
 
     /// Cesta relácie („/farma“) z cesty epizódy („/farma/epizoda-1“).
     var showPath: String {
+        if let show { return show }
         let parts = path.split(separator: "/", omittingEmptySubsequences: true)
         return parts.first.map { "/\($0)" } ?? path
     }
@@ -222,7 +239,10 @@ enum Site {
                           "n", "o", "p", "r", "s", "t", "u", "v", "w", "x", "z"]
 
     /// Domovská stránka: pás najnovších epizód + police („Dnes najpozeranejšie seriály“, „Celé filmy“…).
-    static func home() async throws -> HomeFeed {
+    static func home() async throws -> HomeFeed { try await Catalog.home() }
+
+    /// Pôvodný Domov z tv-archiv.sk (stránka je teraz za Cloudflare).
+    static func archiveHome() async throws -> HomeFeed {
         let html = try await Net.page("/")
         var hero: [HeroItem] = []
         if let start = html.range(of: "ml_archives\">") {
@@ -291,7 +311,9 @@ enum Site {
     }
 
     /// „Najnovšie videá“ – tabuľka posledných pridaných epizód.
-    static func latest() async throws -> [VideoItem] {
+    static func latest() async throws -> [VideoItem] { try await Catalog.latest() }
+
+    static func archiveLatest() async throws -> [VideoItem] {
         let html = try await Net.page("/-najnovsie")
         var out: [VideoItem] = []
         var seen = Set<String>()
@@ -317,6 +339,10 @@ enum Site {
 
     /// Vyhľadávanie (rovnaké ako našepkávač na stránke).
     static func search(_ query: String) async throws -> (shows: [ShowCard], videos: [VideoItem]) {
+        (await Catalog.search(query), [])
+    }
+
+    static func archiveSearch(_ query: String) async throws -> (shows: [ShowCard], videos: [VideoItem]) {
         var comps = URLComponents(url: Net.base.appendingPathComponent("ajax-search"), resolvingAgainstBaseURL: false)!
         comps.queryItems = [URLQueryItem(name: "q", value: query)]
         guard let url = comps.url else { return ([], []) }
@@ -354,6 +380,11 @@ enum Site {
 
     /// Detail relácie: popis + zoznam epizód (stránka ho načítava cez /ajax-movie-archive2).
     static func detail(of show: ShowCard) async throws -> ShowDetail {
+        if show.path.contains(":") { return try await Catalog.detail(of: show) }
+        return try await archiveDetail(of: show)
+    }
+
+    static func archiveDetail(of show: ShowCard) async throws -> ShowDetail {
         let slug = show.path.trimmingCharacters(in: CharacterSet(charactersIn: "/"))
         let referer = Net.base.absoluteString + show.path
         async let pageTask = Net.page(show.path)

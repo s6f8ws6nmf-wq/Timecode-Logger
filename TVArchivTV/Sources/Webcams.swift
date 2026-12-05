@@ -52,7 +52,7 @@ struct WebcamCatalog: Codable {
 
 /// Zoznam kamier: najprv aktuálny z GitHubu (dá sa opraviť bez novej inštalácie), inak vstavaný.
 enum WebcamStore {
-    static let remote = URL(string: "https://raw.githubusercontent.com/s6f8ws6nmf-wq/Timecode-Logger/claude/happy-euler-f2tinl/TVArchivTV/Resources/webcams.json")!
+    static let remote = URL(string: "https://raw.githubusercontent.com/s6f8ws6nmf-wq/TVarchiv/main/TVArchivTV/Resources/webcams.json")!
 
     static func bundled() -> WebcamCatalog? {
         guard let url = Bundle.main.url(forResource: "webcams", withExtension: "json"),

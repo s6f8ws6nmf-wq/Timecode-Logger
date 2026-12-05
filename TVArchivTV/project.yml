@@ -6,8 +6,8 @@ options:
 settings:
   base:
     SWIFT_VERSION: "5.0"
-    MARKETING_VERSION: "5.4.0"
-    CURRENT_PROJECT_VERSION: "17"
+    MARKETING_VERSION: "6.0.0"
+    CURRENT_PROJECT_VERSION: "18"
 targets:
   TVArchivTV:
     type: application
@@ -47,6 +47,7 @@ targets:
       - path: Sources/Net.swift
       - path: Sources/Site.swift
       - path: Sources/L10n.swift
+      - path: Sources/Catalog.swift
     settings:
       base:
         PRODUCT_BUNDLE_IDENTIFIER: local.tvarchiv.player.topshelf

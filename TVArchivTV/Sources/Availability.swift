@@ -95,7 +95,7 @@ final class Availability: ObservableObject {
 
     /// Na pozadí zistí, či má relácia videá (vyhľadávanie stránky vracia pri názve ikonku prehrávania).
     func probe(_ show: ShowCard) {
-        guard !Net.archiveBlocked, show.hasVideo == nil, !show.isVideo, !probedShows.contains(show.path),
+        guard !show.path.contains(":"), !Net.archiveBlocked, show.hasVideo == nil, !show.isVideo, !probedShows.contains(show.path),
               !probeQueue.contains(where: { $0.path == show.path }) else { return }
         probeQueue.append(show)
         pumpProbes()
