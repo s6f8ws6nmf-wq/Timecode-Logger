@@ -258,6 +258,22 @@ extension Store {
         offsetMs = 0
         if let li = localLibIndex { libs[li].offsetMs = 0; saveLibs() }
     }
+    /// frame rate: of the iPhone library, or of the library open on the Mac (every device follows it)
+    func setFps(_ id: String) async -> String? {
+        guard TC.rates[id] != nil else { return L("Neznáma snímková frekvencia.") }
+        if isLocal, let li = localLibIndex {
+            libs[li].fps = id
+            libs[li].m = nowMs                    // linked library: the Mac gets the new rate with the next sync
+            saveLibs(); refreshLocal(); scheduleSync()
+            return nil
+        }
+        do {
+            let r: ActionResult = try await macAPI("POST", "/api/fps", body: ["fps": id, "by": myName])
+            if !r.ok { return r.error ?? L("Na Macu sa to nepodarilo.") }
+            fpsId = id; TC.setRate(id)
+            return nil
+        } catch { return error.localizedDescription }
+    }
     func setLocalLabels(_ l: [String]) {
         labels = l
         if let li = localLibIndex { libs[li].labels = l; saveLibs() }

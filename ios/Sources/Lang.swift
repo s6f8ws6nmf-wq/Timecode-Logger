@@ -13,6 +13,11 @@ func Ltail(_ s: String) -> String {
 }
 
 let EN: [String: String] = [
+    "Snímková frekvencia": "Frame rate",
+    "film": "film",
+    "Neznáma snímková frekvencia.": "Unknown frame rate.",
+    "Platí pre celú knižnicu v iPhone (prepojená knižnica ju pošle aj do Macu). Zápisy si ponechajú svoje timecody. Rovnakú frekvenciu nastavte aj na kamerách a Tentacle.": "Applies to the whole library on the iPhone (a linked library sends it to the Mac too). Entries keep their timecodes. Set the same rate on the cameras and the Tentacle.",
+    "Zmení frekvenciu knižnice otvorenej na Macu – platí pre Mac aj všetky telefóny. Zápisy si ponechajú svoje timecody. Rovnakú frekvenciu nastavte aj na kamerách a Tentacle.": "Changes the rate of the library open on the Mac – for the Mac and all phones. Entries keep their timecodes. Set the same rate on the cameras and the Tentacle.",
     "zápisy": "entries",
     "výrobné dni": "shoot days",
     "bez štítka": "no label",

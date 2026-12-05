@@ -102,6 +102,16 @@ enum TC {
         "48": (48, 48, 0, "48 fps"), "50": (50, 50, 0, "50 fps"),
         "59.94": (60, 60000.0 / 1001, 0, "59,94 fps NDF"), "59.94df": (60, 60000.0 / 1001, 4, "59,94 fps DF"), "60": (60, 60, 0, "60 fps")
     ]
+    /// PAL, NTSC, film … in the order of the picker
+    static let rateOrder = ["23.976", "24", "25", "29.97", "29.97df", "30", "48", "50", "59.94", "59.94df", "60"]
+    static func pickerLabel(_ id: String) -> String {
+        let base = rates[id]?.3 ?? id
+        switch id {
+        case "29.97", "29.97df", "59.94", "59.94df": return base + " (NTSC)"
+        case "23.976", "24": return base + " (" + L("film") + ")"
+        default: return base
+        }
+    }
     static func setRate(_ id: String) {
         let r = rates[id] ?? rates["25"]!
         fps = r.0; realFps = r.1; drop = r.2; label = r.3

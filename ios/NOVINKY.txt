@@ -1,2 +1,2 @@
-• Angličtina: preložené aj info o synchronizácii TC, stavy zápisov, počty a hlavičky exportov
-• Aktualizácia priamo v telefóne: nová verzia sa otvorí v inštalátore (napr. Sideinstaller)
+• Nastavenia › Snímková frekvencia: PAL 25, NTSC 29,97 (DF/NDF), 23,976, 24, 30, 50, 59,94, 60 fps – aj pre knižnicu na Macu
+• Angličtina: doplnené chýbajúce preklady

@@ -633,6 +633,9 @@ struct SettingsView: View {
     @State private var name = ""
     @State private var lang = "sk"
     @State private var slateMode = SlateSettings.load().mode ?? "slate"
+    @State private var fps = "25"
+    @State private var fpsError: String?
+    @State private var saving = false
 
     var body: some View {
         NavigationView {
@@ -654,8 +657,14 @@ struct SettingsView: View {
                     }
                     .pickerStyle(.segmented)
                 }
-                Section(footer: Text(LK("Timecode prichádza z Macu (snímková frekvencia knižnice)."))) {
-                    HStack { Text("Timecode"); Spacer(); Text(TC.label).foregroundColor(.secondary) }
+                Section(header: Text(LK("Snímková frekvencia")),
+                        footer: Text(LK(store.isLocal
+                            ? "Platí pre celú knižnicu v iPhone (prepojená knižnica ju pošle aj do Macu). Zápisy si ponechajú svoje timecody. Rovnakú frekvenciu nastavte aj na kamerách a Tentacle."
+                            : "Zmení frekvenciu knižnice otvorenej na Macu – platí pre Mac aj všetky telefóny. Zápisy si ponechajú svoje timecody. Rovnakú frekvenciu nastavte aj na kamerách a Tentacle."))) {
+                    Picker(LK("Timecode"), selection: $fps) {
+                        ForEach(TC.rateOrder, id: \.self) { id in Text(TC.pickerLabel(id)).tag(id) }
+                    }
+                    if let e = fpsError { Text(e).font(.footnote).foregroundColor(.orange) }
                 }
                 UpdateSection()
             }
@@ -664,17 +673,27 @@ struct SettingsView: View {
             .toolbar {
                 ToolbarItem(placement: .cancellationAction) { Button(LK("Zrušiť")) { dismiss() } }
                 ToolbarItem(placement: .confirmationAction) {
-                    Button(LK("Uložiť")) {
-                        store.myName = name.trimmingCharacters(in: .whitespaces)
-                        var sl = SlateSettings.load(); sl.mode = slateMode; sl.save()
-                        store.lang = lang
-                        dismiss()
-                    }.bold()
+                    if saving { ProgressView() } else {
+                        Button(LK("Uložiť")) { Task { await save() } }.bold()
+                    }
                 }
             }
-            .onAppear { name = store.myName; lang = store.lang }
+            .onAppear { name = store.myName; lang = store.lang; fps = store.fpsId.isEmpty ? "25" : store.fpsId }
         }
         .preferredColorScheme(.dark)
+    }
+
+    private func save() async {
+        store.myName = name.trimmingCharacters(in: .whitespaces)
+        var sl = SlateSettings.load(); sl.mode = slateMode; sl.save()
+        if fps != store.fpsId {
+            saving = true
+            let err = await store.setFps(fps)
+            saving = false
+            if let e = err { fpsError = e; return }
+        }
+        store.lang = lang
+        dismiss()
     }
 }
 

@@ -924,9 +924,9 @@ $('setOk').addEventListener('click', async () => {
 });
 
 // frame rate of the open library; existing entries keep their timecodes (frames above the new rate are clamped)
-async function changeRate(id) {
+async function changeRate(id, noAsk) {
   if (!RATES[id]) return false;
-  const count = lib ? lib.sequences.reduce((a, q) => a + q.days.reduce((b, d) => b + (d.entries || []).length, 0), 0) + entries.length : 0;
+  const count = noAsk ? 0 : lib ? lib.sequences.reduce((a, q) => a + q.days.reduce((b, d) => b + (d.entries || []).length, 0), 0) + entries.length : 0;
   if (count) {
     const r = await window.api.confirm({ message: `Zmeniť snímkovú frekvenciu na ${RATES[id].label}?`,
       detail: 'Platí pre celú knižnicu. Zápisy si ponechajú svoje timecody (snímky nad novú frekvenciu sa zaokrúhlia). Rovnakú frekvenciu nastavte aj na kamerách a Tentacle.',
@@ -1104,6 +1104,10 @@ async function handleRemoteProject(m) {
     } else if (m.action === 'newDay') {
       if (!q) return done({ ok: false, error: 'Sekvencia sa nenašla.' });
       await newDay(q.id, m.label || undefined, m.date || undefined, m.by || 'Telefón');
+    } else if (m.action === 'setFps') {               // frame rate chosen on the iPhone (asked there)
+      if (!RATES[m.fps]) return done({ ok: false, error: 'Neznáma snímková frekvencia.' });
+      if (m.fps !== RATE_ID) await changeRate(m.fps, true);
+      status(`📱 ${m.by || 'Telefón'}: snímková frekvencia ${RATES[m.fps].label}`);
     } else if (m.action === 'editDay') {             // name / date of a shoot day changed on the iPhone
       const d = q && q.days.find((x) => x.id === m.day);
       if (!d) return done({ ok: false, error: 'Deň sa nenašiel.' });
