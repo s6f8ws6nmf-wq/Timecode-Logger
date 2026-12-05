@@ -75,3 +75,12 @@ Cieľový Mac používateľa: 12" MacBook (Intel Core M, macOS 11.7 Big Sur) –
 - Živý prepis nič nezapisuje sám – zápis až kliknutím na vetu (⌥+klik = do poznámky).
   Zápis z prepisu dostane na koniec poznámky `(LIVE PREPIS – nemusí byť presné)`, z AI návrhu `(AI LIVE PREPIS – …)` (`trTag`).
   Kôš v paneli prepisu maže prepis aj návrhy AI; pri zatvorení okna otázka Zachovať/Vymazať (`__trCounts`, `__clearTranscripts`).
+
+## Rundown Companion (scenár)
+- `src/rundown-model.js` = kópia `web/model.js` z repozitára Rundown-Companion (formát `.rundown`) – pri zmene formátu skopírovať.
+- `src/rundown.js`: Súbor › Natiahnuť scenár (⇧⌘O) → `q.rundown` + `q.rundownFile`, dni scenára = výrobné dni (`d.rd`).
+  Panel scény vľavo od logu (`#scenePanel`): celá aktuálna scéna (text, produkčné poznámky, fotky, odkazy, technika,
+  delený štáb), NATOČENÉ, „Natočené a ďalej“, poznámka Z VÝROBY, náhľad ďalšej scény, filter štábu, ⌥↑/⌥↓, šírka ťahaním,
+  zbalenie «. Nové zápisy dostanú `entry.scene`; v logu oddeľovače scén. Zmena súboru v iCloude (Rundown Companion)
+  sa zlúči živo (`rundown-watch`). Súbor › Uložiť scenár s logmi → `block.log/prod/status`.
+- Testy bez dialógov: `TCL_RUNDOWN_OPEN`, `TCL_RUNDOWN_SAVE`.

@@ -1,0 +1,472 @@
+// Rundown Companion – data model, file format (.rundown), merge, checks and the text format for Claude.
+// Shared by the editor (Mac app, iPhone/iPad app, browser) and by Timecode Logger (require from Node).
+'use strict';
+(function (root, factory) {
+  const api = factory();
+  if (typeof module === 'object' && module.exports) module.exports = api;
+  else root.RD = api;
+})(typeof self !== 'undefined' ? self : this, function () {
+  const FORMAT = 'rundown-companion';
+  const VERSION = 1;
+
+  const BLOCK_TYPES = {
+    scene: { name: 'Scéna', short: 'SCÉNA' },
+    tmz: { name: 'TMZ – záznam, ktorý prehrávame', short: 'TMZ' },
+    split: { name: 'Delenie štábu', short: 'DELENIE ŠTÁBU' },
+    merge: { name: 'Zlúčenie štábu', short: 'ZLÚČENIE ŠTÁBU' },
+    band: { name: 'Pás (STOPTRIK, PREDTÝM – POTOM …)', short: 'PÁS' },
+    note: { name: 'Poznámka cez celú šírku', short: 'POZNÁMKA' },
+  };
+  const CREW_COLORS = { A: '#A5D4E3', B: '#F9C9A4', C: '#C6E2B0', D: '#E3C9F0' };
+  const DEFAULT_LISTS = {
+    cameras: ['CAM A', 'CAM B', 'CAM C', 'CAM D', 'PTZ', 'GO PRO', '360°', 'PRENOSÁK', 'CUPRA RIG'],
+    sound: ['ZVUK A', 'ZVUK B', 'MIKROPORTY', 'IBA ZVUK'],
+    locations: [],
+  };
+
+  const now = () => Date.now();
+  const rid = (p) => (p || 'b') + now().toString(36) + Math.random().toString(36).slice(2, 7);
+  const S = (v, n) => (typeof v === 'string' ? (n ? v.slice(0, n) : v) : '');
+  const arr = (v) => (Array.isArray(v) ? v : []);
+  const strs = (v) => arr(v).filter((x) => typeof x === 'string' && x.trim()).map((x) => x.trim());
+
+  function newBlock(type, extra) {
+    const b = { id: rid('b'), type: type || 'scene', title: '', text: '', notes: '', goal: '', time: '', location: '',
+      cams: [], camCount: 0, sound: [], crew: '', media: [], m: now() };
+    if (b.type === 'split') { b.title = 'DELENIE ŠTÁBU'; b.crews = [{ id: 'A', who: '' }, { id: 'B', who: '' }]; }
+    if (b.type === 'merge') b.title = 'ZLÚČENIE ŠTÁBU';
+    if (b.type === 'band') { b.title = 'STOPTRIK'; b.color = 'red'; }
+    if (b.type === 'tmz') b.tmz = { source: '', dur: '' };
+    return Object.assign(b, extra || {});
+  }
+  function newDay(label, extra) {
+    return Object.assign({ id: rid('d'), label: label || 'DEŇ 1', title: '', date: '', blocks: [], m: now() }, extra || {});
+  }
+  function newProject(extra) {
+    const t = now();
+    return Object.assign({
+      format: FORMAT, version: VERSION, id: rid('r'), created: new Date(t).toISOString(), m: t,
+      show: 'NA NOŽE', title: 'NÁZOV', tagline: '', watermark: 'NETLAČIŤ – POUŽÍVAŤ IBA ELEKTRONICKÚ VERZIU',
+      logo: '', qr: '', header: [
+        { label: 'MIESTO', value: '' }, { label: 'VÝROBA', value: '' },
+        { label: 'PREZENTÁCIA', value: '' }, { label: 'VŠETKY FOTKY', value: '' }, { label: '360° KAMERY', value: '' }],
+      intro: '', place: { title: 'KDE SME', photos: [], text: '' },
+      people: [], peopleNote: '',
+      nextcloud: { url: '', password: '' },
+      lists: JSON.parse(JSON.stringify(DEFAULT_LISTS)),
+      days: [newDay('DEŇ 0')],
+    }, extra || {});
+  }
+
+  // ---------- rich text (a small HTML subset, the same in every app) ----------
+  const ALLOWED = { B: 'b', STRONG: 'b', I: 'i', EM: 'i', U: 'u', BR: 'br', UL: 'ul', OL: 'ol', LI: 'li', P: 'div', DIV: 'div', A: 'a', SPAN: 'span', FONT: 'span', S: 's', STRIKE: 's', DEL: 's' };
+  const esc = (s) => String(s == null ? '' : s).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;');
+  const isRed = (el) => {
+    const c = ((el.getAttribute && (el.getAttribute('color') || '')) + ' ' + ((el.style && el.style.color) || '') + ' ' + (el.className || '')).toLowerCase();
+    return /\bred\b|#b01c1c|#c00|#f00|#ff0000|rgb\(\s*(1[5-9]\d|2\d\d)\s*,\s*([0-6]?\d)\s*,\s*([0-6]?\d)\s*\)|\br\b/.test(c);
+  };
+  // DOM based (browser). Node callers keep the stored HTML as it is.
+  function cleanHtml(html) {
+    if (typeof document === 'undefined') return S(html);
+    const tpl = document.createElement('template');
+    tpl.innerHTML = S(html);
+    const walk = (node) => {
+      let out = '';
+      for (const n of node.childNodes) {
+        if (n.nodeType === 3) { out += esc(n.nodeValue).replace(/ /g, ' '); continue; }
+        if (n.nodeType !== 1) continue;
+        const tag = ALLOWED[n.tagName];
+        const inner = walk(n);
+        if (!tag) { out += /^(SCRIPT|STYLE|META|TITLE|HEAD)$/.test(n.tagName) ? '' : inner; continue; }
+        if (tag === 'br') { out += '<br>'; continue; }
+        if (tag === 'a') { const h = n.getAttribute('href') || ''; out += /^(https?:|mailto:)/i.test(h) ? `<a href="${esc(h)}">${inner}</a>` : inner; continue; }
+        if (tag === 'span') { out += isRed(n) ? `<span class="r">${inner}</span>` : inner; continue; }
+        let wrapped = `<${tag}>${inner}</${tag}>`;
+        if (n.style && /bold|[6-9]00/.test(n.style.fontWeight || '') && tag !== 'b') wrapped = `<b>${wrapped}</b>`;
+        out += wrapped;
+      }
+      return out;
+    };
+    return walk(tpl.content).replace(/<div><\/div>/g, '<div><br></div>');
+  }
+  // HTML → plain text (Node and browser)
+  function htmlToText(html) {
+    return S(html).replace(/<br\s*\/?>/gi, '\n').replace(/<\/(div|p|li)>/gi, '\n').replace(/<li>/gi, '- ').replace(/<[^>]+>/g, '')
+      .replace(/&nbsp;/g, ' ').replace(/&lt;/g, '<').replace(/&gt;/g, '>').replace(/&quot;/g, '"').replace(/&amp;/g, '&').replace(/\n{3,}/g, '\n\n').trim();
+  }
+  // HTML → light markdown for Claude: **bold**, *italic*, !!red!!, ~~strike~~, "- " bullets
+  function htmlToMd(html) {
+    return S(html)
+      .replace(/<b>([\s\S]*?)<\/b>/gi, '**$1**').replace(/<i>([\s\S]*?)<\/i>/gi, '*$1*').replace(/<u>([\s\S]*?)<\/u>/gi, '$1')
+      .replace(/<s>([\s\S]*?)<\/s>/gi, '~~$1~~')
+      .replace(/<span class="r">([\s\S]*?)<\/span>/gi, '!!$1!!').replace(/<a href="([^"]*)">([\s\S]*?)<\/a>/gi, (m, h, t) => (htmlToText(t) === h ? h : `[${t}](${h})`))
+      .replace(/<br\s*\/?>/gi, '\n').replace(/<li>/gi, '- ').replace(/<\/(div|p|li)>/gi, '\n').replace(/<[^>]+>/g, '')
+      .replace(/&nbsp;/g, ' ').replace(/&lt;/g, '<').replace(/&gt;/g, '>').replace(/&quot;/g, '"').replace(/&amp;/g, '&')
+      .replace(/\*\*\s*\*\*/g, '').replace(/\n{3,}/g, '\n\n').trim();
+  }
+  function inlineMd(s) {
+    return esc(s)
+      .replace(/\[([^\]]+)\]\((https?:[^)\s]+)\)/g, '<a href="$2">$1</a>')
+      .replace(/(^|[\s(])(https?:\/\/[^\s<)]+)/g, '$1<a href="$2">$2</a>')
+      .replace(/\*\*\*([^*]+)\*\*\*/g, '<b><i>$1</i></b>').replace(/\*\*([^*]+)\*\*/g, '<b>$1</b>').replace(/(^|[^*])\*([^*\s][^*]*?)\*(?!\*)/g, '$1<i>$2</i>')
+      .replace(/!!([^!]+)!!/g, '<span class="r">$1</span>').replace(/~~([^~]+)~~/g, '<s>$1</s>');
+  }
+  function mdToHtml(md) {
+    const lines = S(md).replace(/\r/g, '').split('\n');
+    let out = '', inList = false;
+    for (const ln of lines) {
+      const m = /^\s*[-•*]\s+(.*)$/.exec(ln);
+      if (m && !/^\s*\*\*/.test(ln)) { if (!inList) { out += '<ul>'; inList = true; } out += `<li>${inlineMd(m[1])}</li>`; continue; }
+      if (inList) { out += '</ul>'; inList = false; }
+      out += ln.trim() ? `<div>${inlineMd(ln)}</div>` : '<div><br></div>';
+    }
+    if (inList) out += '</ul>';
+    return out.replace(/^(<div><br><\/div>)+|(<div><br><\/div>)+$/g, '');
+  }
+
+  // ---------- normalize (anything read from disk / paste / other app) ----------
+  function normMedia(x) {
+    if (!x || typeof x !== 'object') return null;
+    const kind = x.kind === 'link' ? 'link' : 'photo';
+    const o = { id: S(x.id) || rid('m'), kind, url: S(x.url, 2000), title: S(x.title, 300) };
+    if (kind === 'photo' && typeof x.thumb === 'string' && x.thumb.startsWith('data:image/')) o.thumb = x.thumb;
+    if (x.w) o.w = Number(x.w) || 0; if (x.h) o.h = Number(x.h) || 0;
+    return (o.url || o.thumb) ? o : null;
+  }
+  function normBlock(x) {
+    if (!x || typeof x !== 'object') return null;
+    const type = BLOCK_TYPES[x.type] ? x.type : 'scene';
+    const b = newBlock(type);
+    b.id = S(x.id, 64) || b.id; b.m = Number(x.m) || 0;
+    for (const k of ['title', 'time', 'location', 'goal', 'crew', 'color']) if (typeof x[k] === 'string') b[k] = x[k];
+    for (const k of ['text', 'notes']) b[k] = S(x[k]);
+    b.cams = strs(x.cams); b.sound = strs(x.sound); b.camCount = Math.max(0, Math.min(20, Number(x.camCount) || 0));
+    b.media = arr(x.media).map(normMedia).filter(Boolean);
+    if (type === 'split') b.crews = arr(x.crews).filter((c) => c && c.id).map((c) => ({ id: S(c.id, 4).toUpperCase(), who: S(c.who, 400), name: S(c.name, 60) }));
+    if (type === 'split' && !b.crews.length) b.crews = [{ id: 'A', who: '' }, { id: 'B', who: '' }];
+    if (type === 'tmz') b.tmz = { source: S((x.tmz || {}).source, 2000), dur: S((x.tmz || {}).dur, 20) };
+    if (x.status) b.status = S(x.status, 20);
+    if (Array.isArray(x.log)) b.log = x.log.filter((e) => e && e.tc).map((e) => ({ tc: S(e.tc, 11), label: S(e.label, 40), note: S(e.note, 4000), by: S(e.by, 40), day: S(e.day, 40) }));
+    if (x.prod) b.prod = S(x.prod);
+    return b;
+  }
+  function normalize(x) {
+    if (typeof x === 'string') x = JSON.parse(x);
+    if (!x || typeof x !== 'object') throw new Error('Súbor nie je scenár Rundown Companion.');
+    if (x.format && x.format !== FORMAT) throw new Error('Neznámy formát súboru: ' + x.format);
+    const p = newProject();
+    p.days = [];
+    p.id = S(x.id, 64) || p.id; p.m = Number(x.m) || 0; p.created = S(x.created) || p.created;
+    for (const k of ['show', 'title', 'tagline', 'watermark', 'logo', 'qr', 'intro', 'peopleNote']) if (typeof x[k] === 'string') p[k] = x[k];
+    if (Array.isArray(x.header)) p.header = x.header.filter((r) => r && typeof r.label === 'string').map((r) => ({ label: S(r.label, 80), value: S(r.value, 2000) }));
+    if (x.place) p.place = { title: S(x.place.title, 120) || 'KDE SME', text: S(x.place.text), photos: arr(x.place.photos).map(normMedia).filter(Boolean) };
+    p.people = arr(x.people).filter((q) => q && typeof q === 'object').map((q) => ({ id: S(q.id) || rid('p'), name: S(q.name, 80), age: S(String(q.age == null ? '' : q.age), 10),
+      role: S(q.role, 120), desc: S(q.desc), story: S(q.story, 400), photo: typeof q.photo === 'string' ? q.photo : '', absent: !!q.absent }));
+    if (x.nextcloud) p.nextcloud = { url: S(x.nextcloud.url, 500), password: S(x.nextcloud.password, 200) };
+    const l = x.lists || {};
+    p.lists = { cameras: l.cameras ? strs(l.cameras) : DEFAULT_LISTS.cameras.slice(), sound: l.sound ? strs(l.sound) : DEFAULT_LISTS.sound.slice(), locations: strs(l.locations) };
+    p.days = arr(x.days).map((d) => d && ({ id: S(d.id, 64) || rid('d'), label: S(d.label, 60), title: S(d.title, 300), date: S(d.date, 10), m: Number(d.m) || 0,
+      blocks: arr(d.blocks).map(normBlock).filter(Boolean) })).filter(Boolean);
+    if (!p.days.length) p.days.push(newDay('DEŇ 0'));
+    if (x.logger) p.logger = x.logger;
+    return p;
+  }
+  const serialize = (p) => JSON.stringify(p, null, 1);
+
+  // ---------- merge (same project edited on two devices; per block, newer wins) ----------
+  function merge(mine, theirs) {
+    if (!theirs || theirs.id !== mine.id) return mine;
+    const out = JSON.parse(JSON.stringify((theirs.m || 0) > (mine.m || 0) ? theirs : mine));
+    const other = out === mine ? theirs : mine;
+    const days = new Map(out.days.map((d) => [d.id, d]));
+    for (const od of other.days) {
+      const d = days.get(od.id);
+      if (!d) { out.days.push(JSON.parse(JSON.stringify(od))); continue; }
+      const blocks = new Map(d.blocks.map((b) => [b.id, b]));
+      od.blocks.forEach((ob, i) => {
+        const b = blocks.get(ob.id);
+        if (!b) d.blocks.splice(Math.min(i, d.blocks.length), 0, JSON.parse(JSON.stringify(ob)));
+        else if ((ob.m || 0) > (b.m || 0)) Object.assign(b, JSON.parse(JSON.stringify(ob)));
+      });
+    }
+    out.m = Math.max(mine.m || 0, theirs.m || 0);
+    return out;
+  }
+
+  // ---------- crew sections ----------
+  // For every block of a day: which split it belongs to (or null) and the crews defined there.
+  function crewMap(day) {
+    const map = new Map();
+    let split = null;
+    for (const b of day.blocks) {
+      if (b.type === 'split') { split = b; map.set(b.id, { split: b, inside: false }); continue; }
+      if (b.type === 'merge') { map.set(b.id, { split, inside: false, closes: true }); split = null; continue; }
+      map.set(b.id, { split, inside: !!split });
+    }
+    return map;
+  }
+  const crewLabel = (id) => 'ŠTÁB ' + id;
+
+  // technical summary like in the script: "CAM A+B · PTZ · ZVUK B"
+  function techSummary(b) {
+    const cams = b.cams || [];
+    const letters = cams.filter((c) => /^CAM [A-Z]$/.test(c)).map((c) => c.slice(4));
+    const others = cams.filter((c) => !/^CAM [A-Z]$/.test(c));
+    const parts = [];
+    if (b.camCount && !letters.length) parts.push(b.camCount + '× cam');
+    if (letters.length) parts.push((b.camCount && b.camCount !== letters.length ? b.camCount + '× ' : '') + 'CAM ' + letters.join('+'));
+    parts.push(...others);
+    const snd = b.sound || [];
+    const sl = snd.filter((s) => /^ZVUK [A-Z]$/.test(s)).map((s) => s.slice(5));
+    if (sl.length) parts.push('ZVUK ' + sl.join('+'));
+    parts.push(...snd.filter((s) => !/^ZVUK [A-Z]$/.test(s)));
+    return parts.join(' · ');
+  }
+
+  // ---------- checks (no network) ----------
+  function checks(p) {
+    const out = [];
+    const add = (level, msg, day, block) => out.push({ level, msg, day: day ? day.id : '', block: block ? block.id : '', where: [day && day.label, block && block.title].filter(Boolean).join(' › ') });
+    let prevDate = '';
+    for (const d of p.days) {
+      if (d.date && prevDate && d.date < prevDate) add('warn', `Dátum ${d.date} je skôr ako predchádzajúci deň (${prevDate}).`, d);
+      if (d.date) prevDate = d.date;
+      const map = crewMap(d);
+      let open = null, prevTime = '';
+      const titles = new Map();
+      const usage = new Map();   // split id → { cam → Set(crew) }
+      for (const b of d.blocks) {
+        const info = map.get(b.id);
+        if (b.type === 'split') {
+          if (open) add('warn', 'Nové delenie štábu bez predchádzajúceho zlúčenia.', d, b);
+          open = b; usage.set(b.id, { cams: new Map(), snd: new Map() });
+          const ids = b.crews.map((c) => c.id);
+          if (ids.length < 2) add('warn', 'Delenie štábu má menej ako dva štáby.', d, b);
+          if (new Set(ids).size !== ids.length) add('error', 'Dva štáby s rovnakým písmenom.', d, b);
+          const seen = new Map();
+          for (const c of b.crews) for (const who of c.who.split(/[,;+\n]| a /).map((s) => s.trim().toLowerCase()).filter((s) => s.length > 1 && !/cam|zvuk|rig|prenos|gopro|go pro|\d/.test(s))) {
+            if (seen.has(who) && seen.get(who) !== c.id) add('error', `„${who}“ je naraz v štábe ${seen.get(who)} aj ${c.id}.`, d, b);
+            seen.set(who, c.id);
+          }
+          if (b.crews.some((c) => !c.who.trim())) add('info', 'Pri delení štábu nie je napísané, kto je v ktorom štábe.', d, b);
+          continue;
+        }
+        if (b.type === 'merge') { if (!open) add('warn', 'Zlúčenie štábu bez delenia.', d, b); open = null; continue; }
+        if (b.type === 'band' || b.type === 'note') continue;
+        if (!b.title.trim()) add('info', 'Scéna nemá názov.', d, b);
+        const key = b.title.trim().toUpperCase();
+        if (key) { if (titles.has(key)) add('info', `Dve scény s rovnakým názvom „${b.title}“.`, d, b); titles.set(key, 1); }
+        if (info && info.inside) {
+          const ids = info.split.crews.map((c) => c.id);
+          if (!b.crew) add('warn', 'Scéna je počas delenia štábu, ale nemá určený štáb.', d, b);
+          else if (!ids.includes(b.crew)) add('error', `Štáb ${b.crew} nie je v delení štábu (${ids.join(', ')}).`, d, b);
+          else {
+            const u = usage.get(info.split.id);
+            for (const c of b.cams) { if (/^(PTZ|360°)$/.test(c)) continue; const s = u.cams.get(c) || new Set(); if (s.has(b.crew)) continue; s.add(b.crew); u.cams.set(c, s); if (s.size === 2) add('warn', `${c} je počas delenia štábu použitá v dvoch štáboch (${[...s].join(' aj ')}).`, d, b); }
+            for (const c of b.sound) { const s = u.snd.get(c) || new Set(); if (s.has(b.crew)) continue; s.add(b.crew); u.snd.set(c, s); if (s.size === 2) add('warn', `${c} je počas delenia štábu v dvoch štáboch (${[...s].join(' aj ')}).`, d, b); }
+          }
+        } else if (b.crew) add('warn', `Scéna má štáb ${b.crew}, ale nie je medzi delením a zlúčením štábu.`, d, b);
+        if (b.type === 'scene' && !b.location && p.lists.locations.length) add('info', 'Scéna nemá lokáciu.', d, b);
+        if (b.type === 'scene' && !b.cams.length && !b.camCount) add('info', 'Scéna nemá zakliknuté kamery.', d, b);
+        if (b.type === 'tmz' && !(b.tmz && b.tmz.source) && !b.media.length) add('info', 'TMZ nemá zdroj (súbor / odkaz na záznam).', d, b);
+        if (b.time) {
+          if (!/^\d{1,2}[:.]\d\d$/.test(b.time)) add('info', `Čas „${b.time}“ nie je v tvare HH:MM.`, d, b);
+          else { const t = b.time.replace('.', ':').padStart(5, '0'); if (prevTime && t < prevTime && !(info && info.inside)) add('warn', `Čas ${b.time} je skôr ako predchádzajúca scéna (${prevTime}).`, d, b); prevTime = t; }
+        }
+        const todo = (htmlToText(b.text + ' ' + b.notes + ' ' + b.title).match(/\b(DOPLNIŤ|OVERIŤ|DOPLNIT|OVERIT|TBD)\b|\?\?\?/g) || []);
+        if (todo.length) add('info', 'Treba doplniť / overiť: ' + [...new Set(todo)].join(', '), d, b);
+      }
+      if (open) add('warn', 'Delenie štábu nie je do konca dňa zlúčené.', d, open);
+    }
+    const absent = p.people.filter((q) => q.absent && q.name).map((q) => q.name.trim());
+    for (const name of absent) for (const d of p.days) for (const b of d.blocks) {
+      const t = htmlToText(b.text + ' ' + b.title);
+      if (new RegExp('(^|[^\\p{L}])' + name.replace(/[.*+?^${}()|[\]\\]/g, '\\$&') + '(?![\\p{L}])', 'u').test(t) && !/neúčink|nie je|nebude/i.test(t)) add('warn', `${name} je označený(á) ako NEÚČINKUJE, ale v scéne vystupuje.`, d, b);
+    }
+    return out;
+  }
+
+  // ---------- text format (for Claude, without the API) ----------
+  const KEY = {
+    'lokacia': 'location', 'lokácia': 'location', 'miesto': 'location', 'kamery': 'cams', 'kamera': 'cams', 'zvuk': 'sound',
+    'stab': 'crew', 'štáb': 'crew', 'cas': 'time', 'čas': 'time', 'ciel': 'goal', 'cieľ': 'goal', 'pocet kamier': 'camCount', 'počet kamier': 'camCount',
+    'zdroj': 'source', 'dlzka': 'dur', 'dĺžka': 'dur', 'fotky': 'photos', 'foto': 'photos', 'odkazy': 'links', 'odkaz': 'links', 'farba': 'color',
+  };
+  const TYPE_OF = { 'scena': 'scene', 'scéna': 'scene', 'tmz': 'tmz', 'delenie stabu': 'split', 'delenie štábu': 'split', 'zlucenie stabu': 'merge', 'zlúčenie štábu': 'merge', 'pas': 'band', 'pás': 'band', 'poznamka': 'note', 'poznámka': 'note' };
+  const fold = (s) => S(s).toLowerCase().normalize('NFD').replace(/[̀-ͯ]/g, '');
+  const FOLD_KEY = {}; for (const k in KEY) FOLD_KEY[fold(k)] = KEY[k];
+  const FOLD_TYPE = {}; for (const k in TYPE_OF) FOLD_TYPE[fold(k)] = TYPE_OF[k];
+
+  function toText(p, opts) {
+    opts = opts || {};
+    const L = [];
+    L.push('=== RUNDOWN COMPANION ===');
+    L.push(`RELÁCIA: ${p.show}`); L.push(`NÁZOV: ${p.title}`); if (p.tagline) L.push(`PODTITUL: ${p.tagline}`);
+    for (const r of p.header) if (r.value) L.push(`@${r.label}: ${htmlToText(r.value).replace(/\n/g, ' / ')}`);
+    L.push(`KAMERY: ${p.lists.cameras.join(', ')}`); L.push(`ZVUK: ${p.lists.sound.join(', ')}`);
+    if (p.lists.locations.length) L.push(`LOKÁCIE: ${p.lists.locations.join(' | ')}`);
+    if (p.intro) { L.push('', 'ÚVOD:', htmlToMd(p.intro)); }
+    if (p.people.length) {
+      L.push('', 'POSTAVY:');
+      for (const q of p.people) L.push(`- ${q.name}${q.age ? ' (' + q.age + ')' : ''}${q.role ? ' – ' + q.role : ''}${q.absent ? ' – NEÚČINKUJE' : ''}${q.desc ? ': ' + htmlToText(q.desc).replace(/\n+/g, ' ') : ''}`);
+    }
+    if (p.peopleNote) L.push('', 'ĎALŠIE POSTAVY:', htmlToMd(p.peopleNote));
+    for (const d of p.days) {
+      if (opts.day && opts.day !== d.id) continue;
+      L.push('', `# ${d.label}${d.title ? ' – ' + d.title : ''}${d.date ? ' | ' + d.date : ''}`);
+      for (const b of d.blocks) {
+        L.push('', `## ${BLOCK_TYPES[b.type].short}${b.type === 'split' || b.type === 'merge' ? '' : ': ' + b.title} {${b.id}}`);
+        if (b.type === 'split') { for (const c of b.crews) L.push(`${c.id}: ${c.who}`); if (b.text) L.push(htmlToMd(b.text)); continue; }
+        if (b.type === 'merge') { if (b.text) L.push(htmlToMd(b.text)); continue; }
+        if (b.type === 'band') { if (b.color && b.color !== 'red') L.push(`farba: ${b.color}`); continue; }
+        if (b.time) L.push(`čas: ${b.time}`);
+        if (b.crew) L.push(`štáb: ${b.crew}`);
+        if (b.location) L.push(`lokácia: ${b.location}`);
+        if (b.camCount) L.push(`počet kamier: ${b.camCount}`);
+        if (b.cams.length) L.push(`kamery: ${b.cams.join(', ')}`);
+        if (b.sound.length) L.push(`zvuk: ${b.sound.join(', ')}`);
+        if (b.tmz && b.tmz.source) L.push(`zdroj: ${b.tmz.source}`);
+        if (b.tmz && b.tmz.dur) L.push(`dĺžka: ${b.tmz.dur}`);
+        if (b.goal) L.push(`cieľ: ${b.goal}`);
+        const photos = b.media.filter((x) => x.kind === 'photo' && x.url), links = b.media.filter((x) => x.kind === 'link');
+        if (photos.length) L.push(`fotky: ${photos.map((x) => x.url).join(' ')}`);
+        if (links.length) L.push(`odkazy: ${links.map((x) => (x.title && x.title !== x.url ? `[${x.title}](${x.url})` : x.url)).join(' ')}`);
+        if (b.text) L.push('text:', htmlToMd(b.text));
+        if (b.notes) L.push('poznámky:', htmlToMd(b.notes));
+        if (opts.logs && b.log && b.log.length) { L.push('z výroby:'); for (const e of b.log) L.push(`- ${e.tc}${e.label ? ' ' + e.label : ''}${e.note ? ' – ' + e.note : ''}`); }
+      }
+    }
+    return L.join('\n') + '\n';
+  }
+
+  // Parse the text format. Days that appear in the text replace the blocks of the same day (matched by label);
+  // blocks with a known {id} keep their photos, logs and anything the text does not mention.
+  function fromText(text, base) {
+    const p = base ? JSON.parse(JSON.stringify(base)) : newProject();
+    const lines = S(text).replace(/\r/g, '').split('\n');
+    const known = new Map();
+    for (const d of p.days) for (const b of d.blocks) known.set(b.id, b);
+    let day = null, block = null, section = null, buf = [], head = true;
+    const touchedDays = new Map();
+    const flush = () => {
+      if (!section) return;
+      const md = buf.join('\n').replace(/^\n+|\n+$/g, '');
+      if (section === 'intro') p.intro = mdToHtml(md);
+      else if (section === 'peopleNote') p.peopleNote = mdToHtml(md);
+      else if (block && (section === 'text' || section === 'notes')) block[section] = mdToHtml(md);
+      buf = []; section = null;
+    };
+    const startDay = (label, title, date) => {
+      flush(); block = null;
+      const f = fold(label);
+      let d = p.days.find((x) => fold(x.label) === f);
+      if (!d) { d = newDay(label); p.days.push(d); }
+      if (title) d.title = title; if (date) d.date = date;
+      d.m = now();
+      touchedDays.set(d.id, []);
+      day = d;
+    };
+    for (let i = 0; i < lines.length; i++) {
+      const ln = lines[i];
+      let m;
+      if (/^===\s*RUNDOWN/i.test(ln)) continue;
+      if ((m = /^#\s+([^#].*)$/.exec(ln))) {
+        head = false;
+        let [lt, date] = m[1].split(/\s+\|\s+/);
+        const dm = /(\d{4}-\d\d-\d\d)/.exec(date || '');
+        const parts = lt.split(/\s+[–-]\s+/);
+        startDay(parts[0].trim(), parts.slice(1).join(' – ').trim(), dm ? dm[1] : '');
+        continue;
+      }
+      if ((m = /^##\s+(.*)$/.exec(ln))) {
+        head = false; flush();
+        if (!day) startDay('DEŇ 1', '', '');
+        let rest = m[1].trim(), id = '';
+        const im = /\s*\{([\w-]+)\}\s*$/.exec(rest); if (im) { id = im[1]; rest = rest.slice(0, im.index).trim(); }
+        let type = 'scene', title = rest;
+        const tm = /^([^:]+?)\s*:\s*(.*)$/.exec(rest);
+        if (tm && FOLD_TYPE[fold(tm[1])]) { type = FOLD_TYPE[fold(tm[1])]; title = tm[2]; }
+        else if (FOLD_TYPE[fold(rest)]) { type = FOLD_TYPE[fold(rest)]; title = ''; }
+        const old = id && known.get(id);
+        block = old && old.type === type ? old : newBlock(type, id && !known.has(id) ? { id } : {});
+        if (title || !old) block.title = title || block.title;
+        if (type === 'split' && old) block.crews = [];
+        if (type === 'split' && !old) block.crews = [];
+        block.m = now();
+        touchedDays.get(day.id).push(block);
+        section = null;
+        continue;
+      }
+      if (head) {
+        if ((m = /^(RELÁCIA|RELACIA|NÁZOV|NAZOV|PODTITUL)\s*:\s*(.*)$/i.exec(ln))) { const k = fold(m[1]); if (k === 'relacia') p.show = m[2].trim(); else if (k === 'nazov') p.title = m[2].trim(); else p.tagline = m[2].trim(); continue; }
+        if ((m = /^@([^:]+):\s*(.*)$/.exec(ln))) { flush(); const lab = m[1].trim(); const r = p.header.find((x) => fold(x.label) === fold(lab)); if (r) r.value = m[2].trim(); else p.header.push({ label: lab, value: m[2].trim() }); continue; }
+        if ((m = /^(KAMERY|ZVUK|LOKÁCIE|LOKACIE)\s*:\s*(.*)$/i.exec(ln)) && !section) { const v = m[2].split(m[1].toUpperCase().startsWith('LOK') ? '|' : ',').map((s) => s.trim()).filter(Boolean); const k = fold(m[1]); if (k === 'kamery') p.lists.cameras = v; else if (k === 'zvuk') p.lists.sound = v; else p.lists.locations = v; continue; }
+        if (/^(ÚVOD|UVOD)\s*:\s*$/i.test(ln)) { flush(); section = 'intro'; continue; }
+        if (/^(ĎALŠIE POSTAVY|DALSIE POSTAVY)\s*:\s*$/i.test(ln)) { flush(); section = 'peopleNote'; continue; }
+        if (/^POSTAVY\s*:\s*$/i.test(ln)) { flush(); section = 'people'; continue; }
+        if (section === 'people') {
+          const pm = /^\s*-\s*([^(–:-]+?)\s*(?:\((\d+\??)\))?\s*(?:[–-]\s*([^:]*?))?\s*(?::\s*(.*))?$/.exec(ln);
+          if (pm) {
+            const name = pm[1].trim(); let q = p.people.find((x) => fold(x.name) === fold(name));
+            if (!q) { q = { id: rid('p'), name, age: '', role: '', desc: '', story: '', photo: '', absent: false }; p.people.push(q); }
+            if (pm[2]) q.age = pm[2]; let role = (pm[3] || '').trim();
+            if (/NEÚČINKUJE/i.test(role) || /NEÚČINKUJE/i.test(ln)) { q.absent = true; role = role.replace(/[–-]?\s*NEÚČINKUJE/i, '').trim(); }
+            if (role) q.role = role; if (pm[4]) q.desc = esc(pm[4].trim());
+          }
+          continue;
+        }
+        if (section) { buf.push(ln); continue; }
+        continue;
+      }
+      if (!block) continue;
+      if (block.type === 'split' && (m = /^\s*([A-D])\s*:\s*(.*)$/.exec(ln)) && !section) { block.crews.push({ id: m[1], who: m[2].trim() }); continue; }
+      if ((m = /^(text|poznámky|poznamky|z výroby|z vyroby)\s*:\s*(.*)$/i.exec(ln))) {
+        flush(); const k = fold(m[1]);
+        section = k === 'text' ? 'text' : k.startsWith('pozn') ? 'notes' : 'log';
+        if (m[2].trim() && section !== 'log') buf.push(m[2]);
+        continue;
+      }
+      if (section === 'log') continue;      // logs come from Timecode Logger only
+      if (!section && (m = /^([\p{L} ]{2,14})\s*:\s*(.*)$/u.exec(ln)) && FOLD_KEY[fold(m[1].trim())]) {
+        const k = FOLD_KEY[fold(m[1].trim())], v = m[2].trim();
+        if (k === 'cams' || k === 'sound') block[k] = v.split(/\s*[,+]\s*/).map((s) => s.trim().toUpperCase()).filter(Boolean);
+        else if (k === 'camCount') block.camCount = parseInt(v, 10) || 0;
+        else if (k === 'crew') block.crew = v.replace(/^(ŠTÁB|STAB)\s*/i, '').trim().toUpperCase().slice(0, 1);
+        else if (k === 'source' || k === 'dur') { block.tmz = block.tmz || { source: '', dur: '' }; block.tmz[k] = v; }
+        else if (k === 'photos' || k === 'links') {
+          const urls = [...v.matchAll(/\[([^\]]+)\]\((https?:[^)\s]+)\)|(https?:\/\/\S+)/g)].map((x) => ({ title: x[1] || '', url: x[2] || x[3] }));
+          for (const u of urls) if (!block.media.some((x) => x.url === u.url)) block.media.push({ id: rid('m'), kind: k === 'photos' ? 'photo' : 'link', url: u.url, title: u.title });
+        } else block[k] = v;
+        if (k === 'location' && v && !p.lists.locations.includes(v)) p.lists.locations.push(v);
+        continue;
+      }
+      if (!section) { section = block.type === 'split' || block.type === 'merge' || block.type === 'note' ? 'text' : 'text'; }
+      buf.push(ln);
+    }
+    flush();
+    for (const [dayId, blocks] of touchedDays) { const d = p.days.find((x) => x.id === dayId); d.blocks = blocks; }
+    p.m = now();
+    return { project: p, days: touchedDays.size, blocks: [...touchedDays.values()].reduce((a, b) => a + b.length, 0) };
+  }
+
+  // file name: <SHOW>_<Title>_YYYYMMDD_HHMM (without diacritics), e.g. NANOZE_Penzion_Carlos_20261205_1548
+  function fileBase(p, date) {
+    const plain = (s) => S(s).normalize('NFD').replace(/[̀-ͯ]/g, '').replace(/[^A-Za-z0-9 ]+/g, ' ').trim();
+    const show = plain(p.show).replace(/\s+/g, '').toUpperCase() || 'RUNDOWN';
+    const title = plain(p.title).toLowerCase().split(/\s+/).filter(Boolean).map((w) => w[0].toUpperCase() + w.slice(1)).join('_') || 'Scenar';
+    const d = date || new Date();
+    const pad = (n) => String(n).padStart(2, '0');
+    return `${show}_${title}_${d.getFullYear()}${pad(d.getMonth() + 1)}${pad(d.getDate())}_${pad(d.getHours())}${pad(d.getMinutes())}`;
+  }
+
+  const SK_DAYS = ['nedeľa', 'pondelok', 'utorok', 'streda', 'štvrtok', 'piatok', 'sobota'];
+  function fmtDate(iso) {
+    const m = /^(\d{4})-(\d\d)-(\d\d)$/.exec(iso || '');
+    if (!m) return '';
+    const d = new Date(Number(m[1]), Number(m[2]) - 1, Number(m[3]));
+    return `${SK_DAYS[d.getDay()]} ${Number(m[3])}. ${Number(m[2])}. ${m[1]}`;
+  }
+
+  return { FORMAT, VERSION, BLOCK_TYPES, CREW_COLORS, DEFAULT_LISTS, rid, esc, newBlock, newDay, newProject, normalize, serialize, merge, crewMap, crewLabel,
+    techSummary, checks, toText, fromText, cleanHtml, htmlToText, htmlToMd, mdToHtml, fileBase, fmtDate };
+});

@@ -118,6 +118,9 @@ function buildMenu() {
         { label: 'Premenovať / dátum…', click: () => send('rename') },
         { label: 'Importovať TXT do tohto dňa…', accelerator: 'CmdOrCtrl+I', click: () => send('importTxt') },
         { type: 'separator' },
+        { label: 'Natiahnuť scenár (Rundown Companion)…', accelerator: 'CmdOrCtrl+Shift+O', click: () => send('rundownOpen') },
+        { label: 'Uložiť scenár s logmi z výroby…', click: () => send('rundownSave') },
+        { type: 'separator' },
         { label: 'Uložiť teraz (ukladá sa aj samo)', accelerator: 'CmdOrCtrl+S', click: () => send('save') },
         { type: 'separator' },
         { label: 'Exportovať tento deň', submenu: [
@@ -367,6 +370,33 @@ ipcMain.handle('import-txt', async () => {
   }
   return { ok: true, files };
 });
+// Rundown Companion scenario (.rundown, JSON) – default folder = iCloud Drive › Rundown Companion
+const rundownDir = () => { const ic = path.join(os.homedir(), 'Library', 'Mobile Documents', 'com~apple~CloudDocs', 'Rundown Companion'); return fs.existsSync(ic) ? ic : app.getPath('documents'); };
+ipcMain.handle('rundown-open', async () => {
+  const r = process.env.TCL_RUNDOWN_OPEN ? { filePaths: [process.env.TCL_RUNDOWN_OPEN] }   // tests: no dialog
+    : await dialog.showOpenDialog(win, { title: 'Natiahnuť scenár z Rundown Companion', defaultPath: rundownDir(), properties: ['openFile'], filters: [{ name: 'Scenár (.rundown)', extensions: ['rundown', 'json'] }] });
+  if (r.canceled || !r.filePaths.length) return { ok: false };
+  try { return { ok: true, path: r.filePaths[0], text: fs.readFileSync(r.filePaths[0], 'utf8') }; } catch (err) { return { ok: false, error: err.message }; }
+});
+ipcMain.handle('rundown-save', async (_e, { text, defaultPath, name }) => {
+  const r = process.env.TCL_RUNDOWN_SAVE ? { filePath: process.env.TCL_RUNDOWN_SAVE } : await dialog.showSaveDialog(win, { title: 'Uložiť scenár s logmi', defaultPath: defaultPath || path.join(rundownDir(), name || 'scenar.rundown'), filters: [{ name: 'Scenár (.rundown)', extensions: ['rundown'] }] });
+  if (r.canceled || !r.filePath) return { ok: false };
+  try { fs.writeFileSync(r.filePath + '.tmp', text); if (fs.existsSync(r.filePath)) fs.copyFileSync(r.filePath, r.filePath + '.bak'); fs.renameSync(r.filePath + '.tmp', r.filePath); return { ok: true, path: r.filePath }; }
+  catch (err) { return { ok: false, error: err.message }; }
+});
+// the scenario file changed (edited in Rundown Companion, synced by iCloud) → the scene panel updates
+let rundownWatched = '';
+ipcMain.handle('rundown-watch', (_e, { path: f }) => {
+  if (rundownWatched) { fs.unwatchFile(rundownWatched); rundownWatched = ''; }
+  if (!f || !fs.existsSync(f)) return false;
+  rundownWatched = f;
+  fs.watchFile(f, { interval: 2000 }, (cur, prev) => {
+    if (cur.mtimeMs === prev.mtimeMs || !win || win.isDestroyed()) return;
+    try { win.webContents.send('rundown-changed', { path: f, text: fs.readFileSync(f, 'utf8') }); } catch (_) {}
+  });
+  return true;
+});
+ipcMain.handle('rundown-url', (_e, { url: u }) => { if (/^(https?|mailto):/i.test(String(u))) shell.openExternal(String(u)); });
 ipcMain.handle('export-many', async (_e, { files, title }) => {
   const r = await dialog.showOpenDialog(win, { title: title || 'Vyberte priečinok', properties: ['openDirectory', 'createDirectory'], buttonLabel: 'Exportovať sem' });
   if (r.canceled || !r.filePaths.length) return { ok: false };

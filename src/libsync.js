@@ -13,7 +13,7 @@
 })(typeof self !== 'undefined' ? self : this, function () {
   const now = () => Date.now();
   const H = (a) => JSON.stringify(a);
-  const entryHash = (e) => H([e.tc, e.label || '', e.note || '', e.src || '', e.by || '']);
+  const entryHash = (e) => H([e.tc, e.label || '', e.note || '', e.src || '', e.by || '', e.scene || '']);
 
   // Give `m` to everything that changed since the last call (cache = Map kept by the caller).
   // initOnly: just remember the current state (library opened) – nothing is stamped.
@@ -51,7 +51,7 @@
         let dayNeeded = newer(d.m);
         for (const e of d.entries || []) {
           if (newer(e.m)) {
-            out.entries.push({ seq: q.id, day: d.id, uid: e.uid, tc: e.tc, label: e.label || '', note: e.note || '', src: e.src || '', by: e.by || '', m: e.m || 0 });
+            out.entries.push({ seq: q.id, day: d.id, uid: e.uid, tc: e.tc, label: e.label || '', note: e.note || '', src: e.src || '', by: e.by || '', ...(e.scene ? { scene: e.scene } : {}), m: e.m || 0 });
             dayNeeded = true;
           }
         }
@@ -114,6 +114,7 @@
       const e = { uid: x.uid.slice(0, 64), tc: str(x.tc, 11), label: str(x.label, 40), note: str(x.note, 4000), m };
       if (x.src) e.src = str(x.src, 20);
       if (x.by) e.by = str(x.by, 40);
+      if (x.scene) e.scene = str(x.scene, 64);          // Rundown Companion scene id
       const i = d.entries.findIndex((y) => y.uid === x.uid);
       if (i < 0) { d.entries.push(e); touched.add(d.id); }
       else if ((d.entries[i].m || 0) < m) { d.entries[i] = { ...d.entries[i], ...e }; touched.add(d.id); }

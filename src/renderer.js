@@ -311,6 +311,7 @@ function logTc(label, srcBtn, fromOtherWindow) {
   if (!lib) { showWelcome(); status('Najprv vytvorte alebo otvorte knižnicu.'); return; }
   if (typeof label !== 'string') label = '';
   const e = { id: nextId++, uid: newUid(), tc, label, note: '' };
+  const sc = window.rdCurrentScene && window.rdCurrentScene(); if (sc) e.scene = sc;   // Rundown Companion scene
   entries.push(e);
   activeUid = e.uid;
   setDirty(true);
@@ -326,7 +327,7 @@ function logTc(label, srcBtn, fromOtherWindow) {
 }
 
 // ---------- Project I/O ----------
-const serEntries = (list) => list.map(({ uid, tc, label, note, src, by, m }) => ({ uid, tc, label: label || '', note: note || '', ...(src ? { src } : {}), ...(by ? { by } : {}), ...(m ? { m } : {}) }));
+const serEntries = (list) => list.map(({ uid, tc, label, note, src, by, m, scene }) => ({ uid, tc, label: label || '', note: note || '', ...(src ? { src } : {}), ...(by ? { by } : {}), ...(scene ? { scene } : {}), ...(m ? { m } : {}) }));
 // write the working copy of the current day back into the library
 function stashDay() {
   const d = curDay(); if (!d) return;
@@ -519,7 +520,7 @@ const exportPremiere = () => exportMarkers('premiere');
 const exportResolve = () => exportMarkers('resolve');
 
 // ---------- Library: create / open / switch ----------
-const mapEntries = (list) => (list || []).map((e) => ({ id: nextId++, uid: e.uid || newUid(), src: e.src, by: e.by || '', tc: framesToTc(parseTcLoose(e.tc) ?? 0), label: e.label || '', note: e.note || '', ...(e.m ? { m: e.m } : {}) }));
+const mapEntries = (list) => (list || []).map((e) => ({ id: nextId++, uid: e.uid || newUid(), src: e.src, by: e.by || '', tc: framesToTc(parseTcLoose(e.tc) ?? 0), label: e.label || '', note: e.note || '', ...(e.scene ? { scene: e.scene } : {}), ...(e.m ? { m: e.m } : {}) }));
 const mapTranscript = (list) => (list || []).filter((t) => parseTcLoose(t.tc) !== null).map((t) => ({ id: aiNextId++, f: parseTcLoose(t.tc), tc: framesToTc(parseTcLoose(t.tc)), text: t.text || '' }));
 const mapSuggestions = (list) => (list || []).filter((x) => parseTcLoose(x.tc) !== null).map((x) => ({ id: aiNextId++, f: parseTcLoose(x.tc), tc: framesToTc(parseTcLoose(x.tc)), kind: x.kind || 'iné', note: x.note || '', state: x.state || 'new' }));
 function nextDayLabel(q) {
@@ -1329,6 +1330,7 @@ function applyRemoteOps(ops) {
       const f = pl.on ? currentFrames() : parseTc(op.tc);
       if (f === null) continue;
       const e = { id: nextId++, uid: op.uid, src: 'phone', by: op.by || '', tc: framesToTc(f), label: op.label || '', note: op.note || '' };
+      const sc = window.rdCurrentScene && window.rdCurrentScene(); if (sc) e.scene = sc;
       // keep table in timecode order around the insertion point (offline notes may arrive late)
       let idx = entries.length;
       while (idx > 0 && (parseTc(entries[idx - 1].tc) ?? 0) > f) idx--;
