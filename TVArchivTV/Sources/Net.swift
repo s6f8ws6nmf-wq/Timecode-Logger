@@ -20,6 +20,7 @@ enum Net {
     enum NetError: LocalizedError {
         case http(Int)
         case blocked
+        case cloudflare
         case badURL
 
         var errorDescription: String? {
@@ -27,6 +28,7 @@ enum Net {
             case .http(let code): return trf("Server vrátil chybu %d.", code)
             case .blocked: return tr("Stránka dočasne odmietla pripojenie. Skúste to o chvíľu znova.")
             case .badURL: return tr("Neplatná adresa.")
+            case .cloudflare: return tr("tv-archiv.sk teraz chráni stránku pred aplikáciami (Cloudflare) a obsah z nej sa nedá načítať. Live, webkamery a obľúbené fungujú ďalej.")
             }
         }
     }
@@ -42,15 +44,33 @@ enum Net {
             ?? URL(string: t.addingPercentEncoding(withAllowedCharacters: .urlPathAllowed) ?? t, relativeTo: relativeTo)?.absoluteURL
     }
 
+    /// Kedy naposledy tv-archiv.sk vrátil ochranu Cloudflare – ďalších 10 minút ho zbytočne nezaťažujeme.
+    nonisolated(unsafe) static var archiveBlockedAt: Date?
+
+    static var archiveBlocked: Bool {
+        guard let t = archiveBlockedAt else { return false }
+        return Date().timeIntervalSince(t) < 600
+    }
+
     static func data(_ url: URL, referer: String? = nil, headers: [String: String] = [:]) async throws -> Data {
+        let isArchive = url.host?.hasSuffix("tv-archiv.sk") == true
+        if isArchive && archiveBlocked && !url.path.hasPrefix("/images") { throw NetError.cloudflare }
         var req = URLRequest(url: url)
         if let referer { req.setValue(referer, forHTTPHeaderField: "Referer") }
         headers.forEach { req.setValue($1, forHTTPHeaderField: $0) }
         let (data, resp) = try await session.data(for: req)
         if let http = resp as? HTTPURLResponse, !(200..<300).contains(http.statusCode) {
+            if http.statusCode == 403 || http.statusCode == 503 {
+                let body = String(decoding: data.prefix(4000), as: UTF8.self)
+                if body.contains("Just a moment") || body.contains("challenge-platform") || http.value(forHTTPHeaderField: "cf-mitigated") != nil {
+                    if isArchive { archiveBlockedAt = Date() }
+                    throw NetError.cloudflare
+                }
+            }
             if http.statusCode == 403 || http.statusCode == 466 { throw NetError.blocked }
             throw NetError.http(http.statusCode)
         }
+        if isArchive { archiveBlockedAt = nil }
         return data
     }
 
@@ -79,8 +99,13 @@ enum Net {
         req.httpBody = fields.map { k, v in
             "\(k)=\(v.addingPercentEncoding(withAllowedCharacters: allowed) ?? v)"
         }.joined(separator: "&").data(using: .utf8)
+        if archiveBlocked { throw NetError.cloudflare }
         let (data, resp) = try await session.data(for: req)
         if let http = resp as? HTTPURLResponse, !(200..<300).contains(http.statusCode) {
+            if http.statusCode == 403 || http.statusCode == 503 {
+                archiveBlockedAt = Date()
+                throw NetError.cloudflare
+            }
             throw NetError.http(http.statusCode)
         }
         return data

@@ -32,7 +32,7 @@ final class Availability: ObservableObject {
     func isVerified(_ item: VideoItem) -> Bool { status[item.path] == true }
 
     func check(_ item: VideoItem) {
-        guard item.source.playable, status[item.path] == nil, !checking.contains(item.path) else { return }
+        guard !Net.archiveBlocked, item.source.playable, status[item.path] == nil, !checking.contains(item.path) else { return }
         checking.insert(item.path)
         queue.append(item.path)
         pump()
@@ -44,6 +44,9 @@ final class Availability: ObservableObject {
             running += 1
             Task {
                 let ok = await Resolver.verify(path: path)
+                if !ok && Net.archiveBlocked {
+                    self.checking.remove(path); self.running -= 1; self.pump(); return
+                }
                 self.status[path] = ok
                 self.stamps[path] = Date().timeIntervalSince1970
                 self.checking.remove(path)
@@ -92,7 +95,7 @@ final class Availability: ObservableObject {
 
     /// Na pozadí zistí, či má relácia videá (vyhľadávanie stránky vracia pri názve ikonku prehrávania).
     func probe(_ show: ShowCard) {
-        guard show.hasVideo == nil, !show.isVideo, !probedShows.contains(show.path),
+        guard !Net.archiveBlocked, show.hasVideo == nil, !show.isVideo, !probedShows.contains(show.path),
               !probeQueue.contains(where: { $0.path == show.path }) else { return }
         probeQueue.append(show)
         pumpProbes()
@@ -105,8 +108,8 @@ final class Availability: ObservableObject {
             Task {
                 if let r = try? await Site.search(show.title) {
                     self.remember(r.shows)
+                    self.probedShows.insert(show.path)
                 }
-                self.probedShows.insert(show.path)
                 UserDefaults.standard.set(Array(self.probedShows), forKey: "probedShows.v1")
                 self.probing -= 1
                 self.pumpProbes()

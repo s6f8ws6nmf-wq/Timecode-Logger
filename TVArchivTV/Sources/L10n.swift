@@ -136,6 +136,8 @@ enum L10n {
             "This video is on YouTube. Please install the YouTube app on Apple TV (video ID: %@).",
         "Len s predplatným": "Subscription only",
         "Bez videí": "No videos",
+        "tv-archiv.sk teraz chráni stránku pred aplikáciami (Cloudflare) a obsah z nej sa nedá načítať. Live, webkamery a obľúbené fungujú ďalej.":
+            "tv-archiv.sk now protects the site against apps (Cloudflare), so its content cannot be loaded. Live, webcams and favorites keep working.",
         "Celá relácia / celý diel": "Full show / full episode",
         "Video na YouTube": "YouTube video",
         "Bonus": "Bonus",

@@ -171,7 +171,9 @@ struct HomeView: View {
             VStack(alignment: .leading, spacing: 30) {
                 switch state {
                 case .loading: LoadingView().frame(height: 700)
-                case .failed(let msg): ErrorView(message: msg) { Task { await load() } }.padding(80)
+                case .failed(let msg):
+                    ErrorView(message: msg) { Task { await load() } }.padding(80)
+                    personalShelves
                 case .loaded(let feed):
                     if !feed.hero.isEmpty { HeroCarousel(items: feed.hero) }
                     let unfinished = library.history.filter { !$0.finished }
@@ -210,6 +212,21 @@ struct HomeView: View {
             .padding(.bottom, 80)
         }
         .task { if case .loading = state { await load() } }
+    }
+
+    /// Rozpozerané a obľúbené webkamery – fungujú aj keď tv-archiv.sk nie je dostupný.
+    @ViewBuilder private var personalShelves: some View {
+        let unfinished = library.history.filter { !$0.finished }
+        if !unfinished.isEmpty {
+            ShelfRow(title: tr("Pokračovať v pozeraní")) {
+                ForEach(unfinished.prefix(20)) { VideoTile(item: $0.item) }
+            }
+        }
+        if !library.favoriteCams.isEmpty {
+            ShelfRow(title: tr("Obľúbené webkamery")) {
+                ForEach(library.favoriteCams) { WebcamTile(cam: $0) }
+            }
+        }
     }
 
     private func load() async {
