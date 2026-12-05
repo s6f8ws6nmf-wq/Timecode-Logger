@@ -1,6 +1,6 @@
 {
-  "version": "1.25.0",
-  "notes": "• iPhone sa pripojí bez QR kódu: v rovnakej Wi‑Fi nájde Mac sám (na Macu kliknete Povoliť)\n• Z inej siete: okno iPhone › Zobraziť kód na pripojenie – 6-miestny kód zadáte v iPhone",
+  "version": "1.25.1",
+  "notes": "• iPhone môže zmeniť snímkovú frekvenciu knižnice (PAL, NTSC, …)",
   "zip": {
     "x64": "https://media.githubusercontent.com/media/s6f8ws6nmf-wq/Timecode-Logger/main/download/Timecode-Logger-Intel.zip",
     "arm64": "https://media.githubusercontent.com/media/s6f8ws6nmf-wq/Timecode-Logger/main/download/Timecode-Logger-AppleSilicon.zip"
