@@ -42,7 +42,8 @@
   .pdesc .p b.n{display:block}
   .pdesc .abs b.n,.pdesc .abs .d{text-decoration:line-through}
   .pnote{border:1px solid #dfe2e7;border-top:0;padding:6px 8px;font-size:9pt}
-  .day{break-before:page;margin-top:6px;padding:0 1px}
+  .day{break-before:page;page-break-before:always;margin-top:6px;padding:0 1px}
+  .day:first-child{break-before:auto;page-break-before:auto}
   .day td{border:1px solid #cfd3da}
   .dh td{background:#3B4D6B;color:#fff;padding:4px 6px}
   .dh .l{font-size:17pt;font-weight:bold}
