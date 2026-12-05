@@ -363,7 +363,7 @@
       if (!d) { d = newDay(label); p.days.push(d); }
       if (title) d.title = title; if (date) d.date = date;
       d.m = now();
-      touchedDays.set(d.id, []);
+      if (!touchedDays.has(d.id)) touchedDays.set(d.id, []);   // the same day again later in the text continues it
       day = d;
     };
     for (let i = 0; i < lines.length; i++) {
@@ -449,7 +449,7 @@
     return { project: p, days: touchedDays.size, blocks: [...touchedDays.values()].reduce((a, b) => a + b.length, 0) };
   }
 
-  // file name: <SHOW>_<Title>_YYYYMMDD_HHMM (without diacritics), e.g. NANOZE_Penzion_Carlos_20261205_1548
+  // file name: <SHOW>_<Title>_YYYYMMDD_HHMM (without diacritics), e.g. NANOZE_Penzion_Pod_Lesom_20261205_1548
   function fileBase(p, date) {
     const plain = (s) => S(s).normalize('NFD').replace(/[̀-ͯ]/g, '').replace(/[^A-Za-z0-9 ]+/g, ' ').trim();
     const show = plain(p.show).replace(/\s+/g, '').toUpperCase() || 'RUNDOWN';

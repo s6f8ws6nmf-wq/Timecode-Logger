@@ -44,7 +44,7 @@ v Linuxe (Electron pod xvfb, Chromium/Playwright), Swift sa skompiluje až v Git
   monochromatické SVG ikony (iOS: SF Symbols).
 - Texty po slovensky, správna diakritika a úvodzovky „…“. Dátumy `27. 11. 2026`, dni po slovensky.
 - Vrátenie zmien (⌘Z) a toast „Vrátiť“ pri mazaní. Nič sa nezapisuje/neodosiela samo bez kliknutia.
-- Názvy exportov podľa projektu, dátum bez pomlčiek: `NANOZE_Penzion_Carlos_20261205_1548.pdf`
+- Názvy exportov podľa projektu, dátum bez pomlčiek: `NANOZE_Penzion_Pod_Lesom_20261205_1548.pdf`
   (čas Europe/Bratislava).
 - Export pre Apple Pages = **.docx** (Pages ho otvorí); PDF musí vyzerať ako vzor (A4, okraje ~10 mm).
 
