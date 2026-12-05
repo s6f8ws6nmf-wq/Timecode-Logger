@@ -46,6 +46,7 @@ contextBridge.exposeInMainWorld('api', {
   saveRundown: (a) => ipcRenderer.invoke('rundown-save', a),
   watchRundown: (a) => ipcRenderer.invoke('rundown-watch', a),
   onRundownChanged: (cb) => ipcRenderer.on('rundown-changed', (_e, d) => cb(d)),
+  rundownPdf: (a) => ipcRenderer.invoke('rundown-pdf', a),
   openRundownUrl: (a) => ipcRenderer.invoke('rundown-url', a),
   onPhoneClients: (cb) => ipcRenderer.on('phone-clients', (_e, n) => cb(n)),
   relayStatus: () => ipcRenderer.invoke('relay-status'),

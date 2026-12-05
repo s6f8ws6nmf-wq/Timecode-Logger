@@ -119,7 +119,9 @@ function buildMenu() {
         { label: 'Importovať TXT do tohto dňa…', accelerator: 'CmdOrCtrl+I', click: () => send('importTxt') },
         { type: 'separator' },
         { label: 'Natiahnuť scenár (Rundown Companion)…', accelerator: 'CmdOrCtrl+Shift+O', click: () => send('rundownOpen') },
-        { label: 'Uložiť scenár s logmi z výroby…', click: () => send('rundownSave') },
+        { label: 'Nová scéna…', accelerator: 'CmdOrCtrl+Alt+N', click: () => send('rundownNewScene') },
+        { label: 'Exportovať scenár s logmi do PDF…', click: () => send('rundownPdf') },
+        { label: 'Uložiť scenár s logmi z výroby (.rundown)…', click: () => send('rundownSave') },
         { type: 'separator' },
         { label: 'Uložiť teraz (ukladá sa aj samo)', accelerator: 'CmdOrCtrl+S', click: () => send('save') },
         { type: 'separator' },
@@ -396,6 +398,30 @@ ipcMain.handle('rundown-watch', (_e, { path: f }) => {
   });
   return true;
 });
+// scenario with logs → PDF (the same print layout as Rundown Companion: print.js)
+ipcMain.handle('rundown-pdf', async (_e, { html, name, watermark, dir }) => {
+  const tmp = path.join(os.tmpdir(), 'tcl-rundown-' + Date.now() + '.html');
+  fs.writeFileSync(tmp, html);
+  const pw = new BrowserWindow({ show: false });
+  try {
+    await pw.loadFile(tmp);
+    await new Promise((r) => setTimeout(r, 400));
+    const esc = (s) => String(s || '').replace(/&/g, '&amp;').replace(/</g, '&lt;');
+    const pdf = await pw.webContents.printToPDF({
+      pageSize: 'A4', printBackground: true, displayHeaderFooter: true,
+      margins: { top: 0.55, bottom: 0.55, left: 0.39, right: 0.39 },
+      headerTemplate: `<div style="width:100%;font-family:Arial,Helvetica;font-size:8px;font-weight:bold;color:#B01C1C;padding-left:10mm">${esc(watermark)}</div>`,
+      footerTemplate: '<div style="width:100%;font-family:Arial,Helvetica;font-size:8px;color:#888;padding-left:10mm">STRANA <span class="pageNumber"></span> z <span class="totalPages"></span></div>',
+    });
+    const r = process.env.TCL_RUNDOWN_PDF ? { filePath: process.env.TCL_RUNDOWN_PDF }
+      : await dialog.showSaveDialog(win, { title: 'Exportovať scenár s logmi (PDF)', defaultPath: path.join(dir && fs.existsSync(dir) ? dir : rundownDir(), name || 'scenar.pdf'), filters: [{ name: 'PDF', extensions: ['pdf'] }] });
+    if (r.canceled || !r.filePath) return { ok: false };
+    fs.writeFileSync(r.filePath, pdf);
+    if (!process.env.TCL_RUNDOWN_PDF) shell.openPath(r.filePath);
+    return { ok: true, path: r.filePath };
+  } catch (err) { return { ok: false, error: err.message }; }
+  finally { pw.destroy(); fs.unlink(tmp, () => {}); }
+});
 ipcMain.handle('rundown-url', (_e, { url: u }) => { if (/^(https?|mailto):/i.test(String(u))) shell.openExternal(String(u)); });
 ipcMain.handle('export-many', async (_e, { files, title }) => {
   const r = await dialog.showOpenDialog(win, { title: title || 'Vyberte priečinok', properties: ['openDirectory', 'createDirectory'], buttonLabel: 'Exportovať sem' });
@@ -429,7 +455,7 @@ const EXPORT_FORMATS = [
   ['avid', 'Markery: Avid Media Composer (.txt)'], ['premiere', 'Markery: Adobe Premiere Pro (.xml)'], ['resolve', 'Markery: DaVinci Resolve (.edl)']
 ];
 const exportItems = (scope, pick) => EXPORT_FORMATS.map((f) => (f ? { label: f[1], click: () => pick(scope + ':' + f[0]) } : { type: 'separator' }));
-ipcMain.handle('marker-menu', (_e, { x, y, day, seq, filter }) => new Promise((resolve) => {
+ipcMain.handle('marker-menu', (_e, { x, y, day, seq, filter, hasRundown }) => new Promise((resolve) => {
   let picked = null;
   const pick = (v) => { picked = v; };
   const flt = (id, label) => ({ label, type: 'radio', checked: (filter || 'all') === id, click: () => pick('filter:' + id) });
@@ -441,7 +467,10 @@ ipcMain.handle('marker-menu', (_e, { x, y, day, seq, filter }) => new Promise((r
     ...exportItems('day', pick),
     { type: 'separator' },
     { label: `Celá sekvencia${seq ? ' (' + seq + ')' : ''} – súbor za každý deň`, submenu: exportItems('seq', pick) },
-    { label: 'Celá knižnica – priečinok za každú sekvenciu', submenu: exportItems('lib', pick) }
+    { label: 'Celá knižnica – priečinok za každú sekvenciu', submenu: exportItems('lib', pick) },
+    { type: 'separator' },
+    { label: 'Scenár s logmi – PDF (Rundown Companion)…', enabled: !!hasRundown, click: () => pick('rd:pdf') },
+    { label: 'Scenár s logmi – súbor .rundown…', enabled: !!hasRundown, click: () => pick('rd:save') }
   ]));
   m.popup({ window: win, x: Math.round(x), y: Math.round(y), callback: () => setTimeout(() => resolve(picked), 0) });
 }));

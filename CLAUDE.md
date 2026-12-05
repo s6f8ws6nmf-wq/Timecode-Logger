@@ -83,4 +83,9 @@ Cieľový Mac používateľa: 12" MacBook (Intel Core M, macOS 11.7 Big Sur) –
   delený štáb), NATOČENÉ, „Natočené a ďalej“, poznámka Z VÝROBY, náhľad ďalšej scény, filter štábu, ⌥↑/⌥↓, šírka ťahaním,
   zbalenie «. Nové zápisy dostanú `entry.scene`; v logu oddeľovače scén. Zmena súboru v iCloude (Rundown Companion)
   sa zlúči živo (`rundown-watch`). Súbor › Uložiť scenár s logmi → `block.log/prod/status`.
-- Testy bez dialógov: `TCL_RUNDOWN_OPEN`, `TCL_RUNDOWN_SAVE`.
+- Nová prázdna scéna priamo na výrobe (+ Scéna, ⌥⌘N, funguje aj bez scenára – vytvorí `q.rundown`), dvojklik = premenovať,
+  `b.fromLogger`. Panel sa dá zbaliť « (bez scenára sa nezobrazuje vôbec).
+- Export PDF „Scenár s logmi“ (Export › …, Súbor › Exportovať scenár s logmi do PDF): `src/rundown-print.js` = kópia
+  `web/print.js` (s `logs:true` má tretí stĺpec LOG Z VÝROBY), `rundown-qrcode.js`, IPC `rundown-pdf` (printToPDF).
+  Zápisy bez scény idú do bloku ZÁPISY BEZ SCÉNY.
+- Testy bez dialógov: `TCL_RUNDOWN_OPEN`, `TCL_RUNDOWN_SAVE`, `TCL_RUNDOWN_PDF`.

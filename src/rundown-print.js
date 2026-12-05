@@ -1,0 +1,210 @@
+// Print layout (PDF) – looks like the NA NOŽE scripts: header table, themes box, KDE SME, POSTAVY, days as
+// two-column tables (left: scene, right grey column: technique + production notes, red CIEĽ).
+'use strict';
+(function (root) {
+  const RD = root.RD;
+  const esc = RD.esc;
+  const CSS = `
+  *{box-sizing:border-box}
+  body{margin:0;font-family:Arial,"Liberation Sans",Helvetica,sans-serif;font-size:10.5pt;color:#111;-webkit-print-color-adjust:exact;print-color-adjust:exact}
+  a{color:#1a56c4}
+  .r{color:#B01C1C;font-weight:bold}
+  table{border-collapse:collapse;width:100%}
+  td{vertical-align:top}
+  .hdr td{border:1px solid #cfd3da;padding:5px 8px}
+  .hdr .logo{background:#3B4D6B;width:150px;padding:4px;text-align:center;vertical-align:middle}
+  .hdr .logo img{max-width:140px;max-height:90px;display:block;margin:auto}
+  .hdr .ttl{background:#3B4D6B;color:#fff;text-align:center;vertical-align:middle}
+  .hdr .show{color:#C9D3E3;font-size:15pt;font-weight:bold;letter-spacing:.5px}
+  .hdr .name{font-size:23pt;font-weight:bold;line-height:1.1}
+  .hdr .tag{text-align:center;font-weight:bold;font-size:11pt}
+  .hdr .lab{background:#F1F2F4;text-align:right;font-weight:bold;width:150px}
+  .hdr .val{text-align:center}
+  .hdr .qr{width:170px;text-align:center;vertical-align:middle;font-size:7.5pt;color:#666}
+  .hdr .qr svg{width:120px;height:120px;display:block;margin:0 auto 4px}
+  .intro{margin-top:22px;background:#F4F5F7;border:1px solid #dfe2e7;padding:8px 10px;font-size:9.5pt;line-height:1.35}
+  h2.sec{font-size:12pt;color:#3B4D6B;margin:22px 0 10px;padding-bottom:3px;border-bottom:3px solid #3B4D6B}
+  h2.bar{font-size:12pt;color:#fff;background:#3B4D6B;margin:0 0 10px;padding:2px 6px}
+  .gal{border:1px solid #cfd3da}
+  .gal td{border:1px solid #cfd3da;padding:6px;text-align:center;font-size:7.5pt;color:#555;width:33%}
+  .gal img{width:100%;height:120px;object-fit:cover;display:block;margin-bottom:4px}
+  .ppl{table-layout:fixed}
+  .ppl td{border:1px solid #9aa3b2;padding:0;text-align:center;width:20%}
+  .ppl .ph{height:125px;padding:4px;background:#fff}
+  .ppl .ph img{height:117px;max-width:100%;object-fit:cover}
+  .ppl .nm{background:#3B4D6B;color:#fff;padding:4px 2px;font-weight:bold;font-size:9.5pt}
+  .ppl .nm small{display:block;font-weight:normal;font-size:7.5pt;color:#dfe5ef}
+  .ppl .abs img{filter:grayscale(1)}
+  .ppl .abs .ph{position:relative}
+  .ppl .abs .ph:after{content:"";position:absolute;inset:8px 20px;background:linear-gradient(to top right,transparent 48%,#d22 49%,#d22 51%,transparent 52%),linear-gradient(to top left,transparent 48%,#d22 49%,#d22 51%,transparent 52%)}
+  .pdesc{background:#F4F5F7;border:1px solid #dfe2e7;padding:6px 8px;column-count:2;column-gap:16px;font-size:9pt;line-height:1.3}
+  .pdesc .p{break-inside:avoid;margin-bottom:9px}
+  .pdesc .p b.n{display:block}
+  .pdesc .abs b.n,.pdesc .abs .d{text-decoration:line-through}
+  .pnote{border:1px solid #dfe2e7;border-top:0;padding:6px 8px;font-size:9pt}
+  .day{break-before:page;margin-top:6px;padding:0 1px}
+  .day td{border:1px solid #cfd3da}
+  .dh td{background:#3B4D6B;color:#fff;padding:4px 6px}
+  .dh .l{font-size:17pt;font-weight:bold}
+  .dh .d{font-size:9pt;color:#C9D3E3;font-weight:bold}
+  tr{break-inside:avoid}
+  .blk .L{padding:5px 7px 9px;font-size:9.5pt;line-height:1.35}
+  .blk .R{background:#F1F2F4;width:28%;padding:5px 7px;font-size:8.5pt;color:#333;line-height:1.3}
+  .blk .T{font-size:12pt;font-weight:bold;text-transform:uppercase;margin-bottom:4px;color:#111}
+  .blk .T .tm{color:#3B4D6B}
+  .blk .tech{color:#444}
+  .blk .loc{color:#444;text-transform:uppercase;margin-bottom:4px}
+  .blk .goal{color:#B01C1C;font-weight:bold;margin-top:6px}
+  .blk .notes{margin-top:6px}
+  .blk .lnk{margin-top:6px;word-break:break-all}
+  .blk .tx div{min-height:1em}
+  .blk ul{margin:2px 0 2px 18px;padding:0}
+  .tmzb{display:inline-block;background:#6B4FA0;color:#fff;font-size:8pt;font-weight:bold;padding:1px 5px;border-radius:2px;margin-right:6px;vertical-align:2px}
+  .tmz .L{background:#E9E3F4}
+  .crewt{display:inline-block;font-size:7.5pt;font-weight:bold;border:1px solid rgba(0,0,0,.25);padding:0 4px;margin-left:6px;vertical-align:2px;border-radius:2px}
+  .bar td{background:#4A4E57;color:#fff;font-weight:bold;padding:3px 6px;font-size:10pt}
+  .crews td{background:#fafafa;font-size:8.5pt;padding:4px 7px}
+  .crews .c{display:inline-block;margin-right:16px}
+  .crews .sw{display:inline-block;width:10px;height:10px;border:1px solid rgba(0,0,0,.3);vertical-align:-1px;margin-right:4px}
+  .band td{color:#fff;font-weight:bold;text-align:center;padding:4px;font-size:11pt}
+  .note td{padding:6px 8px;font-size:9.5pt}
+  .pics{display:flex;flex-wrap:wrap;gap:6px;margin-top:6px}
+  .pics figure{margin:0;width:calc(25% - 5px)}
+  .pics.one figure{width:60%}
+  .pics img{width:100%;height:auto;max-height:200px;object-fit:cover;display:block}
+  .pics figcaption{font-size:7pt;color:#555;text-align:center}
+  .log{margin-top:8px;border-top:1px solid #c9ccd3;padding-top:4px}
+  .log b{color:#3B4D6B}
+  .log div{font-size:8pt}
+  .log code{font-family:Menlo,"DejaVu Sans Mono",monospace;font-size:7.5pt}
+  .shot{color:#2b7a3d;font-weight:bold;margin-bottom:4px}
+  table.t3{table-layout:fixed}
+  .t3 td{overflow-wrap:anywhere}
+  .blk .G{padding:5px 6px;font-size:8pt;line-height:1.3;background:#FFFDF2}
+  .G .prod{margin-bottom:5px}
+  .G .prod b,.colh td{color:#3B4D6B}
+  .G table.lg{width:100%;border-collapse:collapse}
+  .G table.lg td{border:0;border-top:1px solid #ece6c8;padding:2px 2px;vertical-align:top}
+  .G table.lg tr:first-child td{border-top:0}
+  .G td.tc{font-family:Menlo,"DejaVu Sans Mono",monospace;font-size:7.3pt;white-space:nowrap;color:#3B4D6B;width:1%;padding-right:5px}
+  .G .nolog{color:#bbb}
+  .colh td{background:#E4E8EF;font-size:7.5pt;font-weight:bold;letter-spacing:.08em;padding:2px 7px}
+  `;
+
+  function qrSvg(text) {
+    if (!text || typeof qrcode === 'undefined') return '';
+    try { const q = qrcode(0, 'M'); q.addData(unescape(encodeURIComponent(text))); q.make(); return q.createSvgTag({ cellSize: 4, margin: 0, scalable: true }); } catch (_) { return ''; }
+  }
+  const imgSrc = (m) => (m && (m.thumb || m.url)) || '';
+  const linkify = (s) => esc(s).replace(/(https?:\/\/[^\s<]+)/g, '<a href="$1">$1</a>');
+  const cellVal = (v) => (/<[a-z]/i.test(v) ? v : RD.mdToHtml(v).replace(/^<div>|<\/div>$/g, '').replace(/<\/div><div>/g, '<br>'));
+
+  function header(p) {
+    const rows = p.header.filter((r) => r.value || r.label);
+    const qrUrl = p.qr || ((p.header.find((r) => /PREZENT/i.test(r.label)) || {}).value || '').trim();
+    const qr = /^https?:/.test(qrUrl) ? qrSvg(qrUrl) : '';
+    let h = '<table class="hdr">';
+    h += `<tr><td class="logo">${p.logo ? `<img src="${p.logo}">` : ''}</td><td class="ttl" colspan="2"><div class="show">${esc(p.show)}</div><div class="name">${esc(p.title)}</div></td></tr>`;
+    if (p.tagline) h += `<tr><td class="tag" colspan="3">${esc(p.tagline)}</td></tr>`;
+    const main = rows.filter((r) => !/360/.test(r.label)), wide = rows.filter((r) => /360/.test(r.label));
+    main.forEach((r, i) => {
+      h += `<tr><td class="lab">${esc(r.label)}</td><td class="val"${qr ? '' : ' colspan="2"'}>${cellVal(r.value)}</td>`;
+      if (qr && i === 0) h += `<td class="qr" rowspan="${main.length}">${qr}prezentácia</td>`;
+      h += '</tr>';
+    });
+    for (const r of wide) h += `<tr><td class="lab">${esc(r.label)}</td><td class="val" colspan="2">${cellVal(r.value)}</td></tr>`;
+    h += '</table>';
+    if (p.intro) h += `<div class="intro">${p.intro}</div>`;
+    const ph = (p.place && p.place.photos) || [];
+    if (ph.length || (p.place && p.place.text)) {
+      h += `<h2 class="sec">${esc((p.place && p.place.title) || 'KDE SME')}</h2>`;
+      if (ph.length) {
+        h += '<table class="gal"><tr>';
+        ph.forEach((m, i) => { if (i && i % 3 === 0) h += '</tr><tr>'; h += `<td><img src="${imgSrc(m)}">${esc(m.title || '')}</td>`; });
+        h += '</tr></table>';
+      }
+      if (p.place.text) h += `<div style="margin-top:8px;font-size:9.5pt">${p.place.text}</div>`;
+    }
+    return h;
+  }
+
+  function people(p) {
+    if (!p.people.length && !p.peopleNote) return '';
+    let h = '<div class="day" style="margin-top:0"><h2 class="bar">POSTAVY</h2>';
+    if (p.people.length) {
+      h += '<table class="ppl"><tr>';
+      const n = Math.ceil(p.people.length / 5) * 5;
+      for (let i = 0; i < n; i++) {
+        if (i && i % 5 === 0) h += '</tr><tr>';
+        const q = p.people[i];
+        if (!q) { h += '<td><div class="ph"></div><div class="nm" style="background:#fff">&nbsp;<small>&nbsp;</small></div></td>'; continue; }
+        h += `<td class="${q.absent ? 'abs' : ''}"><div class="ph">${q.photo ? `<img src="${q.photo}">` : ''}</div><div class="nm">${esc(q.name.toUpperCase())}${q.age ? ` (${esc(q.age)})` : ''}<small>${q.absent ? 'NEÚČINKUJE' : esc(q.role)}</small></div></td>`;
+      }
+      h += '</tr></table>';
+      const withDesc = p.people.filter((q) => q.desc || q.story || q.absent);
+      if (withDesc.length) {
+        h += '<div class="pdesc">';
+        for (const q of withDesc) h += `<div class="p ${q.absent ? 'abs' : ''}"><b class="n">${esc(q.name.toUpperCase())}${q.age ? ` (${esc(q.age)})` : ''}${q.role ? ' – ' + esc(q.role) : ''}</b><div class="d">${q.desc}</div>${q.story ? `<div class="r">Pozícia v príbehu: „${esc(q.story)}“.</div>` : ''}${q.absent ? '<div class="r">NEBUDE ÚČINKOVAŤ</div>' : ''}</div>`;
+        h += '</div>';
+      }
+    }
+    if (p.peopleNote) h += `<div class="pnote">${p.peopleNote}</div>`;
+    return h + '</div>';
+  }
+
+  function pics(list) {
+    if (!list.length) return '';
+    return `<div class="pics${list.length === 1 ? ' one' : ''}">${list.map((m) => `<figure><img src="${imgSrc(m)}">${m.title ? `<figcaption>${esc(m.title)}</figcaption>` : ''}</figure>`).join('')}</div>`;
+  }
+
+  function block(b, info, opts) {
+    const N = opts.logs ? 3 : 2;
+    if (b.type === 'split') {
+      let h = `<tr class="bar"><td colspan="${N}">${esc(b.title || 'DELENIE ŠTÁBU')}</td></tr>`;
+      const cr = b.crews.filter((c) => c.who || c.name);
+      if (cr.length || b.text) h += `<tr class="crews"><td colspan="${N}">${cr.map((c) => `<span class="c"><span class="sw" style="background:${RD.CREW_COLORS[c.id] || '#ddd'}"></span><b>${RD.crewLabel(c.id)}</b>${c.who ? ': ' + esc(c.who) : ''}</span>`).join('')}${b.text ? `<div>${b.text}</div>` : ''}</td></tr>`;
+      return h;
+    }
+    if (b.type === 'merge') return `<tr class="bar"><td colspan="${N}">${esc(b.title || 'ZLÚČENIE ŠTÁBU')}</td></tr>${b.text ? `<tr class="note"><td colspan="${N}">${b.text}</td></tr>` : ''}`;
+    if (b.type === 'band') return `<tr class="band"><td colspan="${N}" style="background:${b.color === 'navy' ? '#3B4D6B' : b.color === 'grey' ? '#4A4E57' : '#B01C1C'}">${esc(b.title)}</td></tr>`;
+    if (b.type === 'note') return `<tr class="note"><td colspan="${N}">${b.title ? `<b>${esc(b.title)}</b><br>` : ''}${b.text}${pics(b.media.filter((m) => m.kind === 'photo'))}</td></tr>`;
+    const crewBg = info && info.inside && b.crew ? RD.CREW_COLORS[b.crew] : '';
+    const photos = b.media.filter((m) => m.kind === 'photo'), links = b.media.filter((m) => m.kind === 'link');
+    let L = `<div class="T">${b.type === 'tmz' ? '<span class="tmzb">TMZ</span>' : ''}${b.time ? `<span class="tm">${esc(b.time)} – </span>` : ''}${esc(b.title)}${b.crew && info && info.inside ? `<span class="crewt" style="background:#fff">${RD.crewLabel(b.crew)}</span>` : ''}</div>`;
+    L += `<div class="tx">${b.text || ''}</div>${pics(photos)}`;
+    let R = '';
+    if (b.location) R += `<div class="loc">${esc(b.location)}</div>`;
+    const tech = RD.techSummary(b); if (tech) R += `<div class="tech">${esc(tech)}</div>`;
+    if (b.type === 'tmz' && b.tmz) { if (b.tmz.source) R += `<div class="lnk">Záznam: ${linkify(b.tmz.source)}</div>`; if (b.tmz.dur) R += `<div>Dĺžka: ${esc(b.tmz.dur)}</div>`; }
+    if (b.notes) R += `<div class="notes">${b.notes}</div>`;
+    if (b.goal) R += `<div class="goal">CIEĽ: ${esc(b.goal)}</div>`;
+    for (const l of links) R += `<div class="lnk"><a href="${esc(l.url)}">${esc(l.title || l.url)}</a></div>`;
+    // 3rd column (export with logs from Timecode Logger): NATOČENÉ, Z VÝROBY, timecodes with labels and notes
+    let G = '';
+    if (opts.logs) {
+      if (b.status === 'shot') G += '<div class="shot">✓ NATOČENÉ</div>';
+      if (b.prod) G += `<div class="prod"><b>Z VÝROBY</b><div>${b.prod}</div></div>`;
+      if (b.log && b.log.length) G += `<table class="lg">${b.log.map((e) => `<tr><td class="tc">${esc(e.tc)}</td><td>${e.label ? `<b>${esc(e.label)}</b> ` : ''}${esc(e.note)}</td></tr>`).join('')}</table>`;
+      if (!G) G = '<div class="nolog">—</div>';
+    }
+    return `<tr class="blk${b.type === 'tmz' ? ' tmz' : ''}${opts.logs ? ' w3' : ''}"><td class="L"${crewBg ? ` style="background:${crewBg}"` : ''}>${L}</td><td class="R">${R}</td>${opts.logs ? `<td class="G">${G}</td>` : ''}</tr>`;
+  }
+
+  function day(d, opts) {
+    const N = opts.logs ? 3 : 2;
+    const map = RD.crewMap(d);
+    let h = `<div class="day"><table${opts.logs ? ' class="t3"><colgroup><col style="width:43%"><col style="width:25%"><col style="width:32%"></colgroup' : ''}><tr class="dh"><td colspan="${N}"><div class="l">${esc(d.label)}${d.title ? ' – ' + esc(d.title) : ''}</div>${d.date ? `<div class="d">${esc(RD.fmtDate(d.date))}</div>` : ''}</td></tr>`;
+    if (opts.logs) h += '<tr class="colh"><td>SCÉNA</td><td>PRODUKCIA</td><td>LOG Z VÝROBY</td></tr>';
+    for (const b of d.blocks) h += block(b, map.get(b.id), opts);
+    return h + '</table></div>';
+  }
+
+  function html(p, opts) {
+    opts = opts || {};
+    let body = header(p) + people(p);
+    for (const d of p.days) if (!opts.day || opts.day === d.id) body += day(d, opts);
+    return `<!DOCTYPE html><html lang="sk"><head><meta charset="utf-8"><title>${esc(RD.fileBase(p))}</title><style>@page{size:A4}${CSS}</style></head><body>${body}</body></html>`;
+  }
+
+  root.RDPrint = { html, CSS };
+})(typeof self !== 'undefined' ? self : this);

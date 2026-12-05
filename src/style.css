@@ -595,6 +595,15 @@ body.compact .tc-panel > .slate-btn svg.ico{width:24px;height:24px}
 .sc-sel{flex:1;min-width:0;background:var(--bg);color:var(--text);border:1px solid var(--line);border-radius:6px;padding:5px 8px;font:inherit;font-weight:600;font-size:13px}
 .sc-crew{background:var(--bg);color:var(--muted);border:1px solid var(--line);border-radius:6px;padding:3px 4px;font:inherit;font-size:11px}
 .sc-nav{padding:4px 10px;font-size:16px;line-height:1}
+.sp-plus{font-size:12px;font-weight:700;padding:4px 8px;color:#a5a6fb}
+.sp-new{padding:8px 10px;border-bottom:1px solid var(--line);background:#20233a;display:flex;flex-direction:column;gap:6px}
+.sp-new input{background:var(--bg);color:var(--text);border:1px solid #6c63ff;border-radius:6px;padding:6px 8px;font:inherit;font-size:13px;min-width:0;user-select:text}
+.sp-new .sp-new-in{flex:1}
+.sp-new .sp-new-time{width:62px;flex:none;text-align:center;border-color:var(--line)}
+.sp-new button{font-size:12px;padding:5px 10px}
+.sp-title.editing{outline:2px solid #6c63ff;border-radius:4px;padding:0 3px;user-select:text}
+.sp-added{font-size:10.5px;color:#a5a6fb;font-weight:600}
+.sp-del{font-size:12px;padding:5px 10px;color:#ff6b6b}
 .sp-hide{padding:3px 8px;font-size:13px}
 .sp-body{flex:1;overflow:auto;padding:10px;display:flex;flex-direction:column;gap:8px;user-select:text}
 .sp-empty{color:var(--muted);font-size:13px;line-height:1.45;padding:14px 4px}

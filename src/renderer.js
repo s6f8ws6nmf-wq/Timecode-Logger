@@ -1241,11 +1241,13 @@ $('btnMarkers').addEventListener('click', async () => {
   const r = $('btnMarkers').getBoundingClientRect();
   let choice;
   // choosing what to include re-opens the menu with the new choice ticked
-  while ((choice = await window.api.markerMenu({ x: r.left, y: r.bottom + 4, day: shootDay(), seq: sequenceName(), filter: exportFilter })) && choice.startsWith('filter:')) setExportFilter(choice.slice(7));
+  while ((choice = await window.api.markerMenu({ x: r.left, y: r.bottom + 4, day: shootDay(), seq: sequenceName(), filter: exportFilter, hasRundown: !!(curSeq() && curSeq().rundown) })) && choice.startsWith('filter:')) setExportFilter(choice.slice(7));
   runExport(choice);
 });
 function runExport(choice) {
   if (!choice) return;
+  if (choice === 'rd:pdf') return window.rdPdf && window.rdPdf();
+  if (choice === 'rd:save') return window.rdSave && window.rdSave();
   const [scope, kind] = choice.includes(':') ? choice.split(':') : ['day', choice];
   if (scope !== 'day') return exportMany(scope, kind);
   ({ txt: exportTxt, transcript: exportTranscript, avid: exportAvid, premiere: exportPremiere, resolve: exportResolve }[kind] || (() => {}))();
