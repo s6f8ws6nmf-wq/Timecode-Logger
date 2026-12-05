@@ -259,7 +259,9 @@
     opts = Object.assign({}, opts || {}, { p });
     let body = opts.only ? '' : header(p) + people(p);
     for (const d of p.days) if ((!opts.day || opts.day === d.id) && (d.blocks.length || opts.day)) body += day(d, opts);
-    return `<!DOCTYPE html><html lang="sk"><head><meta charset="utf-8"><title>${esc(RD.fileBase(p))}</title><style>@page{size:A4}${CSS}</style></head><body>${body}</body></html>`;
+    const out = `<!DOCTYPE html><html lang="sk"><head><meta charset="utf-8"><title>${esc(RD.fileBase(p))}</title><style>@page{size:A4}${CSS}</style></head><body>${body}</body></html>`;
+    const c = RD.themeColor(p);       // chosen header colour replaces the navy (and its light tint)
+    return c.toUpperCase() === '#3B4D6B' ? out : out.replace(/#3B4D6B/gi, c).replace(/#C9D3E3/gi, RD.tint(c, 0.72));
   }
 
   root.RDPrint = { html, CSS };

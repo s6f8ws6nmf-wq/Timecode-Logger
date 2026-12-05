@@ -176,6 +176,7 @@
     p.days = [];
     p.id = S(x.id, 64) || p.id; p.m = Number(x.m) || 0; p.created = S(x.created) || p.created;
     for (const k of ['show', 'title', 'tagline', 'watermark', 'logo', 'qr', 'intro', 'peopleNote', 'library']) if (typeof x[k] === 'string') p[k] = x[k];
+    if (typeof x.color === 'string' && /^#[0-9a-f]{6}$/i.test(x.color)) p.color = x.color;
     for (const k of ['season', 'episode']) if (x[k] != null) p[k] = S(String(x[k]), 10);
     if (Array.isArray(x.header)) p.header = x.header.filter((r) => r && typeof r.label === 'string').map((r) => ({ label: S(r.label, 80), value: S(r.value, 2000) }));
     if (x.place) p.place = { title: S(x.place.title, 120) || 'KDE SME', text: S(x.place.text), photos: arr(x.place.photos).map(normMedia).filter(Boolean) };
@@ -234,6 +235,10 @@
     if (!(b.items || []).length) return p.people.filter((q) => !q.absent && hasText(q.hear)).map((q) => ({ id: q.id, name: q.name, sub: '', text: q.hear, person: q.id }));
     return b.items.map((it) => { const q = it.person && p.people.find((x) => x.id === it.person); return q ? Object.assign({}, it, { name: q.name || it.name, text: hasText(q.hear) ? q.hear : it.text }) : it; });
   }
+  // header / day bar colour of the exports (default navy) and a light tint for text on it
+  const NAVY = '#3B4D6B';
+  const themeColor = (p) => (p && /^#[0-9a-f]{6}$/i.test(p.color || '') ? p.color : NAVY);
+  const tint = (hex, f) => '#' + [1, 3, 5].map((i) => Math.round(parseInt(hex.slice(i, i + 2), 16) + (255 - parseInt(hex.slice(i, i + 2), 16)) * f).toString(16).padStart(2, '0')).join('').toUpperCase();
   const peopleNames = (p, b) => (b.people || []).map((id) => (p.people.find((q) => q.id === id) || {}).name).filter(Boolean);
 
   // technical summary like in the script: "CAM A+B · PTZ · ZVUK B"
@@ -331,7 +336,7 @@
     const L = [];
     L.push('=== RUNDOWN COMPANION ===');
     L.push(`RELÁCIA: ${p.show}`); L.push(`NÁZOV: ${p.title}`); if (p.tagline) L.push(`PODTITUL: ${p.tagline}`);
-    if (p.season) L.push(`SÉRIA: ${p.season}`); if (p.episode) L.push(`EPIZÓDA: ${p.episode}`);
+    if (p.season) L.push(`SÉRIA: ${p.season}`); if (p.episode) L.push(`EPIZÓDA: ${p.episode}`); if (p.color) L.push(`FARBA: ${p.color}`);
     for (const r of p.header) if (r.value) L.push(`@${r.label}: ${htmlToText(r.value).replace(/\n/g, ' / ')}`);
     L.push(`KAMERY: ${p.lists.cameras.join(', ')}`); L.push(`ZVUK: ${p.lists.sound.join(', ')}`);
     if (p.lists.locations.length) L.push(`LOKÁCIE: ${p.lists.locations.join(' | ')}`);
@@ -456,6 +461,7 @@
         continue;
       }
       if (head) {
+        if ((m = /^FARBA\s*:\s*(#[0-9a-f]{6})\s*$/i.exec(ln))) { p.color = m[1].toUpperCase(); continue; }
         if ((m = /^(RELÁCIA|RELACIA|NÁZOV|NAZOV|PODTITUL|SÉRIA|SERIA|SEZÓNA|SEZONA|EPIZÓDA|EPIZODA)\s*:\s*(.*)$/i.exec(ln))) { const k = fold(m[1]); const v = m[2].trim(); if (k === 'relacia') p.show = v; else if (k === 'nazov') p.title = v; else if (k === 'seria' || k === 'sezona') p.season = v; else if (k === 'epizoda') p.episode = v; else p.tagline = v; continue; }
         if ((m = /^@([^:]+):\s*(.*)$/.exec(ln))) { flush(); const lab = m[1].trim(); const r = p.header.find((x) => fold(x.label) === fold(lab)); if (r) r.value = m[2].trim(); else p.header.push({ label: lab, value: m[2].trim() }); continue; }
         if ((m = /^(KAMERY|ZVUK|LOKÁCIE|LOKACIE)\s*:\s*(.*)$/i.exec(ln)) && !section) { const v = m[2].split(m[1].toUpperCase().startsWith('LOK') ? '|' : ',').map((s) => s.trim()).filter(Boolean); const k = fold(m[1]); if (k === 'kamery') p.lists.cameras = v; else if (k === 'zvuk') p.lists.sound = v; else p.lists.locations = v; continue; }
@@ -548,5 +554,5 @@
   }
 
   return { epCode, newCrew, peopleNames, FORMAT, VERSION, BLOCK_TYPES, CREW_COLORS, DEFAULT_LISTS, rid, esc, newBlock, newDay, newProject, normalize, serialize, merge, crewMap, crewLabel,
-    techSummary, syncItems, checks, toText, fromText, cleanHtml, htmlToText, htmlToMd, mdToHtml, fileBase, fmtDate };
+    techSummary, syncItems, themeColor, tint, checks, toText, fromText, cleanHtml, htmlToText, htmlToMd, mdToHtml, fileBase, fmtDate };
 });
