@@ -11,11 +11,12 @@
 
   const BLOCK_TYPES = {
     scene: { name: 'Scéna', short: 'SCÉNA' },
-    tmz: { name: 'TMZ – záznam, ktorý prehrávame', short: 'TMZ' },
+    tmz: { name: 'Playout – čo sa hrá z playoutu', short: 'PLAYOUT' },
     split: { name: 'Delenie štábu', short: 'DELENIE ŠTÁBU' },
     merge: { name: 'Zlúčenie štábu', short: 'ZLÚČENIE ŠTÁBU' },
     band: { name: 'Pás (STOPTRIK, PREDTÝM – POTOM …)', short: 'PÁS' },
     note: { name: 'Poznámka cez celú šírku', short: 'POZNÁMKA' },
+    sync: { name: 'Synchróny – otázky pre postavy', short: 'SYNCHRÓNY' },
   };
   const CREW_COLORS = { A: '#A5D4E3', B: '#F9C9A4', C: '#C6E2B0', D: '#E3C9F0' };
   const DEFAULT_LISTS = {
@@ -32,12 +33,23 @@
 
   function newBlock(type, extra) {
     const b = { id: rid('b'), type: type || 'scene', title: '', text: '', notes: '', goal: '', time: '', location: '',
-      cams: [], camCount: 0, sound: [], crew: '', media: [], m: now() };
-    if (b.type === 'split') { b.title = 'DELENIE ŠTÁBU'; b.crews = [{ id: 'A', who: '' }, { id: 'B', who: '' }]; }
+      cams: [], camCount: 0, sound: [], crew: '', media: [], note: '', fields: [], people: [], m: now() };
+    if (b.type === 'split') { b.title = 'DELENIE ŠTÁBU'; b.crews = [newCrew('A'), newCrew('B')]; }
+    if (b.type === 'sync') { b.title = 'SYNCHRÓNY'; b.items = []; }
     if (b.type === 'merge') b.title = 'ZLÚČENIE ŠTÁBU';
     if (b.type === 'band') { b.title = 'STOPTRIK'; b.color = 'red'; }
     if (b.type === 'tmz') b.tmz = { source: '', dur: '' };
     return Object.assign(b, extra || {});
+  }
+  function newCrew(id, x) {
+    x = x || {};
+    return { id: id, name: S(x.name, 80), who: S(x.who, 600), cams: strs(x.cams), sound: strs(x.sound), people: strs(x.people), notes: S(x.notes) };
+  }
+  // season / episode code for the header: S02E05, unknown parts stay Sxx / Exx
+  function epCode(p) {
+    const n = (v) => { const t = String(v == null ? '' : v).trim(); return /^\d+$/.test(t) ? t.padStart(2, '0') : t; };
+    const se = n(p.season), ep = n(p.episode);
+    return 'S' + (se || 'xx') + 'E' + (ep || 'xx');
   }
   function newDay(label, extra) {
     return Object.assign({ id: rid('d'), label: label || 'DEŇ 1', title: '', date: '', blocks: [], m: now() }, extra || {});
@@ -46,7 +58,7 @@
     const t = now();
     return Object.assign({
       format: FORMAT, version: VERSION, id: rid('r'), created: new Date(t).toISOString(), m: t,
-      show: 'NA NOŽE', title: 'NÁZOV', tagline: '', watermark: 'NETLAČIŤ – POUŽÍVAŤ IBA ELEKTRONICKÚ VERZIU',
+      show: 'NA NOŽE', title: 'NÁZOV', season: '', episode: '', tagline: '', watermark: 'NETLAČIŤ – POUŽÍVAŤ IBA ELEKTRONICKÚ VERZIU',
       logo: '', qr: '', header: [
         { label: 'MIESTO', value: '' }, { label: 'VÝROBA', value: '' },
         { label: 'PREZENTÁCIA', value: '' }, { label: 'VŠETKY FOTKY', value: '' }, { label: '360° KAMERY', value: '' }],
@@ -127,7 +139,7 @@
   // ---------- normalize (anything read from disk / paste / other app) ----------
   function normMedia(x) {
     if (!x || typeof x !== 'object') return null;
-    const kind = x.kind === 'link' ? 'link' : 'photo';
+    const kind = x.kind === 'link' || x.kind === 'video' || x.kind === 'file' ? x.kind : 'photo';
     const o = { id: S(x.id) || rid('m'), kind, url: S(x.url, 2000), title: S(x.title, 300) };
     if (kind === 'photo' && typeof x.thumb === 'string' && x.thumb.startsWith('data:image/')) o.thumb = x.thumb;
     if (x.w) o.w = Number(x.w) || 0; if (x.h) o.h = Number(x.h) || 0;
@@ -148,6 +160,12 @@
     if (x.status) b.status = S(x.status, 20);
     if (Array.isArray(x.log)) b.log = x.log.filter((e) => e && e.tc).map((e) => ({ tc: S(e.tc, 11), label: S(e.label, 40), note: S(e.note, 4000), by: S(e.by, 40), day: S(e.day, 40) }));
     if (x.prod) b.prod = S(x.prod);
+    b.note = S(x.note);
+    b.fields = arr(x.fields).filter((f) => f && typeof f === 'object').map((f) => ({ id: S(f.id, 40) || rid('f'), label: S(f.label, 80), text: S(f.text) }));
+    b.people = strs(x.people);
+    if (type === 'split') b.crews = b.crews.map((c, i) => newCrew(c.id, arr(x.crews).filter((y) => y && y.id)[i]));
+    if (type === 'sync') b.items = arr(x.items).filter((it) => it && typeof it === 'object').map((it) => ({ id: S(it.id, 40) || rid('s'), name: S(it.name, 80), sub: S(it.sub, 200), text: S(it.text), person: S(it.person, 64) }));
+    if (x.fromLogger) b.fromLogger = true;
     return b;
   }
   function normalize(x) {
@@ -157,12 +175,15 @@
     const p = newProject();
     p.days = [];
     p.id = S(x.id, 64) || p.id; p.m = Number(x.m) || 0; p.created = S(x.created) || p.created;
-    for (const k of ['show', 'title', 'tagline', 'watermark', 'logo', 'qr', 'intro', 'peopleNote']) if (typeof x[k] === 'string') p[k] = x[k];
+    for (const k of ['show', 'title', 'tagline', 'watermark', 'logo', 'qr', 'intro', 'peopleNote', 'library']) if (typeof x[k] === 'string') p[k] = x[k];
+    for (const k of ['season', 'episode']) if (x[k] != null) p[k] = S(String(x[k]), 10);
     if (Array.isArray(x.header)) p.header = x.header.filter((r) => r && typeof r.label === 'string').map((r) => ({ label: S(r.label, 80), value: S(r.value, 2000) }));
     if (x.place) p.place = { title: S(x.place.title, 120) || 'KDE SME', text: S(x.place.text), photos: arr(x.place.photos).map(normMedia).filter(Boolean) };
     p.people = arr(x.people).filter((q) => q && typeof q === 'object').map((q) => ({ id: S(q.id) || rid('p'), name: S(q.name, 80), age: S(String(q.age == null ? '' : q.age), 10),
-      role: S(q.role, 120), desc: S(q.desc), story: S(q.story, 400), photo: typeof q.photo === 'string' ? q.photo : '', absent: !!q.absent }));
-    if (x.nextcloud) p.nextcloud = { url: S(x.nextcloud.url, 500), password: S(x.nextcloud.password, 200) };
+      role: S(q.role, 120), desc: S(q.desc), story: S(q.story, 400), photo: typeof q.photo === 'string' ? q.photo : '', absent: !!q.absent,
+      host: !!q.host, videos: arr(q.videos).map(normMedia).filter(Boolean).map((v) => Object.assign(v, { kind: 'video' })) }));
+    if (x.dispo) p.dispo = x.dispo;
+    if (x.nextcloud) p.nextcloud = { url: S(x.nextcloud.url, 500), password: S(x.nextcloud.password, 200), dir: S(x.nextcloud.dir, 500) };
     const l = x.lists || {};
     p.lists = { cameras: l.cameras ? strs(l.cameras) : DEFAULT_LISTS.cameras.slice(), sound: l.sound ? strs(l.sound) : DEFAULT_LISTS.sound.slice(), locations: strs(l.locations) };
     p.days = arr(x.days).map((d) => d && ({ id: S(d.id, 64) || rid('d'), label: S(d.label, 60), title: S(d.title, 300), date: S(d.date, 10), m: Number(d.m) || 0,
@@ -206,6 +227,8 @@
     return map;
   }
   const crewLabel = (id) => 'ŠTÁB ' + id;
+  // names of the characters ticked in a block
+  const peopleNames = (p, b) => (b.people || []).map((id) => (p.people.find((q) => q.id === id) || {}).name).filter(Boolean);
 
   // technical summary like in the script: "CAM A+B · PTZ · ZVUK B"
   function techSummary(b) {
@@ -290,9 +313,9 @@
   const KEY = {
     'lokacia': 'location', 'lokácia': 'location', 'miesto': 'location', 'kamery': 'cams', 'kamera': 'cams', 'zvuk': 'sound',
     'stab': 'crew', 'štáb': 'crew', 'cas': 'time', 'čas': 'time', 'ciel': 'goal', 'cieľ': 'goal', 'pocet kamier': 'camCount', 'počet kamier': 'camCount',
-    'zdroj': 'source', 'dlzka': 'dur', 'dĺžka': 'dur', 'fotky': 'photos', 'foto': 'photos', 'odkazy': 'links', 'odkaz': 'links', 'farba': 'color',
+    'postavy': 'people', 'zdroj': 'source', 'subor': 'source', 'súbor': 'source', 'dlzka': 'dur', 'dĺžka': 'dur', 'fotky': 'photos', 'foto': 'photos', 'odkazy': 'links', 'odkaz': 'links', 'farba': 'color',
   };
-  const TYPE_OF = { 'scena': 'scene', 'scéna': 'scene', 'tmz': 'tmz', 'delenie stabu': 'split', 'delenie štábu': 'split', 'zlucenie stabu': 'merge', 'zlúčenie štábu': 'merge', 'pas': 'band', 'pás': 'band', 'poznamka': 'note', 'poznámka': 'note' };
+  const TYPE_OF = { 'scena': 'scene', 'scéna': 'scene', 'tmz': 'tmz', 'delenie stabu': 'split', 'delenie štábu': 'split', 'zlucenie stabu': 'merge', 'zlúčenie štábu': 'merge', 'pas': 'band', 'pás': 'band', 'poznamka': 'note', 'poznámka': 'note', 'playout': 'tmz', 'synchrony': 'sync', 'synchróny': 'sync' };
   const fold = (s) => S(s).toLowerCase().normalize('NFD').replace(/[̀-ͯ]/g, '');
   const FOLD_KEY = {}; for (const k in KEY) FOLD_KEY[fold(k)] = KEY[k];
   const FOLD_TYPE = {}; for (const k in TYPE_OF) FOLD_TYPE[fold(k)] = TYPE_OF[k];
@@ -302,13 +325,14 @@
     const L = [];
     L.push('=== RUNDOWN COMPANION ===');
     L.push(`RELÁCIA: ${p.show}`); L.push(`NÁZOV: ${p.title}`); if (p.tagline) L.push(`PODTITUL: ${p.tagline}`);
+    if (p.season) L.push(`SÉRIA: ${p.season}`); if (p.episode) L.push(`EPIZÓDA: ${p.episode}`);
     for (const r of p.header) if (r.value) L.push(`@${r.label}: ${htmlToText(r.value).replace(/\n/g, ' / ')}`);
     L.push(`KAMERY: ${p.lists.cameras.join(', ')}`); L.push(`ZVUK: ${p.lists.sound.join(', ')}`);
     if (p.lists.locations.length) L.push(`LOKÁCIE: ${p.lists.locations.join(' | ')}`);
     if (p.intro) { L.push('', 'ÚVOD:', htmlToMd(p.intro)); }
     if (p.people.length) {
       L.push('', 'POSTAVY:');
-      for (const q of p.people) L.push(`- ${q.name}${q.age ? ' (' + q.age + ')' : ''}${q.role ? ' – ' + q.role : ''}${q.absent ? ' – NEÚČINKUJE' : ''}${q.desc ? ': ' + htmlToText(q.desc).replace(/\n+/g, ' ') : ''}`);
+      for (const q of p.people) L.push(`- ${q.name}${q.age ? ' (' + q.age + ')' : ''}${q.role ? ' – ' + q.role : ''}${q.host ? ' – MODERÁTOR' : ''}${q.absent ? ' – NEÚČINKUJE' : ''}${q.desc ? ': ' + htmlToText(q.desc).replace(/\n+/g, ' ') : ''}`);
     }
     if (p.peopleNote) L.push('', 'ĎALŠIE POSTAVY:', htmlToMd(p.peopleNote));
     for (const d of p.days) {
@@ -316,22 +340,43 @@
       L.push('', `# ${d.label}${d.title ? ' – ' + d.title : ''}${d.date ? ' | ' + d.date : ''}`);
       for (const b of d.blocks) {
         L.push('', `## ${BLOCK_TYPES[b.type].short}${b.type === 'split' || b.type === 'merge' ? '' : ': ' + b.title} {${b.id}}`);
-        if (b.type === 'split') { for (const c of b.crews) L.push(`${c.id}: ${c.who}`); if (b.text) L.push(htmlToMd(b.text)); continue; }
+        if (b.type === 'split') {
+          for (const c of b.crews) {
+            L.push(`${c.id}: ${c.who}`);
+            if (c.name) L.push(`${c.id} názov: ${c.name}`);
+            if (c.cams.length) L.push(`${c.id} kamery: ${c.cams.join(', ')}`);
+            if (c.sound.length) L.push(`${c.id} zvuk: ${c.sound.join(', ')}`);
+            if (c.people.length) L.push(`${c.id} postavy: ${c.people.map((id) => (p.people.find((q) => q.id === id) || {}).name).filter(Boolean).join(', ')}`);
+            if (c.notes) L.push(`${c.id} poznámka: ${htmlToText(c.notes).replace(/\n+/g, ' / ')}`);
+          }
+          if (b.text) L.push(htmlToMd(b.text)); continue;
+        }
+        if (b.type === 'sync') {
+          for (const it of b.items) { L.push(`### ${it.name}${it.sub ? ' – ' + it.sub : ''}`); if (it.text) L.push(htmlToMd(it.text)); }
+          continue;
+        }
         if (b.type === 'merge') { if (b.text) L.push(htmlToMd(b.text)); continue; }
-        if (b.type === 'band') { if (b.color && b.color !== 'red') L.push(`farba: ${b.color}`); continue; }
+        if (b.type === 'band') {
+          if (b.color && b.color !== 'red') L.push(`farba: ${b.color}`);
+          const ph = b.media.filter((x) => x.kind === 'photo' && x.url); if (ph.length) L.push(`fotky: ${ph.map((x) => x.url).join(' ')}`);
+          continue;
+        }
         if (b.time) L.push(`čas: ${b.time}`);
         if (b.crew) L.push(`štáb: ${b.crew}`);
         if (b.location) L.push(`lokácia: ${b.location}`);
         if (b.camCount) L.push(`počet kamier: ${b.camCount}`);
         if (b.cams.length) L.push(`kamery: ${b.cams.join(', ')}`);
         if (b.sound.length) L.push(`zvuk: ${b.sound.join(', ')}`);
-        if (b.tmz && b.tmz.source) L.push(`zdroj: ${b.tmz.source}`);
+        const pn = peopleNames(p, b); if (pn.length) L.push(`postavy: ${pn.join(', ')}`);
+        if (b.tmz && b.tmz.source) L.push(`súbor: ${b.tmz.source}`);
         if (b.tmz && b.tmz.dur) L.push(`dĺžka: ${b.tmz.dur}`);
         if (b.goal) L.push(`cieľ: ${b.goal}`);
         const photos = b.media.filter((x) => x.kind === 'photo' && x.url), links = b.media.filter((x) => x.kind === 'link');
         if (photos.length) L.push(`fotky: ${photos.map((x) => x.url).join(' ')}`);
         if (links.length) L.push(`odkazy: ${links.map((x) => (x.title && x.title !== x.url ? `[${x.title}](${x.url})` : x.url)).join(' ')}`);
         if (b.text) L.push('text:', htmlToMd(b.text));
+        if (b.note) L.push('poznámka:', htmlToMd(b.note));
+        for (const f of b.fields || []) if (f.label || f.text) L.push(`pole ${f.label || 'POZNÁMKA'}:`, htmlToMd(f.text));
         if (b.notes) L.push('poznámky:', htmlToMd(b.notes));
         if (opts.logs && b.log && b.log.length) { L.push('z výroby:'); for (const e of b.log) L.push(`- ${e.tc}${e.label ? ' ' + e.label : ''}${e.note ? ' – ' + e.note : ''}`); }
       }
@@ -353,7 +398,9 @@
       const md = buf.join('\n').replace(/^\n+|\n+$/g, '');
       if (section === 'intro') p.intro = mdToHtml(md);
       else if (section === 'peopleNote') p.peopleNote = mdToHtml(md);
-      else if (block && (section === 'text' || section === 'notes')) block[section] = mdToHtml(md);
+      else if (block && (section === 'text' || section === 'notes' || section === 'note')) block[section] = mdToHtml(md);
+      else if (block && section === 'field') block.fields[block.fields.length - 1].text = mdToHtml(md);
+      else if (block && section === 'sync') block.items[block.items.length - 1].text = mdToHtml(md);
       buf = []; section = null;
     };
     const startDay = (label, title, date) => {
@@ -391,6 +438,8 @@
         block = old && old.type === type ? old : newBlock(type, id && !known.has(id) ? { id } : {});
         if (title || !old) block.title = title || block.title;
         if (type === 'split' && old) block.crews = [];
+        if (type === 'sync') block.items = [];
+        block.fields = [];
         if (type === 'split' && !old) block.crews = [];
         block.m = now();
         touchedDays.get(day.id).push(block);
@@ -398,7 +447,7 @@
         continue;
       }
       if (head) {
-        if ((m = /^(RELÁCIA|RELACIA|NÁZOV|NAZOV|PODTITUL)\s*:\s*(.*)$/i.exec(ln))) { const k = fold(m[1]); if (k === 'relacia') p.show = m[2].trim(); else if (k === 'nazov') p.title = m[2].trim(); else p.tagline = m[2].trim(); continue; }
+        if ((m = /^(RELÁCIA|RELACIA|NÁZOV|NAZOV|PODTITUL|SÉRIA|SERIA|SEZÓNA|SEZONA|EPIZÓDA|EPIZODA)\s*:\s*(.*)$/i.exec(ln))) { const k = fold(m[1]); const v = m[2].trim(); if (k === 'relacia') p.show = v; else if (k === 'nazov') p.title = v; else if (k === 'seria' || k === 'sezona') p.season = v; else if (k === 'epizoda') p.episode = v; else p.tagline = v; continue; }
         if ((m = /^@([^:]+):\s*(.*)$/.exec(ln))) { flush(); const lab = m[1].trim(); const r = p.header.find((x) => fold(x.label) === fold(lab)); if (r) r.value = m[2].trim(); else p.header.push({ label: lab, value: m[2].trim() }); continue; }
         if ((m = /^(KAMERY|ZVUK|LOKÁCIE|LOKACIE)\s*:\s*(.*)$/i.exec(ln)) && !section) { const v = m[2].split(m[1].toUpperCase().startsWith('LOK') ? '|' : ',').map((s) => s.trim()).filter(Boolean); const k = fold(m[1]); if (k === 'kamery') p.lists.cameras = v; else if (k === 'zvuk') p.lists.sound = v; else p.lists.locations = v; continue; }
         if (/^(ÚVOD|UVOD)\s*:\s*$/i.test(ln)) { flush(); section = 'intro'; continue; }
@@ -411,6 +460,7 @@
             if (!q) { q = { id: rid('p'), name, age: '', role: '', desc: '', story: '', photo: '', absent: false }; p.people.push(q); }
             if (pm[2]) q.age = pm[2]; let role = (pm[3] || '').trim();
             if (/NEÚČINKUJE/i.test(role) || /NEÚČINKUJE/i.test(ln)) { q.absent = true; role = role.replace(/[–-]?\s*NEÚČINKUJE/i, '').trim(); }
+            if (/MODERÁTOR/i.test(role)) { q.host = true; role = role.replace(/[–-]?\s*MODERÁTOR/i, '').trim(); }
             if (role) q.role = role; if (pm[4]) q.desc = esc(pm[4].trim());
           }
           continue;
@@ -419,10 +469,26 @@
         continue;
       }
       if (!block) continue;
-      if (block.type === 'split' && (m = /^\s*([A-D])\s*:\s*(.*)$/.exec(ln)) && !section) { block.crews.push({ id: m[1], who: m[2].trim() }); continue; }
-      if ((m = /^(text|poznámky|poznamky|z výroby|z vyroby)\s*:\s*(.*)$/i.exec(ln))) {
+      if (block.type === 'split' && (m = /^\s*([A-D])\s*:\s*(.*)$/.exec(ln)) && !section) { block.crews.push(newCrew(m[1], { who: m[2].trim() })); continue; }
+      if (block.type === 'split' && (m = /^\s*([A-D])\s+(n[áa]zov|kamery|zvuk|postavy|pozn[áa]mka)\s*:\s*(.*)$/i.exec(ln)) && !section) {
+        let c = block.crews.find((x) => x.id === m[1]); if (!c) { c = newCrew(m[1]); block.crews.push(c); }
+        const k = fold(m[2]), v = m[3].trim();
+        if (k === 'nazov') c.name = v; else if (k === 'kamery' || k === 'zvuk') c[k === 'kamery' ? 'cams' : 'sound'] = v.split(/\s*[,+]\s*/).map((x) => x.toUpperCase()).filter(Boolean);
+        else if (k === 'postavy') c.people = v.split(/\s*,\s*/).map((n) => (p.people.find((q) => fold(q.name) === fold(n)) || {}).id).filter(Boolean);
+        else c.notes = esc(v);
+        continue;
+      }
+      if (block.type === 'sync' && (m = /^###\s+(.*)$/.exec(ln))) {
+        flush(); const [nm, ...sub] = m[1].split(/\s+[–-]\s+/);
+        const q = p.people.find((x) => fold(x.name) === fold(nm.trim()));
+        block.items.push({ id: rid('s'), name: nm.trim(), sub: sub.join(' – ').trim(), text: '', person: q ? q.id : '' });
+        section = 'sync'; continue;
+      }
+      if (block.type === 'sync' && section === 'sync') { buf.push(ln); continue; }
+      if ((m = /^pole\s+(.+?)\s*:\s*$/i.exec(ln))) { flush(); block.fields.push({ id: rid('f'), label: m[1].trim(), text: '' }); section = 'field'; continue; }
+      if ((m = /^(text|poznámky|poznamky|poznámka|poznamka|z výroby|z vyroby)\s*:\s*(.*)$/i.exec(ln))) {
         flush(); const k = fold(m[1]);
-        section = k === 'text' ? 'text' : k.startsWith('pozn') ? 'notes' : 'log';
+        section = k === 'text' ? 'text' : k === 'poznamky' ? 'notes' : k === 'poznamka' ? 'note' : 'log';
         if (m[2].trim() && section !== 'log') buf.push(m[2]);
         continue;
       }
@@ -431,6 +497,7 @@
         const k = FOLD_KEY[fold(m[1].trim())], v = m[2].trim();
         if (k === 'cams' || k === 'sound') block[k] = v.split(/\s*[,+]\s*/).map((s) => s.trim().toUpperCase()).filter(Boolean);
         else if (k === 'camCount') block.camCount = parseInt(v, 10) || 0;
+        else if (k === 'people') block.people = v.split(/\s*,\s*/).map((n) => (p.people.find((q) => fold(q.name) === fold(n)) || {}).id).filter(Boolean);
         else if (k === 'crew') block.crew = v.replace(/^(ŠTÁB|STAB)\s*/i, '').trim().toUpperCase().slice(0, 1);
         else if (k === 'source' || k === 'dur') { block.tmz = block.tmz || { source: '', dur: '' }; block.tmz[k] = v; }
         else if (k === 'photos' || k === 'links') {
@@ -467,6 +534,6 @@
     return `${SK_DAYS[d.getDay()]} ${Number(m[3])}. ${Number(m[2])}. ${m[1]}`;
   }
 
-  return { FORMAT, VERSION, BLOCK_TYPES, CREW_COLORS, DEFAULT_LISTS, rid, esc, newBlock, newDay, newProject, normalize, serialize, merge, crewMap, crewLabel,
+  return { epCode, newCrew, peopleNames, FORMAT, VERSION, BLOCK_TYPES, CREW_COLORS, DEFAULT_LISTS, rid, esc, newBlock, newDay, newProject, normalize, serialize, merge, crewMap, crewLabel,
     techSummary, checks, toText, fromText, cleanHtml, htmlToText, htmlToMd, mdToHtml, fileBase, fmtDate };
 });

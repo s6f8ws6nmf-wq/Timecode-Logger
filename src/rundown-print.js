@@ -69,10 +69,29 @@
   .band td{color:#fff;font-weight:bold;text-align:center;padding:4px;font-size:11pt}
   .note td{padding:6px 8px;font-size:9.5pt}
   .pics{display:flex;flex-wrap:wrap;gap:6px;margin-top:6px}
-  .pics figure{margin:0;width:calc(25% - 5px)}
-  .pics.one figure{width:60%}
-  .pics img{width:100%;height:auto;max-height:200px;object-fit:cover;display:block}
-  .pics figcaption{font-size:7pt;color:#555;text-align:center}
+  .pics figure{margin:0;width:calc(33.33% - 4px);break-inside:avoid}
+  .pics.n1 figure{width:60%} .pics.n2 figure{width:calc(50% - 3px)}
+  .pics img{width:100%;aspect-ratio:110/76;height:auto;object-fit:cover;display:block}
+  .pics figcaption{font-size:7pt;color:#555;text-align:center;margin-top:2px}
+  .bandpics td{padding:8px 6px;border:0 !important}
+  .bandpics .pics{margin:0;gap:12px;justify-content:center}
+  .bandpics .pics figure{width:calc(33.33% - 8px)}
+  .bandpics figcaption{font-size:8.5pt;color:#444;padding-top:4px}
+  .sub{margin-top:5px;font-size:8.5pt;color:#6b7280;line-height:1.3}
+  .sub b{font-size:7pt;letter-spacing:.06em;color:#9ca3af;display:block}
+  .ppl-s{margin-top:4px}
+  .ppl-s b{color:#3B4D6B}
+  .crews td{background:#fafafa;font-size:8.5pt;padding:0 !important}
+  .crews table td{border:0;border-right:1px solid #cfd3da;padding:5px 7px;vertical-align:top}
+  .crews table td:last-child{border-right:0}
+  .crews .ch{font-weight:bold;padding:2px 5px;margin:-1px -2px 4px;color:#111}
+  .crews .cn{color:#444;margin-top:3px}
+  .sync td{padding:0 !important;border:0 !important}
+  .sync h2{font-size:15pt;color:#fff;background:#3B4D6B;margin:14px 0 8px;padding:6px 10px}
+  .sync .g{display:flex;flex-wrap:wrap;gap:6px}
+  .sync .it{width:calc(50% - 3px);background:#EEF0F3;padding:6px 10px 8px;break-inside:avoid;font-size:10pt;line-height:1.35}
+  .sync .it .h{color:#3B4D6B;font-weight:bold;font-size:12pt;margin-bottom:2px}
+  .sync ul{margin:2px 0 0 20px;padding:0}
   .log{margin-top:8px;border-top:1px solid #c9ccd3;padding-top:4px}
   .log b{color:#3B4D6B}
   .log div{font-size:8pt}
@@ -104,7 +123,7 @@
     const qrUrl = p.qr || ((p.header.find((r) => /PREZENT/i.test(r.label)) || {}).value || '').trim();
     const qr = /^https?:/.test(qrUrl) ? qrSvg(qrUrl) : '';
     let h = '<table class="hdr">';
-    h += `<tr><td class="logo">${p.logo ? `<img src="${p.logo}">` : ''}</td><td class="ttl" colspan="2"><div class="show">${esc(p.show)}</div><div class="name">${esc(p.title)}</div></td></tr>`;
+    h += `<tr><td class="logo">${p.logo ? `<img src="${p.logo}">` : ''}</td><td class="ttl" colspan="2"><div class="show">${esc(p.show)}<span style="font-size:10pt;margin-left:10px;opacity:.85">${esc(RD.epCode(p))}</span></div><div class="name">${esc(p.title)}</div></td></tr>`;
     if (p.tagline) h += `<tr><td class="tag" colspan="3">${esc(p.tagline)}</td></tr>`;
     const main = rows.filter((r) => !/360/.test(r.label)), wide = rows.filter((r) => /360/.test(r.label));
     main.forEach((r, i) => {
@@ -152,30 +171,51 @@
     return h + '</div>';
   }
 
+  // all photos of a scene cut to the same shape as in the app (no big + long + small mix)
   function pics(list) {
     if (!list.length) return '';
-    return `<div class="pics${list.length === 1 ? ' one' : ''}">${list.map((m) => `<figure><img src="${imgSrc(m)}">${m.title ? `<figcaption>${esc(m.title)}</figcaption>` : ''}</figure>`).join('')}</div>`;
+    return `<div class="pics n${Math.min(list.length, 3)}">${list.map((m) => `<figure><img src="${imgSrc(m)}">${m.title ? `<figcaption>${esc(m.title)}</figcaption>` : ''}</figure>`).join('')}</div>`;
   }
 
   function block(b, info, opts) {
     const N = opts.logs ? 3 : 2;
     if (b.type === 'split') {
-      let h = `<tr class="bar"><td colspan="${N}">${esc(b.title || 'DELENIE ŠTÁBU')}</td></tr>`;
-      const cr = b.crews.filter((c) => c.who || c.name);
-      if (cr.length || b.text) h += `<tr class="crews"><td colspan="${N}">${cr.map((c) => `<span class="c"><span class="sw" style="background:${RD.CREW_COLORS[c.id] || '#ddd'}"></span><b>${RD.crewLabel(c.id)}</b>${c.who ? ': ' + esc(c.who) : ''}</span>`).join('')}${b.text ? `<div>${b.text}</div>` : ''}</td></tr>`;
+      let h = `<tr class="bar"><td colspan="${N}">DELENIE ŠTÁBU${b.title && b.title !== 'DELENIE ŠTÁBU' ? ' – ' + esc(b.title) : ''}</td></tr>`;
+      const cr = b.crews.filter((c) => c.who || c.name || c.cams.length || c.sound.length || c.people.length || c.notes);
+      if (cr.length) {
+        h += `<tr class="crews"><td colspan="${N}"><table><tr>${cr.map((c) => {
+          const tech = RD.techSummary({ cams: c.cams, sound: c.sound });
+          const ppl = c.people.map((id) => (opts.p.people.find((q) => q.id === id) || {}).name).filter(Boolean);
+          return `<td style="width:${Math.floor(100 / cr.length)}%"><div class="ch" style="background:${RD.CREW_COLORS[c.id] || '#ddd'}">${RD.crewLabel(c.id)}${c.name ? ' – ' + esc(c.name.toUpperCase()) : ''}</div>`
+            + (tech ? `<div>${esc(tech)}</div>` : '') + (ppl.length ? `<div class="ppl-s"><b>Postavy:</b> ${esc(ppl.join(', '))}</div>` : '')
+            + (c.who ? `<div class="cn">${esc(c.who)}</div>` : '') + (c.notes ? `<div class="cn">${c.notes}</div>` : '') + '</td>';
+        }).join('')}</tr></table></td></tr>`;
+      }
+      if (b.text) h += `<tr class="note"><td colspan="${N}">${b.text}</td></tr>`;
       return h;
     }
-    if (b.type === 'merge') return `<tr class="bar"><td colspan="${N}">${esc(b.title || 'ZLÚČENIE ŠTÁBU')}</td></tr>${b.text ? `<tr class="note"><td colspan="${N}">${b.text}</td></tr>` : ''}`;
-    if (b.type === 'band') return `<tr class="band"><td colspan="${N}" style="background:${b.color === 'navy' ? '#3B4D6B' : b.color === 'grey' ? '#4A4E57' : '#B01C1C'}">${esc(b.title)}</td></tr>`;
+    if (b.type === 'merge') return `<tr class="bar"><td colspan="${N}">ZLÚČENIE ŠTÁBU</td></tr>`;
+    if (b.type === 'band') {
+      const ph = b.media.filter((m) => m.kind === 'photo');
+      return `<tr class="band"><td colspan="${N}" style="background:${b.color === 'navy' ? '#3B4D6B' : b.color === 'grey' ? '#4A4E57' : '#B01C1C'}">${esc(b.title)}</td></tr>`
+        + (ph.length ? `<tr class="bandpics"><td colspan="${N}">${pics(ph)}</td></tr>` : '');
+    }
+    if (b.type === 'sync') {
+      return `<tr class="sync"><td colspan="${N}"><h2>${esc(b.title || 'SYNCHRÓNY')}</h2><div class="g">${b.items.map((it) => `<div class="it"><div class="h">${esc((it.name || '').toUpperCase())}${it.sub ? ' - ' + esc(it.sub) : ''}</div>${it.text || ''}</div>`).join('')}</div></td></tr>`;
+    }
     if (b.type === 'note') return `<tr class="note"><td colspan="${N}">${b.title ? `<b>${esc(b.title)}</b><br>` : ''}${b.text}${pics(b.media.filter((m) => m.kind === 'photo'))}</td></tr>`;
     const crewBg = info && info.inside && b.crew ? RD.CREW_COLORS[b.crew] : '';
     const photos = b.media.filter((m) => m.kind === 'photo'), links = b.media.filter((m) => m.kind === 'link');
-    let L = `<div class="T">${b.type === 'tmz' ? '<span class="tmzb">TMZ</span>' : ''}${b.time ? `<span class="tm">${esc(b.time)} – </span>` : ''}${esc(b.title)}${b.crew && info && info.inside ? `<span class="crewt" style="background:#fff">${RD.crewLabel(b.crew)}</span>` : ''}</div>`;
-    L += `<div class="tx">${b.text || ''}</div>${pics(photos)}`;
+    let L = `<div class="T">${b.type === 'tmz' ? '<span class="tmzb">PLAYOUT</span>' : ''}${b.time ? `<span class="tm">${esc(b.time)} – </span>` : ''}${esc(b.title)}${b.crew && info && info.inside ? `<span class="crewt" style="background:#fff">${RD.crewLabel(b.crew)}</span>` : ''}</div>`;
+    L += `<div class="tx">${b.text || ''}</div>`;
+    if (b.note) L += `<div class="sub"><b>POZNÁMKA</b>${b.note}</div>`;
+    for (const f of b.fields || []) if (f.text || f.label) L += `<div class="sub"><b>${esc((f.label || 'POZNÁMKA').toUpperCase())}</b>${f.text}</div>`;
+    L += pics(photos);
     let R = '';
     if (b.location) R += `<div class="loc">${esc(b.location)}</div>`;
     const tech = RD.techSummary(b); if (tech) R += `<div class="tech">${esc(tech)}</div>`;
-    if (b.type === 'tmz' && b.tmz) { if (b.tmz.source) R += `<div class="lnk">Záznam: ${linkify(b.tmz.source)}</div>`; if (b.tmz.dur) R += `<div>Dĺžka: ${esc(b.tmz.dur)}</div>`; }
+    const pn = RD.peopleNames(opts.p, b); if (pn.length) R += `<div class="ppl-s"><b>Postavy:</b> ${esc(pn.join(', '))}</div>`;
+    if (b.type === 'tmz' && b.tmz) { if (b.tmz.source) R += `<div class="lnk">Súbor: ${/^https?:/i.test(b.tmz.source) ? `<a href="${esc(b.tmz.source)}">${esc(b.tmz.source)}</a>` : esc(b.tmz.source)}</div>`; if (b.tmz.dur) R += `<div>Dĺžka: ${esc(b.tmz.dur)}</div>`; }
     if (b.notes) R += `<div class="notes">${b.notes}</div>`;
     if (b.goal) R += `<div class="goal">CIEĽ: ${esc(b.goal)}</div>`;
     for (const l of links) R += `<div class="lnk"><a href="${esc(l.url)}">${esc(l.title || l.url)}</a></div>`;
@@ -200,9 +240,9 @@
   }
 
   function html(p, opts) {
-    opts = opts || {};
+    opts = Object.assign({}, opts || {}, { p });
     let body = header(p) + people(p);
-    for (const d of p.days) if (!opts.day || opts.day === d.id) body += day(d, opts);
+    for (const d of p.days) if ((!opts.day || opts.day === d.id) && (d.blocks.length || opts.day)) body += day(d, opts);
     return `<!DOCTYPE html><html lang="sk"><head><meta charset="utf-8"><title>${esc(RD.fileBase(p))}</title><style>@page{size:A4}${CSS}</style></head><body>${body}</body></html>`;
   }
 
