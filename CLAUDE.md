@@ -114,6 +114,5 @@ Cieľový Mac používateľa: 12" MacBook (Intel Core M, macOS 11.7 Big Sur) –
 - Knižnica ↔ priečinok scenárov: `lib.rundownDir` (predvolene iCloud › Rundown Companion), `lib.rundownAuto` = logy sa samy
   zapisujú (`rundown-patch`, 2,5 s po zmene) a sledujú sa všetky prepojené súbory. Prehliadač scenárov ⇧⌘B (`rundown-list`),
   aj Nastavenia › Scenáre.
-- Pozor: `RD.merge` z Rundown Companion pri novšom „mine“ porovnáva samo so sebou (`out === mine` je pre kópiu vždy false)
-  → v `rundown.js` sa volá s `mine.m = 0` (súbor ako základ). Tú istú chybu má aj Rundown Companion.
+- `RD.merge` v Rundown Companion je opravené od 1.4.13; `rundown.js` ho volá s `mine.m = 0` (súbor ako základ, o bloku rozhoduje jeho `m`) – neškodí.
 - Od podpory Rundown Companion je Mac verzia **2.x** (2.0.0).
