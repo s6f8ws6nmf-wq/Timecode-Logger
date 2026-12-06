@@ -1,6 +1,6 @@
 {
-  "version": "1.25.1",
-  "notes": "• iPhone môže zmeniť snímkovú frekvenciu knižnice (PAL, NTSC, …)",
+  "version": "2.0.0",
+  "notes": "• Scenáre z Rundown Companion: otvoríte dvojklikom, cez Otvoriť… alebo pretiahnutím; logy po scénach a PDF scenára s logmi\n• Scéna sa prepína sama podľa času v scenári, na začiatku dňa nastavíte meškanie alebo skorší začiatok\n• Zmeny scén na výrobe (nová, presunutá, zmenená, zrušená – ostane sivá) sa zapíšu aj do scenára, nič zo starého sa nestratí\n• Knižnicu môžete prepojiť s priečinkom scenárov – logy sa zapisujú samy, Prehliadač scenárov (⇧⌘B)",
   "zip": {
     "x64": "https://media.githubusercontent.com/media/s6f8ws6nmf-wq/Timecode-Logger/main/download/Timecode-Logger-Intel.zip",
     "arm64": "https://media.githubusercontent.com/media/s6f8ws6nmf-wq/Timecode-Logger/main/download/Timecode-Logger-AppleSilicon.zip"
