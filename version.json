@@ -1,6 +1,6 @@
 {
-  "version": "2.0.1",
-  "notes": "• Klapky (KLAPKA) sa samy vložia do scenára ako žltý blok KLAPKA hneď za scénu – vyžaduje Rundown Companion 1.4.17\n• Posun začiatku dňa (meškáme / skôr) a ručné prepínanie scén v malom menu pod ikonou hodín\n• Fotky zo scenára sa dajú zväčšiť priamo v appke",
+  "version": "2.0.2",
+  "notes": "• Export › súbor pre Rundown Companion (.rundown) funguje vždy – aj bez natiahnutého scenára: z logu urobí scenár (zápisy po dňoch + klapky), ktorý Rundown Companion otvorí\n• To isté pre PDF",
   "zip": {
     "x64": "https://media.githubusercontent.com/media/s6f8ws6nmf-wq/Timecode-Logger/main/download/Timecode-Logger-Intel.zip",
     "arm64": "https://media.githubusercontent.com/media/s6f8ws6nmf-wq/Timecode-Logger/main/download/Timecode-Logger-AppleSilicon.zip"

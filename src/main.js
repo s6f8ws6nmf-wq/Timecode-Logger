@@ -631,8 +631,8 @@ ipcMain.handle('marker-menu', (_e, { x, y, day, seq, filter, hasRundown }) => ne
     { label: `Celá sekvencia${seq ? ' (' + seq + ')' : ''} – súbor za každý deň`, submenu: exportItems('seq', pick) },
     { label: 'Celá knižnica – priečinok za každú sekvenciu', submenu: exportItems('lib', pick) },
     { type: 'separator' },
-    { label: 'Scenár s logmi – PDF (Rundown Companion)…', enabled: !!hasRundown, click: () => pick('rd:pdf') },
-    { label: 'Scenár s logmi – súbor .rundown…', enabled: !!hasRundown, click: () => pick('rd:save') }
+    { label: hasRundown ? 'Scenár s logmi – PDF…' : 'Log ako scenár – PDF…', click: () => pick('rd:pdf') },
+    { label: hasRundown ? 'Scenár s logmi – súbor pre Rundown Companion (.rundown)…' : 'Log ako scenár – súbor pre Rundown Companion (.rundown)…', click: () => pick('rd:save') }
   ]));
   m.popup({ window: win, x: Math.round(x), y: Math.round(y), callback: () => setTimeout(() => resolve(picked), 0) });
 }));

@@ -510,17 +510,38 @@
   }
   window.rdBrowse = browse;
 
+  // a sequence without a scenario: one is made from the log – a day per shoot day with the block ZÁPISY Z VÝROBY
+  // (its log) and the slates as KLAPKA blocks; ids come from the sequence, so the next export updates the same file
+  function logOnlySeq(q) {
+    stashDay();
+    const p = RDM.newProject();
+    p.id = 'tcl-' + q.id; p.title = (q.name || 'Log').toUpperCase(); p.show = lib && lib.name ? lib.name : ''; p.days = [];
+    const days = q.days.map((d) => {
+      const rd = RDM.newDay(d.label || 'DEŇ'); rd.id = 'tcl-d-' + d.id; rd.date = d.date || '';
+      const b = RDM.newBlock('scene'); b.id = 'tcl-log-' + d.id; b.title = 'ZÁPISY Z VÝROBY'; rd.blocks = [b];
+      p.days.push(rd);
+      return Object.assign({}, d, { rd: rd.id, entries: (d.entries || []).map((e) => Object.assign({}, e, { scene: b.id })) });
+    });
+    return Object.assign({}, q, { rundown: p, days });
+  }
   async function saveRundown() {
-    const q = curSeq();
-    if (!q || !q.rundown) { status('Táto sekvencia nemá natiahnutý scenár (Súbor › Natiahnuť scenár…).'); return; }
+    const real = curSeq();
+    if (!real) return;
+    const q = real.rundown ? real : logOnlySeq(real);
     const { doc, n, patch } = makePatch(q);
+    if (!real.rundown) {   // no scenario: a new file next to the library, nothing is linked
+      const r = await window.api.saveRundown({ text: JSON.stringify(doc, null, 1), patch, name: RDM.fileBase(doc).replace(/_\d{8}_\d{4}$/, '') + '.rundown' });
+      if (r && r.ok) status(`Log (${n} zápisov) uložený ako scenár .rundown – otvoríte ho v Rundown Companion.`);
+      else if (r && r.error) status('Uloženie zlyhalo: ' + r.error);
+      return;
+    }
     const r = await window.api.saveRundown({ text: JSON.stringify(doc, null, 1), patch, defaultPath: q.rundownFile, name: RDM.fileBase(doc).replace(/_\d{8}_\d{4}$/, '') + '.rundown' });
     if (r && r.ok) { q.rundownFile = r.path; watched = ''; watch(); setDirty(true); status(`Scenár s ${n} zápismi uložený – otvorí ho aj Rundown Companion.`); }
     else if (r && r.error) status('Uloženie zlyhalo: ' + r.error);
   }
   async function exportPdf() {
-    const q = curSeq();
-    if (!q || !q.rundown) { status('Táto sekvencia nemá scenár – natiahnite ho (Súbor › Natiahnuť scenár…) alebo pridajte scénu (⌥⌘N).'); return; }
+    const real = curSeq(); if (!real) return;
+    const q = real.rundown ? real : logOnlySeq(real);
     if (!window.RDPrint) { status('Tlač scenára sa nenačítala.'); return; }
     const { doc, n } = buildDoc(q, true);
     status('Pripravujem PDF scenára s logmi…');
