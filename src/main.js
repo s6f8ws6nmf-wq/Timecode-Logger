@@ -119,6 +119,7 @@ function buildMenu() {
         { label: 'Importovať TXT do tohto dňa…', accelerator: 'CmdOrCtrl+I', click: () => send('importTxt') },
         { type: 'separator' },
         { label: 'Natiahnuť scenár (Rundown Companion)…', accelerator: 'CmdOrCtrl+Shift+O', click: () => send('rundownOpen') },
+        { label: 'Prehliadač scenárov…', accelerator: 'CmdOrCtrl+Shift+B', click: () => send('rundownBrowse') },
         { label: 'Nová scéna…', accelerator: 'CmdOrCtrl+Alt+N', click: () => send('rundownNewScene') },
         { label: 'Exportovať scenár s logmi do PDF…', click: () => send('rundownPdf') },
         { label: 'Uložiť scenár s logmi z výroby (.rundown)…', click: () => send('rundownSave') },
@@ -389,16 +390,35 @@ function patchRundownJson(raw, patch) {
   const where = new Map();
   for (const d of raw.days) for (const b of (Array.isArray(d.blocks) ? d.blocks : [])) if (b && b.id) where.set(b.id, b);
   let changed = 0;
+  const empty = (v) => v === undefined || v === null || v === '' || (Array.isArray(v) && !v.length);
   for (const [id, p] of Object.entries(patch.blocks || {})) {
     const b = where.get(id); if (!b) continue;
     let diff = false;
-    for (const k of ['log', 'prod', 'status']) {
-      if (!(k in p)) continue;
-      const empty = (v) => v === undefined || v === null || v === '' || (Array.isArray(v) && !v.length);
-      if (empty(p[k]) && empty(b[k])) continue;
-      if (JSON.stringify(p[k]) !== JSON.stringify(b[k])) { b[k] = p[k]; diff = true; }
+    const set = (k, v) => { if (empty(v) && empty(b[k])) return; if (JSON.stringify(v) !== JSON.stringify(b[k])) { if (empty(v)) delete b[k]; else b[k] = v; diff = true; } };
+    if ('log' in p) set('log', p.log);                       // the log belongs to the logger
+    // what both apps can edit: written only when the logger's change is the newer one
+    const ours = !b.m || (p.m || 0) >= b.m;
+    if (ours) {
+      for (const k of ['prod', 'status', 'title', 'time']) if (k in p) set(k, p[k]);
+      if ('chg' in p) {                                     // the "ZMENA NA VÝROBE" field (id tcl-chg); other fields stay
+        const fields = Array.isArray(b.fields) ? b.fields.slice() : [];
+        const k = fields.findIndex((x) => x && x.id === 'tcl-chg');
+        if (p.chg) { if (k < 0) fields.push(p.chg); else fields[k] = p.chg; } else if (k >= 0) fields.splice(k, 1);
+        if (JSON.stringify(fields) !== JSON.stringify(b.fields || [])) { b.fields = fields; diff = true; }
+      }
+      if (p.fromLogger && !b.fromLogger) { b.fromLogger = true; diff = true; }
     }
-    if (diff) { if (p.m) b.m = p.m; changed++; }
+    if (diff) { if (p.m) b.m = Math.max(b.m || 0, p.m); changed++; }
+  }
+  // scenes moved during the shoot: their days follow the logger's order (blocks it does not know keep their place)
+  for (const [dayId, ids] of Object.entries(patch.order || {})) {
+    const day = raw.days.find((d) => d.id === dayId); if (!day || !Array.isArray(day.blocks)) continue;
+    const known = new Set(ids);
+    const mine = ids.map((id) => day.blocks.find((b) => b && b.id === id)).filter(Boolean);
+    const out = []; let k = 0;
+    for (const b of day.blocks) { if (b && known.has(b.id)) { if (mine[k]) out.push(mine[k++]); } else out.push(b); }
+    while (k < mine.length) out.push(mine[k++]);
+    if (out.map((b) => b.id).join() !== day.blocks.map((b) => b && b.id).join()) { day.blocks = out; changed++; }
   }
   for (const nb of patch.newBlocks || []) {           // scenes added during the shoot (TC Logger)
     if (!nb || !nb.block || !nb.block.id || where.has(nb.block.id)) continue;
@@ -458,17 +478,59 @@ ipcMain.handle('rundown-pending', () => {
   return pendingRundown.splice(0).filter((p) => fs.existsSync(p)).map((p) => ({ path: p, text: fs.readFileSync(p, 'utf8') }));
 });
 ipcMain.handle('rundown-read', (_e, p) => { try { if (!isRundownFile(p)) return { ok: false, error: 'Toto nie je scenár (.rundown).' }; return { ok: true, path: p, text: fs.readFileSync(p, 'utf8') }; } catch (err) { return { ok: false, error: err.message }; } });
-// the scenario file changed (edited in Rundown Companion, synced by iCloud) → the scene panel updates
-let rundownWatched = '';
-ipcMain.handle('rundown-watch', (_e, { path: f }) => {
-  if (rundownWatched) { fs.unwatchFile(rundownWatched); rundownWatched = ''; }
-  if (!f || !fs.existsSync(f)) return false;
-  rundownWatched = f;
-  fs.watchFile(f, { interval: 2000 }, (cur, prev) => {
-    if (cur.mtimeMs === prev.mtimeMs || !win || win.isDestroyed()) return;
-    try { win.webContents.send('rundown-changed', { path: f, text: fs.readFileSync(f, 'utf8') }); } catch (_) {}
-  });
+// the scenario files changed (edited in Rundown Companion, synced by iCloud) → the scene panel updates
+const rundownWatched = new Set();
+ipcMain.handle('rundown-watch', (_e, { path: f, paths }) => {
+  const want = new Set((paths || [f]).filter((p) => p && fs.existsSync(p)));
+  for (const p of rundownWatched) if (!want.has(p)) { fs.unwatchFile(p); rundownWatched.delete(p); }
+  for (const p of want) {
+    if (rundownWatched.has(p)) continue;
+    rundownWatched.add(p);
+    fs.watchFile(p, { interval: 2000 }, (cur, prev) => {
+      if (cur.mtimeMs === prev.mtimeMs || !win || win.isDestroyed()) return;
+      try { win.webContents.send('rundown-changed', { path: p, text: fs.readFileSync(p, 'utf8') }); } catch (_) {}
+    });
+  }
   return true;
+});
+// library linked with a folder of scenarios: every .rundown in it (and its sub-folders) for the scenario browser
+ipcMain.handle('rundown-list', (_e, { dir }) => {
+  const root = dir && fs.existsSync(dir) ? dir : rundownDir();
+  const out = [];
+  const walk = (d, depth) => {
+    let items = []; try { items = fs.readdirSync(d, { withFileTypes: true }); } catch (_) { return; }
+    for (const it of items) {
+      const p = path.join(d, it.name);
+      if (it.isDirectory() && depth < 4 && !it.name.startsWith('.')) walk(p, depth + 1);
+      else if (it.isFile() && /\.rundown$/i.test(it.name)) {
+        try {
+          const j = JSON.parse(fs.readFileSync(p, 'utf8')), st = fs.statSync(p);
+          const days = Array.isArray(j.days) ? j.days : [];
+          out.push({ path: p, rel: path.relative(root, p), id: j.id || '', show: j.show || '', title: j.title || it.name.replace(/\.rundown$/i, ''),
+            days: days.map((x) => [x.label, x.date].filter(Boolean).join(' · ')), scenes: days.reduce((a, x) => a + (x.blocks || []).filter((b) => b && (b.type === 'scene' || b.type === 'tmz')).length, 0), mtime: st.mtimeMs });
+        } catch (_) {}
+      }
+    }
+  };
+  walk(root, 0);
+  out.sort((a, b) => b.mtime - a.mtime);
+  return { dir: root, items: out };
+});
+ipcMain.handle('rundown-pick-dir', async (_e, { dir }) => {
+  const r = await dialog.showOpenDialog(win, { title: 'Priečinok so scenármi (Rundown Companion)', defaultPath: dir || rundownDir(), properties: ['openDirectory'] });
+  return r.canceled || !r.filePaths.length ? null : r.filePaths[0];
+});
+ipcMain.handle('rundown-default-dir', () => rundownDir());
+// linked library: the log goes into the scenario file by itself (same safe patch as Uložiť, no dialog)
+ipcMain.handle('rundown-patch', (_e, { path: f, patch }) => {
+  try {
+    if (!f || !fs.existsSync(f)) return { ok: false, error: 'Súbor scenára sa nenašiel.' };
+    const raw = JSON.parse(fs.readFileSync(f, 'utf8'));
+    if (patch.id && raw.id && raw.id !== patch.id) return { ok: false, error: 'V súbore je iný scenár.' };
+    const n = patchRundownJson(raw, patch);
+    if (n) writeAtomic(f, JSON.stringify(raw, null, 1));
+    return { ok: true, changed: n };
+  } catch (err) { return { ok: false, error: err.message }; }
 });
 // scenario with logs → PDF (the same print layout as Rundown Companion: print.js)
 ipcMain.handle('rundown-pdf', async (_e, { html, name, watermark, dir }) => {

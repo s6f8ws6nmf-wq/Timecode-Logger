@@ -654,3 +654,47 @@ body.compact .tc-panel > .slate-btn svg.ico{width:24px;height:24px}
   .sp-split{left:0;right:0;top:auto;bottom:-4px;width:auto;height:8px;cursor:row-resize}
 }
 tr.scene-sep td{height:24px;background:#1d1f33;color:#a5a6fb;font-size:11px;font-weight:700;letter-spacing:.06em;text-transform:uppercase;padding:0 10px}
+
+/* scenario changes on the shoot: new / moved / changed / cancelled (grey) – 2.0 */
+.sp-badges{display:flex;flex-wrap:wrap;gap:5px}
+.chg-b{font-size:10px;font-weight:800;letter-spacing:.05em;padding:2px 7px;border-radius:5px;color:#fff}
+.chg-b.chg-new{background:#2c9a5e}.chg-b.chg-moved{background:#2f6fd6}.chg-b.chg-edited{background:#d9822b}.chg-b.chg-cut{background:#6b6f78}
+.sp-card.chg-new{border-left-color:#2c9a5e}.sp-card.chg-moved{border-left-color:#2f6fd6}.sp-card.chg-edited{border-left-color:#d9822b}
+.sp-card.chg-cut{opacity:.55;border-left-color:#6b6f78;filter:grayscale(1)}
+.sp-card.chg-cut .sp-title{text-decoration:line-through}
+.sp-chg{font-size:12px;line-height:1.45;background:rgba(255,214,10,.08);border:1px solid rgba(255,214,10,.35);border-radius:8px;padding:6px 9px}
+.sp-edit{display:flex;flex-wrap:wrap;gap:5px}
+.sp-edit button{font-size:12px;padding:4px 9px}
+.sp-edit .sp-cut{color:#ff8a80}.sp-edit .sp-back{color:#7ee2a8}
+.sp-f-in{flex:1;min-width:0;background:var(--bg);color:var(--text);border:1px solid var(--line);border-radius:6px;padding:6px 8px;font:inherit;font-size:13px}
+.sp-f-in.short{flex:none;width:64px}
+.sp-auto{font-size:12px}
+.sp-auto.on{color:#3dff8a;border-color:rgba(61,255,138,.5)}
+.sp-shift{background:rgba(10,132,255,.10);border:1px solid rgba(10,132,255,.45);border-radius:10px;padding:9px 10px;display:flex;flex-direction:column;gap:7px}
+.sp-shift-btns{display:flex;flex-wrap:wrap;gap:5px;align-items:center}
+.sp-shift-btns button{font-size:12px;padding:4px 8px;min-width:38px}
+.sp-shift-btns button.on,.sp-shift-btns button.plan.on{background:#0a84ff;border-color:#0a84ff;color:#fff}
+.sp-shift-own{width:56px;background:var(--bg);color:var(--text);border:1px solid var(--line);border-radius:6px;padding:4px 6px;font:inherit;font-size:12px}
+.sp-shift-note{font-size:11px;color:var(--muted)}
+/* scenario browser */
+.rd-browser{display:flex}
+.rd-box{width:min(720px,94vw);max-height:86vh;display:flex;flex-direction:column;gap:8px}
+.rd-dir{display:flex;align-items:center;gap:8px;font-size:12px;color:var(--muted);flex-wrap:wrap}
+.rd-dir b{color:var(--text);font-weight:600;word-break:break-all}
+.rd-search{background:var(--bg);color:var(--text);border:1px solid var(--line);border-radius:8px;padding:7px 10px;font:inherit}
+.rd-list{overflow:auto;display:flex;flex-direction:column;gap:5px;min-height:120px}
+.rd-row{display:flex;flex-direction:column;align-items:flex-start;gap:2px;text-align:left;padding:9px 11px;border-radius:9px;background:var(--panel2);border:1px solid var(--line);position:relative}
+.rd-row:hover{border-color:#0a84ff}
+.rd-row.linked{border-left:4px solid #3dff8a}
+.rd-t{font-weight:700;font-size:14px}.rd-s{font-size:12px;color:var(--muted)}.rd-p{font-size:11px;color:var(--muted);opacity:.8}
+.rd-badge{position:absolute;right:10px;top:9px;font-size:10px;font-weight:700;color:#3dff8a;text-transform:uppercase;letter-spacing:.04em}
+.rd-empty{color:var(--muted);font-size:13px;padding:10px}
+/* scene panel head: one tidy row */
+.sp-head .sc-row{flex-wrap:nowrap}
+.sp-head .sc-pos{white-space:nowrap}
+.sp-head .sc-nav{white-space:nowrap;padding:4px 7px;font-size:12px}
+.sp-head .sc-crew{max-width:66px;font-size:11px;padding:3px 4px}
+.sp-head .sc-row{gap:5px}
+.sp-head .sc-lab{font-size:10px}
+.sp-head .sp-auto{padding:4px 6px}
+.sp-edit button{padding:3px 8px;font-size:11.5px}

@@ -204,7 +204,7 @@
     <h2 id="setTitle" data-i="sliders">Nastavenia</h2>
     <div id="setTabs" class="set-tabs">
       <button data-tab="gen">Všeobecné</button><button data-tab="quick">Rýchle tlačidlá</button><button data-tab="ai">Živý prepis</button>
-      <button data-tab="tc">Timecode</button><button data-tab="slate">Klapka</button><button data-tab="phone">Telefón</button><button data-tab="help">Pomoc</button>
+      <button data-tab="tc">Timecode</button><button data-tab="slate">Klapka</button><button data-tab="scripts">Scenáre</button><button data-tab="phone">Telefón</button><button data-tab="help">Pomoc</button>
     </div>
     <div class="set-pages">
       <section class="set-page" data-page="gen">
@@ -276,6 +276,13 @@
           <button type="button" class="slate-mode" data-sm="slate"><b>Digitálna klapka – so SYNC</b><span>Najprv nastavíte kamery a take, potom obrazovka 3× blikne s pípnutím a ukáže zastavený timecode so zvukom klapky. Potom sa zapíše KLAPKA.</span><em>Vhodné pre iPhone v ruke pred kamerou.</em></button>
         </div>
         <p class="hint">Každé zariadenie má vlastné nastavenie – na iPhone ho nájdete v menu … › Nastavenia. Kamery a čísla take nastavíte v okne klapky.</p>
+      </section>
+      <section class="set-page" data-page="scripts">
+        <h3>Scenáre z Rundown Companion</h3>
+        <p class="hint">Scenár sa dá <b>importovať</b> do sekvencie (Súbor › Natiahnuť scenár, dvojklik na súbor .rundown, Otvoriť… alebo pretiahnutím do okna),
+        alebo môžete <b>prepojiť celú knižnicu</b> s priečinkom scenárov – logy, NATOČENÉ a zmeny scén sa potom zapisujú do scenárov priebežne
+        a úpravy z Rundown Companion sa hneď načítajú. Scenáre v priečinku nájdete v prehliadači.</p>
+        <div class="set-row"><button id="setRdBrowse" class="small" data-i="folder">Prehliadač scenárov… (⇧⌘B)</button></div>
       </section>
       <section class="set-page" data-page="phone">
         <p class="hint">iPhone aplikácia TC Logger alebo web v telefóne – zápisy, úpravy a knižnica.</p>

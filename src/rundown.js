@@ -32,6 +32,33 @@
   }
   const touchRundown = (b) => { const q = curSeq(); if (b) b.m = Date.now(); if (q && q.rundown) q.rundown.m = Date.now(); setDirty(true); };
 
+  // ---------- changes made during the shoot (kept in the scenario, Rundown Companion shows them too) ----------
+  // nothing of the original scenario is lost: a cancelled scene stays (status "cut", grey), every change is written
+  // into the scene's own field „ZMENA NA VÝROBE“ (id tcl-chg) – Rundown Companion keeps fields, status and fromLogger
+  const CHG_ID = 'tcl-chg', CHG_LABEL = 'ZMENA NA VÝROBE';
+  const KIND = { new: 'NOVÁ SCÉNA', moved: 'PRESUNUTÁ', edited: 'ZMENENÁ', cut: 'ZRUŠENÁ', back: 'OBNOVENÁ', note: 'POZNÁMKA' };
+  const chgField = (b) => (b.fields || []).find((f) => f && f.id === CHG_ID);
+  function chgKinds(b) {
+    const t = RDM.htmlToText((chgField(b) || {}).text || '');
+    const k = [];
+    if (b.status === 'cut') k.push('cut');
+    if (b.fromLogger) k.push('new');
+    if (/PRESUNUT/i.test(t)) k.push('moved');
+    if (/ZMENEN/i.test(t)) k.push('edited');
+    return k;
+  }
+  function addChg(b, kind, what) {
+    b.fields = Array.isArray(b.fields) ? b.fields : [];
+    let f = chgField(b);
+    if (!f) { f = { id: CHG_ID, label: CHG_LABEL, text: '' }; b.fields.push(f); }
+    const pad = (x) => String(x).padStart(2, '0'), n = new Date();
+    const line = `<b>${KIND[kind] || kind}</b>${what ? ' – ' + RDM.esc(what) : ''} <i>(${n.getDate()}. ${n.getMonth() + 1}. ${pad(n.getHours())}:${pad(n.getMinutes())})</i>`;
+    f.text = f.text ? f.text + '<br>' + line : line;
+    touchRundown(b);
+  }
+  const tmin = (s) => { const m = /(\d{1,2})[:.](\d{2})/.exec(s || ''); return m ? Number(m[1]) * 60 + Number(m[2]) : null; };
+  const fmtShift = (v) => (!v ? 'podľa plánu' : (v > 0 ? `meškáme ${v} min` : `skôr o ${-v} min`));
+
   // ---------- scene panel (left of the log): the whole current scene as in the script ----------
   const LS = { get: (k, d) => { try { const v = localStorage.getItem(k); return v == null ? d : v; } catch (_) { return d; } }, set: (k, v) => { try { localStorage.setItem(k, String(v)); } catch (_) {} } };
   const openUrl = (u) => { if (window.api.openRundownUrl) window.api.openRundownUrl({ url: u }); };
@@ -68,7 +95,7 @@
     const num = (b) => all.indexOf(b) + 1;
     const sel = el('select', { class: 'sc-sel', title: 'Scéna, ktorú práve točíte – nové zápisy sa k nej priradia', onchange: (e) => setScene(e.target.value) },
       el('option', { value: '' }, '— bez scény —'),
-      scenes.map((b) => { const inf = map.get(b.id); return el('option', { value: b.id, selected: cur && cur.id === b.id }, `${num(b)}. ${b.time ? b.time + ' ' : ''}${b.type === 'tmz' ? 'TMZ ' : ''}${b.title || '(bez názvu)'}${inf && inf.inside && b.crew ? ' · ' + b.crew : ''}${b.status === 'shot' ? '  ✓' : ''}`); }));
+      scenes.map((b) => { const inf = map.get(b.id), k = chgKinds(b); return el('option', { value: b.id, selected: cur && cur.id === b.id, style: b.status === 'cut' ? 'color:#888' : '' }, `${num(b)}. ${b.time ? b.time + ' ' : ''}${b.type === 'tmz' ? 'TMZ ' : ''}${b.title || '(bez názvu)'}${inf && inf.inside && b.crew ? ' · ' + b.crew : ''}${b.status === 'shot' ? '  ✓' : ''}${b.status === 'cut' ? '  (zrušená)' : k.includes('new') ? '  (nová)' : k.includes('moved') ? '  (presunutá)' : k.includes('edited') ? '  (zmenená)' : ''}`); }));
     const go = (i) => scenes[i] && setScene(scenes[i].id);
     const prev = el('button', { class: 'sc-nav', title: 'Predchádzajúca scéna (⌥↑)', disabled: idx <= 0 && !!cur, onclick: () => go(cur ? idx - 1 : 0) }, '‹');
     const next = el('button', { class: 'sc-nav', title: 'Ďalšia scéna (⌥↓)', disabled: idx >= scenes.length - 1, onclick: () => go(idx + 1) }, '›');
@@ -76,11 +103,28 @@
       [['', 'Všetky štáby'], ['A', 'ŠTÁB A'], ['B', 'ŠTÁB B'], ['C', 'ŠTÁB C'], ['D', 'ŠTÁB D']].map(([v, t]) => el('option', { value: v, selected: LS.get('rdCrew', '') === v }, t)));
     const hide = el('button', { class: 'sc-nav sp-hide', title: 'Zbaliť panel scény', onclick: () => { LS.set('rdPanelMini', '1'); renderBar(); } }, '«');
     const plus = el('button', { class: 'sc-nav sp-plus', title: 'Nová prázdna scéna – vloží sa za aktuálnu (⌥⌘N)', onclick: newScene }, '+ Scéna');
+    const timed = all.some((b) => tmin(b.time) != null);
+    const auto = timed ? el('button', { class: 'sc-nav sp-auto' + (d.rdAuto === false ? '' : ' on'), title: 'Scéna sa prepína sama podľa času v scenári. Kliknutím: posun začiatku dňa, zapnúť/vypnúť',
+      onclick: () => { d.rdShiftSet = false; d.rdAutoMenu = true; renderBar(); } }, d.rdAuto === false ? '⏱ ručne' : `⏱ ${d.rdShift ? (d.rdShift > 0 ? '+' : '') + d.rdShift + ' min' : 'auto'}`) : null;
     bar.append(el('div', { class: 'sp-head' },
-      el('div', { class: 'sc-row' }, el('span', { class: 'sc-lab' }, 'SCÉNA'), el('span', { class: 'sc-pos' }, cur ? `${num(cur)} / ${all.length}` : `${all.length} scén`), el('span', { class: 'grow' }), plus, crewSel, hide),
+      el('div', { class: 'sc-row' }, el('span', { class: 'sc-lab' }, 'SCÉNA'), el('span', { class: 'sc-pos' }, cur ? `${num(cur)} / ${all.length}` : `${all.length} scén`), el('span', { class: 'grow' }), auto, plus, crewSel, hide),
       el('div', { class: 'sc-row' }, prev, sel, next)));
 
     const body = el('div', { class: 'sp-body' });
+    // start of the shoot day: late / early start → the whole day's times move (scene follows the clock)
+    if (timed && (!d.rdShiftSet || d.rdAutoMenu)) {
+      const pick = (v) => { d.rdShift = v; d.rdShiftSet = true; d.rdAuto = true; d.rdAutoMenu = false; setDirty(true); renderBar(); autoTick(true); status(`Výrobný deň: ${fmtShift(v)} – scéna sa prepína podľa času.`); };
+      const own = el('input', { class: 'sp-shift-own', placeholder: 'min', title: 'Vlastný posun v minútach (záporné = skôr)', onkeydown: (e) => { e.stopPropagation(); if (e.key === 'Enter') { const v = parseInt(e.target.value, 10); if (Number.isFinite(v)) pick(v); } } });
+      body.append(el('div', { class: 'sp-shift' },
+        el('div', { class: 'sp-cap' }, 'AKO DNES ZAČÍNAME?'),
+        el('div', { class: 'sp-shift-btns' }, [-30, -15, -5].map((v) => el('button', { onclick: () => pick(v) }, `${v}`)),
+          el('button', { class: 'plan' + (!d.rdShift ? ' on' : ''), onclick: () => pick(0) }, 'Podľa plánu'),
+          [5, 10, 15, 30, 45, 60].map((v) => el('button', { class: d.rdShift === v ? 'on' : '', onclick: () => pick(v) }, `+${v}`)), own),
+        el('div', { class: 'sp-shift-note' }, 'Meškanie (+) alebo skorší začiatok (−) celého dňa v minútach. Scéna sa potom prepína sama podľa času.'),
+        el('div', { class: 'sp-shift-btns' },
+          el('button', { onclick: () => { d.rdAuto = false; d.rdShiftSet = true; d.rdAutoMenu = false; setDirty(true); renderBar(); } }, 'Prepínať scény ručne'),
+          d.rdAutoMenu ? el('button', { onclick: () => { d.rdShiftSet = true; d.rdAutoMenu = false; renderBar(); } }, 'Zavrieť') : null)));
+    }
     if (!cur) {
       body.append(el('div', { class: 'sp-empty' }, scenes.length ? 'Vyberte scénu, ktorú práve točíte.' : 'Tento deň zatiaľ nemá scény – pridajte ich tlačidlom + Scéna.', el('br'), el('br'), 'Nové zápisy TC sa k nej priradia a v exporte scenára budú pri nej ako LOG.'));
       if (scenes.length) body.append(el('button', { class: 'sp-first', onclick: () => go(0) }, `Začať: ${num(scenes[0])}. ${scenes[0].title || ''}`));
@@ -94,12 +138,19 @@
       card.append(el('div', { class: 'sp-meta' }, cur.time ? el('span', { class: 'sp-time' }, cur.time) : null, cur.type === 'tmz' ? el('span', { class: 'sp-tmz' }, 'TMZ') : null,
         info.inside && cur.crew ? el('span', { class: 'sp-crew' }, 'ŠTÁB ' + cur.crew) : null));
       const tnode = el('div', { class: 'sp-title', title: 'Dvojklik = premenovať scénu' }, cur.title || '(bez názvu)'); tnode.addEventListener('dblclick', () => renameScene(cur, tnode)); card.append(tnode);
-      if (cur.fromLogger) card.append(el('div', { class: 'sp-added' }, 'Pridané na výrobe v TC Loggeri'));
+      const kinds = chgKinds(cur);
+      for (const k of kinds) card.classList.add('chg-' + k);
+      if (kinds.length) card.append(el('div', { class: 'sp-badges' }, kinds.map((k) => el('span', { class: 'chg-b chg-' + k }, KIND[k]))));
+      if (chgField(cur) && RDM.htmlToText(chgField(cur).text).trim()) card.append(el('div', { class: 'sp-chg' }, el('div', { class: 'sp-cap' }, CHG_LABEL), html(chgField(cur).text)));
       const tech = [cur.location, RDM.techSummary(cur)].filter(Boolean);
       if (tech.length) card.append(el('div', { class: 'sp-tech' }, tech.map((t) => el('span', {}, t))));
       if (cur.type === 'tmz' && cur.tmz && (cur.tmz.source || cur.tmz.dur)) card.append(el('div', { class: 'sp-tech' }, cur.tmz.source ? (/^https?:/i.test(cur.tmz.source) ? el('a', { class: 'sp-src', href: cur.tmz.source, onclick: (e) => { e.preventDefault(); openUrl(cur.tmz.source); } }, 'Otvoriť záznam ↗') : el('span', {}, cur.tmz.source)) : null, cur.tmz.dur ? el('span', {}, cur.tmz.dur) : null));
       if (cur.goal) card.append(el('div', { class: 'sp-goal' }, el('b', {}, 'CIEĽ: '), cur.goal));
       if (RDM.htmlToText(cur.text).trim()) card.append(el('div', { class: 'sp-text' }, html(cur.text)));
+      // everything else the scene has (as in the printed scenario): note, props, product placement, own fields
+      const sub = (cap, v) => { if (RDM.htmlToText(v || '').trim()) card.append(el('div', { class: 'sp-notes' }, el('div', { class: 'sp-cap' }, cap), html(v))); };
+      sub('POZNÁMKA', cur.note); sub('REKVIZITY', cur.props); sub('PP', cur.pp);
+      for (const f of cur.fields || []) if (f && f.id !== CHG_ID) sub((f.label || 'POZNÁMKA').toUpperCase(), f.text);
       if (RDM.htmlToText(cur.notes).trim()) card.append(el('div', { class: 'sp-notes' }, el('div', { class: 'sp-cap' }, 'PRODUKČNÉ POZNÁMKY'), html(cur.notes)));
       const photos = (cur.media || []).filter((m) => m.kind === 'photo'), links = (cur.media || []).filter((m) => m.kind === 'link');
       if (photos.length) card.append(el('div', { class: 'sp-photos' }, photos.map((m) => {
@@ -115,6 +166,16 @@
         idx < scenes.length - 1 ? el('button', { class: 'sp-next', title: 'Prejsť na ďalšiu scénu', onclick: () => { if (cur.status !== 'shot') { cur.status = 'shot'; touchRundown(cur); } go(idx + 1); } }, 'Natočené a ďalej ›') : null,
         cur.fromLogger && !n ? el('button', { class: 'sp-del', title: 'Odstrániť túto scénu pridanú na výrobe', onclick: () => deleteScene(cur) }, 'Zmazať') : null,
         el('span', { class: 'sp-count' }, countText(n))));
+      // changes of the scenario on the shoot – marked, nothing of the original is lost
+      const box = el('div', { class: 'sp-form-slot' });
+      body.append(el('div', { class: 'sp-edit' },
+        el('button', { title: 'Presunúť scénu vyššie (zaznačí sa ako PRESUNUTÁ)', onclick: () => moveScene(cur, -1) }, '↑'),
+        el('button', { title: 'Presunúť scénu nižšie (zaznačí sa ako PRESUNUTÁ)', onclick: () => moveScene(cur, 1) }, '↓'),
+        el('button', { title: 'Zmeniť názov alebo čas (zaznačí sa ako ZMENENÁ, pôvodné ostane v poznámke)', onclick: () => editScene(cur, box) }, 'Zmeniť'),
+        el('button', { title: 'Poznámka k zmene scenára', onclick: () => chgNote(cur, box) }, '+ Poznámka k zmene'),
+        cur.status === 'cut'
+          ? el('button', { class: 'sp-back', title: 'Scéna sa znova točí', onclick: () => { cur.status = ''; addChg(cur, 'back'); renderBar(); render(); } }, 'Obnoviť')
+          : el('button', { class: 'sp-cut', title: 'Scéna sa netočí – ostane v scenári sivá', onclick: () => cutScene(cur, box) }, 'Zrušiť scénu')), box);
       body.append(el('div', { class: 'sp-cap' }, 'Z VÝROBY (pôjde do scenára)'));
       const prod = el('textarea', { class: 'sc-prod', rows: 3, placeholder: 'Čo sa reálne stalo, čo chýba, čo dotočiť…', oninput: (e) => { cur.prod = RDM.esc(e.target.value).replace(/\n/g, '<br>'); touchRundown(cur); } });
       prod.value = RDM.htmlToText(cur.prod || '');
@@ -166,14 +227,30 @@
     if (t) { e.preventDefault(); setScene(t.id); }
   }, true);
 
-  function setScene(id) {
+  function setScene(id, byClock) {
     const d = curDay(); if (!d) return;
+    let autoOff = false;
+    if (!byClock && d.rdAuto !== false && (d.scene || '') !== (id || '')) { const rd = rdDay(); if (rd && rd.blocks.some((b) => tmin(b.time) != null)) { d.rdAuto = false; autoOff = true; } }
     d.scene = id || '';
     if (window.LibSync && d.m !== undefined) d.m = Date.now();
     setDirty(true); renderBar(); render();
     const b = sceneById(id);
-    status(b ? `Scéna: ${b.title} – nové zápisy sa priradia k nej.` : 'Zápisy bez scény.');
+    if (byClock) status(`⏱ Podľa času: ${b ? `${b.time} ${b.title}` : ''}`);
+    else status((b ? `Scéna: ${b.title} – nové zápisy sa priradia k nej.` : 'Zápisy bez scény.') + (autoOff ? ' Prepínanie podľa času je vypnuté (zapnete ho tlačidlom ⏱).' : ''));
   }
+  // the scene follows the clock: the last scene whose time (shifted by the day's late / early start) has come
+  function autoTick(force) {
+    const rd = rdDay(), d = curDay(); if (!rd || !d || d.rdAuto === false) return;
+    if (!d.rdShiftSet && !force) return;                        // the start-of-day question first
+    const list = scenesFor(rd).filter((b) => b.status !== 'cut' && tmin(b.time) != null);
+    if (!list.length) return;
+    const n = new Date(), now = n.getHours() * 60 + n.getMinutes() - (Number(d.rdShift) || 0);
+    let pick = null;
+    for (const b of list) { const t = tmin(b.time); if (t <= now && (!pick || t >= tmin(pick.time))) pick = b; }
+    if (pick && pick.id !== d.scene) setScene(pick.id, true);
+  }
+  setInterval(() => autoTick(false), 15000);
+  window.rdAutoTick = autoTick;
 
   // separator rows in the log where the scene changes
   const origRenderTable = window.renderTable;
@@ -194,12 +271,15 @@
     }
   };
   const origRenderLibUi = window.renderLibUi;
-  window.renderLibUi = function () { origRenderLibUi.apply(this, arguments); renderBar(); watch(); };
+  window.renderLibUi = function () { origRenderLibUi.apply(this, arguments); renderBar(); watch(); autoTick(false); };
   let watched = '';
-  function watch() {
-    const q = curSeq(), f = q && q.rundown && q.rundownFile || '';
-    if (f === watched || !window.api.watchRundown) return;
-    watched = f; window.api.watchRundown({ path: f });
+  function watch(force) {
+    if (!window.api.watchRundown) return;
+    const q = curSeq();
+    const files = lib && lib.rundownAuto ? lib.sequences.filter((x) => x.rundown && x.rundownFile).map((x) => x.rundownFile) : [q && q.rundown && q.rundownFile || ''].filter(Boolean);
+    const key = files.join('|');
+    if (key === watched && !force) return;
+    watched = key; window.api.watchRundown({ paths: files });
   }
   if (window.api.onRundownChanged) window.api.onRundownChanged(({ path: f, text }) => {
     let changed = 0;
@@ -208,7 +288,12 @@
       let other; try { other = RDM.normalize(text); } catch (_) { return; }
       if (other.id !== q.rundown.id) continue;
       const before = JSON.stringify(q.rundown);
-      q.rundown = RDM.merge(q.rundown, other);
+      // RD.merge takes the newer project as the base and then compares the other one block by block – but when
+      // "mine" is the newer one it compares mine with itself (out === mine is never true for a copy), so the file's
+      // newer scenes would be ignored. With the file as the base the block-by-block comparison works both ways.
+      const mineM = q.rundown.m || 0;
+      q.rundown = RDM.merge(Object.assign({}, q.rundown, { m: 0 }), other);
+      q.rundown.m = Math.max(mineM, other.m || 0);
       for (const rd of q.rundown.days) { const d = q.days.find((x) => x.rd === rd.id); if (d) { d.label = rd.label; if (rd.date) d.date = rd.date; } else { const nd = newDayObj(q, rd.label, rd.date || todayIso()); nd.rd = rd.id; q.days.push(nd); } }
       if (JSON.stringify(q.rundown) !== before) { changed++; setDirty(true); }
     }
@@ -290,20 +375,85 @@
     doc.logger = { library: lib.name, sequence: q.name, fps: String(lib.fps || '25'), exported: new Date(t).toISOString() };
     return { doc, n };
   }
+  // only what the logger adds or changes (the file keeps everything else): log, Z VÝROBY, NATOČENÉ / ZRUŠENÁ,
+  // the „ZMENA NA VÝROBE“ field, title / time of a changed scene, the order of moved scenes and new scenes
+  function makePatch(q) {
+    const { doc, n } = buildDoc(q, false);
+    const patch = { id: doc.id, blocks: {}, newBlocks: [], order: {} };
+    for (const d of doc.days) {
+      let prev = '', moved = false;
+      for (const b of d.blocks) {
+        patch.blocks[b.id] = { log: b.log || [], prod: b.prod || '', status: b.status || '', m: b.m || 0, title: b.title || '', time: b.time || '',
+          chg: chgField(b) || null, fromLogger: !!b.fromLogger };
+        if (b.fromLogger) { const { blocks: _b, ...dayObj } = d; patch.newBlocks.push({ day: d.id, after: prev, block: b, dayObj }); }
+        if (chgKinds(b).includes('moved')) moved = true;
+        prev = b.id;
+      }
+      if (moved) patch.order[d.id] = d.blocks.map((b) => b.id);
+    }
+    return { doc, n, patch };
+  }
+  // ---------- library linked with the scenarios: the log goes into the .rundown by itself, changes come back ----------
+  let autoT = null;
+  const origSetDirty = window.setDirty;
+  window.setDirty = function (v) {
+    origSetDirty.apply(this, arguments);
+    if (v && lib && lib.rundownAuto) { clearTimeout(autoT); autoT = setTimeout(autoSaveAll, 2500); }
+  };
+  async function autoSaveAll() {
+    if (!lib || !lib.rundownAuto) return;
+    for (const q of lib.sequences) {
+      if (!q.rundown || !q.rundownFile) continue;
+      const { patch } = makePatch(q);
+      const r = await window.api.patchRundown({ path: q.rundownFile, patch });
+      if (r && !r.ok) status(`Scenár „${q.rundown.title || q.name}“ sa nepodarilo zapísať: ${r.error}`);
+    }
+  }
+  window.rdAutoSave = autoSaveAll;
+
+  // ---------- scenario browser (all .rundown in the folder of the linked library) ----------
+  async function browse() {
+    if (!lib) { showWelcome(); return; }
+    if (!lib.rundownDir) lib.rundownDir = await window.api.rundownDefaultDir();
+    const back = el('div', { class: 'modal rd-browser' });
+    const box = el('div', { class: 'modal-box rd-box' });
+    back.append(box); document.body.append(back);
+    const close = () => back.remove();
+    back.addEventListener('mousedown', (e) => { if (e.target === back) close(); });
+    const draw = async () => {
+      const res = await window.api.listRundowns({ dir: lib.rundownDir });
+      const linked = new Map(); for (const q of lib.sequences) if (q.rundown) linked.set(q.rundown.id, q);
+      const search = el('input', { class: 'rd-search', placeholder: 'Hľadať scenár…', oninput: () => filter() });
+      const list = el('div', { class: 'rd-list' });
+      const rows = res.items.map((it) => {
+        const q = linked.get(it.id);
+        const row = el('button', { class: 'rd-row' + (q ? ' linked' : ''), onclick: async () => { const r = await window.api.readRundown(it.path); if (r && r.ok) { close(); await openRundown(r); if (lib.rundownAuto) watch(true); } else status('Scenár sa nedá otvoriť: ' + ((r && r.error) || '')); } },
+          el('div', { class: 'rd-t' }, [it.show, it.title].filter(Boolean).join(' – ')),
+          el('div', { class: 'rd-s' }, `${it.days.join(' · ') || 'bez dní'} · ${it.scenes} scén · upravené ${new Date(it.mtime).toLocaleString('sk-SK', { day: 'numeric', month: 'numeric', hour: '2-digit', minute: '2-digit' })}`),
+          el('div', { class: 'rd-p' }, it.rel),
+          q ? el('span', { class: 'rd-badge' }, `sekvencia ${q.name}`) : null);
+        row.dataset.k = (it.show + ' ' + it.title + ' ' + it.rel).toLowerCase();
+        return row;
+      });
+      const filter = () => { const t = search.value.toLowerCase().trim(); rows.forEach((r) => { r.style.display = !t || r.dataset.k.includes(t) ? '' : 'none'; }); };
+      list.append(...(rows.length ? rows : [el('div', { class: 'rd-empty' }, 'V priečinku nie sú žiadne scenáre (.rundown).')]));
+      const auto = el('input', { type: 'checkbox', checked: !!lib.rundownAuto, onchange: (e) => { lib.rundownAuto = e.target.checked; setDirty(true); watch(true); if (lib.rundownAuto) autoSaveAll(); } });
+      box.innerHTML = '';
+      box.append(el('h3', {}, 'Scenáre (Rundown Companion)'),
+        el('div', { class: 'rd-dir' }, el('span', {}, 'Priečinok: '), el('b', {}, res.dir), el('button', { class: 'small', onclick: async () => { const d = await window.api.pickRundownDir({ dir: lib.rundownDir }); if (d) { lib.rundownDir = d; setDirty(true); draw(); } } }, 'Zmeniť…')),
+        el('label', { class: 'set-check rd-auto' }, auto, el('span', {}, 'Prepojiť knižnicu so scenármi automaticky – logy, NATOČENÉ a zmeny scén sa priebežne zapisujú do scenárov a úpravy z Rundown Companion sa hneď načítajú')),
+        search, list,
+        el('div', { class: 'modal-btns' }, el('button', { onclick: async () => { close(); await openRundown(); } }, 'Importovať iný scenár…'), el('button', { class: 'primary', onclick: close }, 'Hotovo')));
+      search.focus();
+    };
+    await draw();
+  }
+  window.rdBrowse = browse;
+
   async function saveRundown() {
     const q = curSeq();
     if (!q || !q.rundown) { status('Táto sekvencia nemá natiahnutý scenár (Súbor › Natiahnuť scenár…).'); return; }
-    const { doc, n } = buildDoc(q, false);
-    // only what the logger adds: log / prod / status per block, new scenes from the shoot (the file keeps the rest)
-    const patch = { id: doc.id, blocks: {}, newBlocks: [] };
-    for (const d of doc.days) {
-      let prev = '';
-      for (const b of d.blocks) {
-        patch.blocks[b.id] = { log: b.log || [], prod: b.prod || '', status: b.status || '', m: b.m || Date.now() };
-        if (b.fromLogger) { const { blocks: _b, ...dayObj } = d; patch.newBlocks.push({ day: d.id, after: prev, block: b, dayObj }); }
-        prev = b.id;
-      }
-    }
+    const { doc, n, patch } = makePatch(q);
     const r = await window.api.saveRundown({ text: JSON.stringify(doc, null, 1), patch, defaultPath: q.rundownFile, name: RDM.fileBase(doc).replace(/_\d{8}_\d{4}$/, '') + '.rundown' });
     if (r && r.ok) { q.rundownFile = r.path; watched = ''; watch(); setDirty(true); status(`Scenár s ${n} zápismi uložený – otvorí ho aj Rundown Companion.`); }
     else if (r && r.error) status('Uloženie zlyhalo: ' + r.error);
@@ -346,6 +496,7 @@
       const title = inp.value.trim().toUpperCase(); if (!title) { inp.focus(); return; }
       const rd = ensureRd(), d = curDay();
       const b = RDM.newBlock('scene'); b.title = title; b.time = time.value.trim(); b.fromLogger = true;
+      addChg(b, 'new', 'pridaná na výrobe v TC Loggeri');
       const i = rd.blocks.findIndex((x) => x.id === d.scene);
       const cur = i >= 0 ? rd.blocks[i] : null, info = cur ? RDM.crewMap(rd).get(cur.id) : null;
       if (cur && info && info.inside && cur.crew) b.crew = cur.crew;
@@ -358,10 +509,53 @@
       el('div', { class: 'sc-row' }, el('button', { class: 'primary', onclick: ok }, 'Pridať a točiť'), el('button', { onclick: close }, 'Zrušiť')));
     head.after(form); inp.focus();
   }
+  // small form inside the scene panel (no system dialogs)
+  function inlineForm(slot, title, fields, okText, onOk) {
+    slot.innerHTML = '';
+    const ins = fields.map((f) => el('input', { class: 'sp-f-in' + (f.short ? ' short' : ''), placeholder: f.ph || '', value: f.value || '' }));
+    const close = () => { slot.innerHTML = ''; };
+    const ok = () => { const vals = ins.map((i) => i.value.trim()); close(); onOk(vals); };
+    ins.forEach((i) => i.addEventListener('keydown', (e) => { e.stopPropagation(); if (e.key === 'Enter') { e.preventDefault(); ok(); } if (e.key === 'Escape') close(); }));
+    slot.append(el('div', { class: 'sp-new' }, el('div', { class: 'sp-cap' }, title), el('div', { class: 'sc-row' }, ins),
+      el('div', { class: 'sc-row' }, el('button', { class: 'primary', onclick: ok }, okText), el('button', { onclick: close }, 'Zrušiť'))));
+    ins[0].focus(); ins[0].select();
+  }
+  function moveScene(b, dir) {
+    const rd = rdDay(); if (!rd) return;
+    const i = rd.blocks.indexOf(b), j = i + dir;
+    if (i < 0 || j < 0 || j >= rd.blocks.length) return;
+    if (!chgKinds(b).includes('moved') && !b.fromLogger) {      // the original place is written once
+      const before = rd.blocks.slice(0, i).filter(isScene).pop();
+      addChg(b, 'moved', `pôvodne ${before ? `za scénou „${before.title}“` : 'na začiatku dňa'}${b.time ? `, čas ${b.time}` : ''}`);
+    }
+    rd.blocks.splice(i, 1); rd.blocks.splice(j, 0, b);
+    touchRundown(b); renderBar(); render();
+  }
+  function editScene(b, slot) {
+    inlineForm(slot, 'ZMENIŤ SCÉNU (pôvodné ostane v poznámke)', [{ value: b.time || '', ph: 'čas', short: true }, { value: b.title || '', ph: 'názov' }, { ph: 'prečo (nepovinné)' }], 'Uložiť', ([t, title, why]) => {
+      const was = [b.time, b.title].filter(Boolean).join(' ');
+      if (t === (b.time || '') && title.toUpperCase() === (b.title || '').toUpperCase() && !why) return;
+      if (!b.fromLogger) addChg(b, 'edited', `pôvodne: ${was}${why ? '. ' + why : ''}`);
+      else if (why) addChg(b, 'note', why);
+      b.time = t; if (title) b.title = title.toUpperCase();
+      touchRundown(b); renderBar(); render();
+    });
+  }
+  function chgNote(b, slot) {
+    inlineForm(slot, 'POZNÁMKA K ZMENE SCENÁRA', [{ ph: 'napr. presunuté kvôli počasiu' }], 'Pridať', ([t]) => { if (t) { addChg(b, 'note', t); renderBar(); } });
+  }
+  function cutScene(b, slot) {
+    inlineForm(slot, 'ZRUŠIŤ SCÉNU – ostane v scenári sivá', [{ ph: 'prečo (nepovinné)' }], 'Zrušiť scénu', ([why]) => {
+      b.status = 'cut'; addChg(b, 'cut', why);
+      const d = curDay(), rd = rdDay();
+      if (d && d.scene === b.id && rd) { const sc = scenesFor(rd).filter((x) => x.status !== 'cut'); const nx = sc.find((x) => rd.blocks.indexOf(x) > rd.blocks.indexOf(b)); d.scene = nx ? nx.id : d.scene; }
+      renderBar(); render(); status(`Scéna „${b.title}“ je zrušená – v scenári ostane sivá s poznámkou.`);
+    });
+  }
   function renameScene(b, node) {
     node.contentEditable = 'true'; node.classList.add('editing'); node.focus();
     document.getSelection().selectAllChildren(node);
-    const done = (save) => { node.contentEditable = 'false'; node.classList.remove('editing'); const t = node.textContent.trim(); if (save && t && t !== b.title) { b.title = t; touchRundown(b); } renderBar(); render(); };
+    const done = (save) => { node.contentEditable = 'false'; node.classList.remove('editing'); const t = node.textContent.trim(); if (save && t && t !== b.title) { if (!b.fromLogger) addChg(b, 'edited', `pôvodne: ${[b.time, b.title].filter(Boolean).join(' ')}`); b.title = t; touchRundown(b); } renderBar(); render(); };
     node.addEventListener('keydown', (e) => { e.stopPropagation(); if (e.key === 'Enter') { e.preventDefault(); done(true); } if (e.key === 'Escape') { e.preventDefault(); done(false); } });
     node.addEventListener('blur', () => done(true), { once: true });
   }
@@ -372,7 +566,7 @@
     const d = curDay(); d.scene = ''; renderBar(); render(); status(`Scéna „${b.title}“ odstránená.`);
   }
 
-  window.api.onMenu((cmd) => { if (cmd === 'rundownOpen') openRundown(); if (cmd === 'rundownSave') saveRundown(); if (cmd === 'rundownPdf') exportPdf(); if (cmd === 'rundownNewScene') newScene(); });
+  window.api.onMenu((cmd) => { if (cmd === 'rundownBrowse') browse(); if (cmd === 'rundownOpen') openRundown(); if (cmd === 'rundownSave') saveRundown(); if (cmd === 'rundownPdf') exportPdf(); if (cmd === 'rundownNewScene') newScene(); });
   window.rdOpen = openRundown; window.rdSave = saveRundown; window.rdPdf = exportPdf; window.rdNewScene = newScene;
   // a .rundown from the Finder (double-click / Open With / Dock) or the command line
   if (window.api.onRundownFile) window.api.onRundownFile((r) => openRundown(r));

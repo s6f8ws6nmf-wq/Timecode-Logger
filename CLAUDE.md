@@ -96,4 +96,16 @@ Cieľový Mac používateľa: 12" MacBook (Intel Core M, macOS 11.7 Big Sur) –
 - Uloženie späť (`rundown-save` s `patch`): súbor sa znova prečíta z disku a do surového JSON sa podľa id bloku zapíše
   iba log/prod/status (+ m) a nové scény z výroby (`fromLogger`); ostatné aj neznáme polia ostanú. Atomicky + `.bak`.
 - Testy bez dialógov: `TCL_RUNDOWN_OPEN`, `TCL_RUNDOWN_SAVE`, `TCL_RUNDOWN_PDF`, `TCL_TEST_CONFIRM` (index tlačidla).
+- Zmeny scenára na výrobe (nič zo starého sa nestratí): ↑/↓ presun, Zmeniť (čas/názov), Zrušiť scénu (`status:'cut'`, sivá,
+  ostáva), Obnoviť, + Poznámka k zmene, nová scéna (`fromLogger`). Záznam = vlastné pole bloku `{id:'tcl-chg', label:'ZMENA NA VÝROBE'}`
+  (Rundown Companion zachová pole, status aj fromLogger a ukáže ich v editore aj PDF). Druhy sa čítajú z poľa (`chgKinds`).
+- Uloženie/patch zapisuje: log vždy; prod/status/title/time/pole tcl-chg len ak je `m` loggera ≥ `m` v súbore; poradie dňa
+  (`patch.order`) pri presunutých scénach; nové scény. 
+- Čas: scéna s časom sa prepína sama (`autoTick` každých 15 s, posledná scéna s časom ≤ teraz − posun). Na začiatku dňa
+  „AKO DNES ZAČÍNAME?“ (`d.rdShift` min, `d.rdShiftSet`), ⏱ v hlavičke; ručný výber vypne auto (`d.rdAuto=false`).
+- Knižnica ↔ priečinok scenárov: `lib.rundownDir` (predvolene iCloud › Rundown Companion), `lib.rundownAuto` = logy sa samy
+  zapisujú (`rundown-patch`, 2,5 s po zmene) a sledujú sa všetky prepojené súbory. Prehliadač scenárov ⇧⌘B (`rundown-list`),
+  aj Nastavenia › Scenáre.
+- Pozor: `RD.merge` z Rundown Companion pri novšom „mine“ porovnáva samo so sebou (`out === mine` je pre kópiu vždy false)
+  → v `rundown.js` sa volá s `mine.m = 0` (súbor ako základ). Tú istú chybu má aj Rundown Companion.
 - Od podpory Rundown Companion je Mac verzia **2.x** (2.0.0).

@@ -875,6 +875,7 @@ $('setMore').addEventListener('click', () => { closeSettings(); window.api.openT
 const setGo = (fn) => () => { closeSettings(); setTimeout(fn, 50); };
 $('setLtcOpen').addEventListener('click', setGo(() => $('btnLtc').click()));
 $('setTcSet').addEventListener('click', setGo(() => $('btnSetTc').click()));
+$('setRdBrowse').addEventListener('click', setGo(() => window.rdBrowse && window.rdBrowse()));
 $('setTcTod').addEventListener('click', () => { $('btnTod').click(); });
 $('setTcZero').addEventListener('click', () => { $('btnZero').click(); });
 $('setCamOpen').addEventListener('click', setGo(() => $('btnCam').click()));
