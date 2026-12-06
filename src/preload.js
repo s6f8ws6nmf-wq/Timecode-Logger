@@ -1,4 +1,4 @@
-const { contextBridge, ipcRenderer } = require('electron');
+const { contextBridge, ipcRenderer, webUtils } = require('electron');
 contextBridge.exposeInMainWorld('api', {
   saveProject: (args) => ipcRenderer.invoke('save-project', args),
   openProject: () => ipcRenderer.invoke('open-project'),
@@ -43,6 +43,10 @@ contextBridge.exposeInMainWorld('api', {
   exportMany: (a) => ipcRenderer.invoke('export-many', a),
   importTxt: () => ipcRenderer.invoke('import-txt'),
   openRundown: () => ipcRenderer.invoke('rundown-open'),
+  pendingRundown: () => ipcRenderer.invoke('rundown-pending'),
+  readRundown: (p) => ipcRenderer.invoke('rundown-read', p),
+  onRundownFile: (cb) => ipcRenderer.on('rundown-file', (_e, r) => cb(r)),
+  pathForFile: (f) => { try { return webUtils.getPathForFile(f); } catch (_) { return ''; } },
   saveRundown: (a) => ipcRenderer.invoke('rundown-save', a),
   watchRundown: (a) => ipcRenderer.invoke('rundown-watch', a),
   onRundownChanged: (cb) => ipcRenderer.on('rundown-changed', (_e, d) => cb(d)),

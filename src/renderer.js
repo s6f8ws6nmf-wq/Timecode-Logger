@@ -719,6 +719,7 @@ async function openLibrary() {
     if (!lib) { await window.api.confirm({ message: 'Najprv vytvorte alebo otvorte knižnicu.', detail: 'TXT sa importuje do vybraného výrobného dňa.', buttons: ['OK'] }); return; }
     return importTxt(r);
   }
+  if (r.rundown) { if (window.rdOpen) window.rdOpen(r); return; }     // a scenario from Rundown Companion
   if (r.old) {                   // an old project file: import it into the open library
     if (!lib) { await window.api.confirm({ message: 'Toto je starý projekt (.tclog).', detail: 'Najprv vytvorte alebo otvorte knižnicu, potom ho importujte (Súbor › Importovať starý projekt).', buttons: ['OK'] }); return; }
     const { q, day } = importOldProject(r.data);
@@ -2635,4 +2636,10 @@ requestAnimationFrame(tick);
 (async () => {
   const r = await window.api.lastLibrary();
   if (r && r.ok) setLibrary(r.data, r.filePath); else { renderLibUi(); showWelcome(); }
+  // scenarios opened from the Finder / command line before the window was ready
+  // the scenario module (rundown.js) loads after this file – wait for it before asking for files from the Finder
+  for (let i = 0; i < 100 && !window.rdOpen; i++) await new Promise((r) => setTimeout(r, 50));
+  if (window.api.pendingRundown) for (const f of await window.api.pendingRundown()) {
+    try { if (window.rdOpen) await window.rdOpen(f); } catch (e) { status('Scenár sa nedá otvoriť: ' + e.message); LOG('error', 'rundown', e.stack || e.message); }
+  }
 })();

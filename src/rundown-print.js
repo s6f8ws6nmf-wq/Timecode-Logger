@@ -139,7 +139,7 @@
   const cellVal = (v) => (/<[a-z]/i.test(v) ? v : RD.mdToHtml(v).replace(/^<div>|<\/div>$/g, '').replace(/<\/div><div>/g, '<br>'));
 
   function header(p) {
-    const rows = p.header.filter((r) => r.value || r.label);
+    const rows = RD.headerRows(p).filter((r) => r.value || r.label);
     const qrUrl = p.qr || ((p.header.find((r) => /PREZENT/i.test(r.label)) || {}).value || '').trim();
     const qr = /^https?:/.test(qrUrl) ? qrSvg(qrUrl) : '';
     let h = '<table class="hdr">';
@@ -186,7 +186,7 @@
       const withDesc = p.people.filter((q) => q.desc || q.story || q.absent || q.hear);
       if (withDesc.length) {
         h += '<div class="pdesc">';
-        for (const q of withDesc) h += `<div class="p ${q.absent ? 'abs' : ''}"><b class="n">${esc(q.name.toUpperCase())}${q.age ? ` (${esc(q.age)})` : ''}${q.role ? ' – ' + esc(q.role) : ''}</b>${(q.videos || []).map((v, i) => ` <a class="vlink" href="${esc(v.url)}">▶ VIDEO${q.videos.length > 1 ? ' ' + (i + 1) : ''}</a>`).join('')}<div class="d">${q.desc}</div>${q.story ? `<div class="r">POZNÁMKA: ${esc(q.story)}</div>` : ''}${q.hear && RD.htmlToText(q.hear).trim() ? `<div class="hear"><b>POTREBUJEME POČUŤ:</b>${q.hear}</div>` : ''}${q.absent ? '<div class="r">NEBUDE ÚČINKOVAŤ</div>' : ''}</div>`;
+        for (const q of withDesc) h += `<div class="p ${q.absent ? 'abs' : ''}"><b class="n">${esc(q.name.toUpperCase())}${q.age ? ` (${esc(q.age)})` : ''}${q.role ? ' – ' + esc(q.role) : ''}</b>${(q.videos || []).map((v, i) => ` <a class="vlink" href="${esc(v.url)}">▶ ${esc(v.title || 'VIDEO' + (q.videos.length > 1 ? ' ' + (i + 1) : ''))}</a>`).join('')}<div class="d">${q.desc}</div>${q.story ? `<div class="r">POZNÁMKA: ${esc(q.story)}</div>` : ''}${q.hear && RD.htmlToText(q.hear).trim() ? `<div class="hear"><b>POTREBUJEME POČUŤ:</b>${q.hear}</div>` : ''}${q.absent ? '<div class="r">NEBUDE ÚČINKOVAŤ</div>' : ''}</div>`;
         h += '</div>';
       }
     }
@@ -235,20 +235,23 @@
       return h;
     }
     if (b.type === 'merge') return `<tr class="bar"><td colspan="${N}">ZLÚČENIE ŠTÁBU</td></tr>`;
+    let pre = '';
     if (b.type === 'band') {
       const ph = b.media.filter((m) => m.kind === 'photo');
-      return `<tr class="band"><td colspan="${N}" style="background:${b.color === 'navy' ? '#3B4D6B' : b.color === 'grey' ? '#4A4E57' : '#B01C1C'}">${esc(b.title)}</td></tr>`
-        + (ph.length ? `<tr class="bandpics"><td colspan="${N}">${pics(ph)}</td></tr>` : '');
+      pre = `<tr class="band"><td colspan="${N}" style="background:${b.color === 'navy' ? '#3B4D6B' : b.color === 'grey' ? '#4A4E57' : rgb(RD.blockColor('band'))}">${esc(b.title)}</td></tr>`;
+      if (!RD.sceneLike(b)) return pre + (ph.length ? `<tr class="bandpics"><td colspan="${N}">${pics(ph)}</td></tr>` : '');
     }
     if (b.type === 'sync') {
       return `<tr class="sync"><td colspan="${N}"><h2>${esc(b.title || 'SYNCHRÓNY')}</h2><div class="g">${RD.syncItems(opts.p, b).map((it) => `<div class="it"><div class="h">${esc((it.name || '').toUpperCase())}${it.sub ? ' - ' + esc(it.sub) : ''}</div>${it.text || ''}</div>`).join('')}</div></td></tr>`;
     }
-    if (b.type === 'note') return `<tr class="note"><td colspan="${N}">${b.title ? `<b>${esc(b.title)}</b><br>` : ''}${b.text}${pics(b.media.filter((m) => m.kind === 'photo'))}</td></tr>`;
+    if (b.type === 'note' && !RD.sceneLike(b)) return `<tr class="note"><td colspan="${N}">${b.title ? `<b>${esc(b.title)}</b><br>` : ''}${b.text}${pics(b.media.filter((m) => m.kind === 'photo'))}</td></tr>`;
     const crewBg = info && info.inside && b.crew ? RD.CREW_COLORS[b.crew] : '';
     const photos = b.media.filter((m) => m.kind === 'photo'), links = b.media.filter((m) => m.kind === 'link');
-    let L = `<div class="T">${b.type === 'tmz' ? '<span class="tmzb">PLAYOUT</span>' : ''}${b.time ? `<span class="tm">${esc(b.time)} – </span>` : ''}${esc(b.title)}${b.crew && info && info.inside ? `<span class="crewt" style="background:#fff">${RD.crewLabel(b.crew)}</span>` : ''}</div>`;
+    let L = `<div class="T">${b.type === 'tmz' ? '<span class="tmzb">PLAYOUT</span>' : b.type === 'note' ? '<span class="tmzb noteb">POZNÁMKA</span>' : ''}${b.time ? `<span class="tm">${esc(b.time)}${b.type === 'band' ? '' : ' – '}</span>` : ''}${b.type === 'band' ? '' : esc(b.title)}${b.crew && info && info.inside ? `<span class="crewt" style="background:#fff">${RD.crewLabel(b.crew)}</span>` : ''}</div>`;
     L += `<div class="tx">${b.text || ''}</div>`;
     if (b.note) L += `<div class="sub"><b>POZNÁMKA</b>${b.note}</div>`;
+    if (b.props) L += `<div class="sub"><b>REKVIZITY</b>${b.props}</div>`;
+    if (b.pp) L += `<div class="sub"><b>PP</b>${b.pp}</div>`;
     for (const f of b.fields || []) if (f.text || f.label) L += `<div class="sub"><b>${esc((f.label || 'POZNÁMKA').toUpperCase())}</b>${f.text}</div>`;
     L += pics(photos);
     let R = '';
@@ -266,7 +269,7 @@
       if (b.log && b.log.length) G += `<table class="lg">${b.log.map((e) => `<tr><td class="tc">${esc(e.tc)}</td><td>${e.label ? `<b>${esc(e.label)}</b> ` : ''}${esc(e.note)}</td></tr>`).join('')}</table>`;
       if (!G) G = '<div class="nolog">—</div>';
     }
-    return `<tr class="blk${b.type === 'tmz' ? ' tmz' : ''}${opts.logs ? ' w3' : ''}"><td class="L"${crewBg ? ` style="background:${crewBg}"` : ''}>${L}</td><td class="R">${R}</td>${opts.logs ? `<td class="G">${G}</td>` : ''}</tr>`;
+    return pre + `<tr class="blk${b.type === 'tmz' ? ' tmz' : b.type === 'band' ? ' bandx' : b.type === 'note' ? ' notex' : ''}${opts.logs ? ' w3' : ''}"><td class="L"${crewBg ? ` style="background:${crewBg}"` : ''}>${L}</td><td class="R">${R}</td>${opts.logs ? `<td class="G">${G}</td>` : ''}</tr>`;
   }
 
   function day(d, opts) {
@@ -278,13 +281,20 @@
     return h + '</table></div>';
   }
 
+  // colours of PLAYOUT / PÁS / POZNÁMKA from Nastavenia (RD.blockColor); written in rgb() so the theme colour swap (#3B4D6B) does not touch them
+  const rgb = (hex) => `rgb(${[1, 3, 5].map((i) => parseInt(hex.slice(i, i + 2), 16)).join(',')})`;
+  function blockCss() {
+    const t = RD.blockColor('tmz'), b = RD.blockColor('band'), n = RD.blockColor('note');
+    return `.tmz .L{background:${rgb(RD.tint(t, 0.85))}}.tmzb{background:${rgb(t)}}.tmzb.bandb{background:${rgb(b)}}.tmzb.noteb{background:${rgb(n)}}`
+      + `tr.bandx td.L{background:${rgb(RD.tint(b, 0.9))}}tr.notex td.L{background:${rgb(RD.tint(n, 0.88))}}tr.note td{background:${rgb(RD.tint(n, 0.9))}}`;
+  }
   function html(p, opts) {
     opts = Object.assign({}, opts || {}, { p });
     let body = opts.only ? '' : header(p) + people(p);
     for (const d of p.days) if ((!opts.day || opts.day === d.id) && (d.blocks.length || opts.day)) body += day(d, opts);
     const pr = opts.only || opts.day ? [] : RD.propsList(p);
     if (pr.length) body += `<div class="day props"><h2 class="bar">REKVIZITY</h2><table class="pt"><tr><th></th><th>Rekvizita</th><th>Počet</th><th>Kedy</th><th>Kto zabezpečí</th><th>Poznámka</th></tr>${pr.map((r) => `<tr><td class="ok">${r.done ? '✓' : '☐'}</td><td><b>${esc(r.name)}</b></td><td>${esc(r.qty)}</td><td>${esc(r.when)}</td><td>${esc(r.who)}</td><td>${esc(r.note)}</td></tr>`).join('')}</table></div>`;
-    const out = `<!DOCTYPE html><html lang="sk"><head><meta charset="utf-8"><title>${esc(RD.fileBase(p))}</title><style>@page{size:A4}${CSS}</style></head><body>${body}</body></html>`;
+    const out = `<!DOCTYPE html><html lang="sk"><head><meta charset="utf-8"><title>${esc(RD.fileBase(p))}</title><style>@page{size:A4}${CSS}${blockCss()}</style></head><body>${body}</body></html>`;
     const c = RD.themeColor(p);       // chosen header colour replaces the navy (and its light tint)
     return c.toUpperCase() === '#3B4D6B' ? out : out.replace(/#3B4D6B/gi, c).replace(/#C9D3E3/gi, RD.tint(c, 0.72));
   }

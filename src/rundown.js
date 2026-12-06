@@ -9,7 +9,8 @@
   if (!RDM) return;
   const bar = document.getElementById('scenePanel');
   const fold = (s) => String(s || '').toLowerCase().normalize('NFD').replace(/[̀-ͯ]/g, '').replace(/\s+/g, ' ').trim();
-  const isScene = (b) => b.type === 'scene' || b.type === 'tmz';
+  // scenes, TMZ – and a band / note that carries scene content (time, crew, cameras, people…, RD.sceneLike)
+  const isScene = (b) => b.type === 'scene' || b.type === 'tmz' || ((b.type === 'band' || b.type === 'note') && !!(RDM.sceneLike && RDM.sceneLike(b)));
 
   function rdDay() {
     const q = curSeq(), d = curDay();
@@ -215,9 +216,10 @@
   });
 
   // ---------- import ----------
-  async function openRundown() {
-    if (!lib) { showWelcome(); status('Najprv vytvorte alebo otvorte knižnicu.'); return; }
-    const r = await window.api.openRundown();
+  // r = { path, text } when the file came from the Finder / Otvoriť… / drag & drop, otherwise the dialog asks
+  async function openRundown(given) {
+    if (!lib) { showWelcome(); status('Najprv vytvorte alebo otvorte knižnicu – potom scenár otvorte znova.'); return; }
+    const r = given && given.text ? { ok: true, ...given } : await window.api.openRundown();
     if (!r || !r.ok) { if (r && r.error) status('Scenár sa nedá otvoriť: ' + r.error); return; }
     let doc;
     try { doc = RDM.normalize(r.text); } catch (e) { status('Scenár sa nedá otvoriť: ' + e.message); return; }
@@ -230,10 +232,21 @@
     } else {
       const cur = curSeq();
       const empty = cur && cur.days.every((d) => !(d.entries || []).length) && !cur.rundown;
-      q = empty ? cur : { id: rid(), name, created: new Date().toISOString(), days: [] };
-      if (!empty) lib.sequences.push(q);
-      q.name = name;
-      if (empty) q.days = [];
+      let attach = false;
+      if (cur && !empty) {                     // a sequence is open: add the scenario to it, or a new sequence?
+        const a = await window.api.confirm({ message: `Natiahnuť scenár „${doc.title || name}“`,
+          detail: `Otvorená je sekvencia „${cur.name}“. Pripojiť scenár k nej (dni sa spárujú podľa názvu, zápisy ostanú), alebo vytvoriť novú sekvenciu?`,
+          buttons: ['Pripojiť k otvorenej', 'Nová sekvencia', 'Zrušiť'] });
+        if (a === 2 || a == null) return;
+        attach = a === 0;
+      }
+      if (attach) q = cur;
+      else {
+        q = empty ? cur : { id: rid(), name, created: new Date().toISOString(), days: [] };
+        if (!empty) lib.sequences.push(q);
+        q.name = name;
+        if (empty) q.days = [];
+      }
     }
     q.rundown = doc; q.rundownFile = r.path; watched = ''; 
     for (const rd of doc.days) {
@@ -281,7 +294,17 @@
     const q = curSeq();
     if (!q || !q.rundown) { status('Táto sekvencia nemá natiahnutý scenár (Súbor › Natiahnuť scenár…).'); return; }
     const { doc, n } = buildDoc(q, false);
-    const r = await window.api.saveRundown({ text: JSON.stringify(doc, null, 1), defaultPath: q.rundownFile, name: RDM.fileBase(doc).replace(/_\d{8}_\d{4}$/, '') + '.rundown' });
+    // only what the logger adds: log / prod / status per block, new scenes from the shoot (the file keeps the rest)
+    const patch = { id: doc.id, blocks: {}, newBlocks: [] };
+    for (const d of doc.days) {
+      let prev = '';
+      for (const b of d.blocks) {
+        patch.blocks[b.id] = { log: b.log || [], prod: b.prod || '', status: b.status || '', m: b.m || Date.now() };
+        if (b.fromLogger) { const { blocks: _b, ...dayObj } = d; patch.newBlocks.push({ day: d.id, after: prev, block: b, dayObj }); }
+        prev = b.id;
+      }
+    }
+    const r = await window.api.saveRundown({ text: JSON.stringify(doc, null, 1), patch, defaultPath: q.rundownFile, name: RDM.fileBase(doc).replace(/_\d{8}_\d{4}$/, '') + '.rundown' });
     if (r && r.ok) { q.rundownFile = r.path; watched = ''; watch(); setDirty(true); status(`Scenár s ${n} zápismi uložený – otvorí ho aj Rundown Companion.`); }
     else if (r && r.error) status('Uloženie zlyhalo: ' + r.error);
   }
@@ -351,5 +374,17 @@
 
   window.api.onMenu((cmd) => { if (cmd === 'rundownOpen') openRundown(); if (cmd === 'rundownSave') saveRundown(); if (cmd === 'rundownPdf') exportPdf(); if (cmd === 'rundownNewScene') newScene(); });
   window.rdOpen = openRundown; window.rdSave = saveRundown; window.rdPdf = exportPdf; window.rdNewScene = newScene;
+  // a .rundown from the Finder (double-click / Open With / Dock) or the command line
+  if (window.api.onRundownFile) window.api.onRundownFile((r) => openRundown(r));
+  // dropped onto the window
+  document.addEventListener('dragover', (e) => { if (e.dataTransfer && [...e.dataTransfer.items || []].some((i) => i.kind === 'file')) e.preventDefault(); });
+  document.addEventListener('drop', async (e) => {
+    const f = e.dataTransfer && [...e.dataTransfer.files].find((x) => /\.rundown$/i.test(x.name));
+    if (!f) return;
+    e.preventDefault(); e.stopPropagation();
+    const p = window.api.pathForFile ? window.api.pathForFile(f) : '';
+    const r = p ? await window.api.readRundown(p) : { ok: true, path: '', text: await f.text() };
+    if (r && r.ok) openRundown(r); else status('Scenár sa nedá otvoriť: ' + ((r && r.error) || ''));
+  }, true);
   renderBar();
 })();

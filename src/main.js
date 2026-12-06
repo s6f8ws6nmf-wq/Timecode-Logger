@@ -247,7 +247,7 @@ function createWindow() {
     forceClose = true;
     win.close();
   });
-  win.on('closed', () => { win = null; forceClose = false; });
+  win.on('closed', () => { win = null; forceClose = false; rendererReady = false; });
 }
 
 // ---- IPC ----
@@ -328,9 +328,10 @@ ipcMain.handle('lib-open', async () => {
   const r = await dialog.showOpenDialog(win, {
     title: 'Otvoriť knižnicu (alebo importovať starý projekt .tclog / TXT)',
     properties: ['openFile'],
-    filters: [{ name: 'Knižnica, starý projekt alebo TXT', extensions: ['tclib', 'tclog', 'json', 'txt', 'csv', 'tsv', 'edl'] }]
+    filters: [{ name: 'Knižnica, scenár (Rundown Companion), starý projekt alebo TXT', extensions: ['tclib', 'rundown', 'tclog', 'json', 'txt', 'csv', 'tsv', 'edl'] }]
   });
   if (r.canceled || !r.filePaths.length) return { ok: false };
+  if (isRundownFile(r.filePaths[0])) return { ok: true, rundown: true, path: r.filePaths[0], text: fs.readFileSync(r.filePaths[0], 'utf8') };
   if (/\.(txt|csv|tsv|edl)$/i.test(r.filePaths[0])) {             // text files are imported into the selected shoot day
     const buf = fs.readFileSync(r.filePaths[0]);
     let text = new TextDecoder('utf-8').decode(buf);
@@ -380,12 +381,83 @@ ipcMain.handle('rundown-open', async () => {
   if (r.canceled || !r.filePaths.length) return { ok: false };
   try { return { ok: true, path: r.filePaths[0], text: fs.readFileSync(r.filePaths[0], 'utf8') }; } catch (err) { return { ok: false, error: err.message }; }
 });
-ipcMain.handle('rundown-save', async (_e, { text, defaultPath, name }) => {
+// Saving the log back into a .rundown never drops anything the scenario has: the file is read again from disk and
+// only log / prod / status (+ m) of its blocks are written into its raw JSON (by block id), plus the scenes added
+// during the shoot. Every other field – also ones this app does not know – stays as it is.
+function patchRundownJson(raw, patch) {
+  if (!raw || !Array.isArray(raw.days)) throw new Error('Súbor nie je scenár Rundown Companion.');
+  const where = new Map();
+  for (const d of raw.days) for (const b of (Array.isArray(d.blocks) ? d.blocks : [])) if (b && b.id) where.set(b.id, b);
+  let changed = 0;
+  for (const [id, p] of Object.entries(patch.blocks || {})) {
+    const b = where.get(id); if (!b) continue;
+    let diff = false;
+    for (const k of ['log', 'prod', 'status']) {
+      if (!(k in p)) continue;
+      const empty = (v) => v === undefined || v === null || v === '' || (Array.isArray(v) && !v.length);
+      if (empty(p[k]) && empty(b[k])) continue;
+      if (JSON.stringify(p[k]) !== JSON.stringify(b[k])) { b[k] = p[k]; diff = true; }
+    }
+    if (diff) { if (p.m) b.m = p.m; changed++; }
+  }
+  for (const nb of patch.newBlocks || []) {           // scenes added during the shoot (TC Logger)
+    if (!nb || !nb.block || !nb.block.id || where.has(nb.block.id)) continue;
+    let day = raw.days.find((d) => d.id === nb.day);
+    if (!day) { day = nb.dayObj ? { ...nb.dayObj, blocks: [] } : null; if (!day) continue; raw.days.push(day); }
+    if (!Array.isArray(day.blocks)) day.blocks = [];
+    const i = nb.after ? day.blocks.findIndex((b) => b && b.id === nb.after) : -1;
+    day.blocks.splice(i >= 0 ? i + 1 : day.blocks.length, 0, nb.block);
+    where.set(nb.block.id, nb.block);
+    changed++;
+  }
+  return changed;
+}
+function writeAtomic(file, text) {
+  const tmp = file + '.tmp-' + process.pid;
+  fs.writeFileSync(tmp, text);
+  if (fs.existsSync(file)) fs.copyFileSync(file, file + '.bak');
+  fs.renameSync(tmp, file);
+}
+ipcMain.handle('rundown-save', async (_e, { text, patch, defaultPath, name }) => {
   const r = process.env.TCL_RUNDOWN_SAVE ? { filePath: process.env.TCL_RUNDOWN_SAVE } : await dialog.showSaveDialog(win, { title: 'Uložiť scenár s logmi', defaultPath: defaultPath || path.join(rundownDir(), name || 'scenar.rundown'), filters: [{ name: 'Scenár (.rundown)', extensions: ['rundown'] }] });
   if (r.canceled || !r.filePath) return { ok: false };
-  try { fs.writeFileSync(r.filePath + '.tmp', text); if (fs.existsSync(r.filePath)) fs.copyFileSync(r.filePath, r.filePath + '.bak'); fs.renameSync(r.filePath + '.tmp', r.filePath); return { ok: true, path: r.filePath }; }
-  catch (err) { return { ok: false, error: err.message }; }
+  try {
+    let out = text, mode = 'new';
+    if (patch && fs.existsSync(r.filePath)) {
+      let raw = null; try { raw = JSON.parse(fs.readFileSync(r.filePath, 'utf8')); } catch (_) {}
+      if (raw && Array.isArray(raw.days) && (!patch.id || !raw.id || raw.id === patch.id)) {
+        const n = patchRundownJson(raw, patch);
+        out = JSON.stringify(raw, null, 1); mode = 'patch:' + n;
+      }
+    }
+    writeAtomic(r.filePath, out);
+    log.info('rundown', `uložené (${mode}): ${r.filePath}`);
+    return { ok: true, path: r.filePath, mode };
+  } catch (err) { return { ok: false, error: err.message }; }
 });
+// .rundown from the Finder (double-click, Open With, the Dock), the command line or dropped into the window
+const isRundownFile = (p) => {
+  if (typeof p !== 'string' || !fs.existsSync(p)) return false;
+  if (/\.rundown$/i.test(p)) return true;
+  if (!/\.json$/i.test(p)) return false;
+  try { return readJson(p).format === 'rundown-companion'; } catch (_) { return false; }
+};
+const pendingRundown = [];
+let rendererReady = false;
+function deliverRundown(p) {
+  if (!isRundownFile(p)) return;
+  if (win && !win.isDestroyed() && rendererReady) {
+    try { win.webContents.send('rundown-file', { path: p, text: fs.readFileSync(p, 'utf8') }); if (win.isMinimized()) win.restore(); win.show(); } catch (_) {}
+  } else pendingRundown.push(p);
+}
+app.on('open-file', (e, p) => { e.preventDefault(); deliverRundown(p); });       // registered before 'ready'
+for (const a of process.argv.slice(1)) if (!a.startsWith('-') && /\.rundown$/i.test(a)) { const p = path.resolve(a); if (isRundownFile(p)) pendingRundown.push(p); }
+ipcMain.handle('rundown-pending', () => {
+  rendererReady = true;
+  if (pendingRundown.length) log.info('rundown', 'otvorené z Findera / príkazového riadka: ' + pendingRundown.join(', '));
+  return pendingRundown.splice(0).filter((p) => fs.existsSync(p)).map((p) => ({ path: p, text: fs.readFileSync(p, 'utf8') }));
+});
+ipcMain.handle('rundown-read', (_e, p) => { try { if (!isRundownFile(p)) return { ok: false, error: 'Toto nie je scenár (.rundown).' }; return { ok: true, path: p, text: fs.readFileSync(p, 'utf8') }; } catch (err) { return { ok: false, error: err.message }; } });
 // the scenario file changed (edited in Rundown Companion, synced by iCloud) → the scene panel updates
 let rundownWatched = '';
 ipcMain.handle('rundown-watch', (_e, { path: f }) => {
@@ -566,6 +638,7 @@ ipcMain.handle('export-txt', async (_e, { text, suggestedName, title, ext, filte
 });
 
 ipcMain.handle('confirm', async (_e, { message, detail, buttons }) => {
+  if (process.env.TCL_TEST_CONFIRM) return Number(process.env.TCL_TEST_CONFIRM);      // tests: no dialog
   const r = await dialog.showMessageBox(win, {
     type: 'question', buttons: buttons || ['OK', 'Zrušiť'],
     defaultId: 0, cancelId: (buttons || [1, 1]).length - 1, message, detail

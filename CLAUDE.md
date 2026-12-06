@@ -88,4 +88,12 @@ Cieľový Mac používateľa: 12" MacBook (Intel Core M, macOS 11.7 Big Sur) –
 - Export PDF „Scenár s logmi“ (Export › …, Súbor › Exportovať scenár s logmi do PDF): `src/rundown-print.js` = kópia
   `web/print.js` (s `logs:true` má tretí stĺpec LOG Z VÝROBY), `rundown-qrcode.js`, IPC `rundown-pdf` (printToPDF).
   Zápisy bez scény idú do bloku ZÁPISY BEZ SCÉNY.
-- Testy bez dialógov: `TCL_RUNDOWN_OPEN`, `TCL_RUNDOWN_SAVE`, `TCL_RUNDOWN_PDF`.
+- Otvorenie `.rundown`: dvojklik/Otvoriť v programe (`build/Info.extra.plist` CFBundleDocumentTypes + UTImportedType
+  `sk.creativision.rundown`, `app.on('open-file')` aj pred ready, `.rundown` v argv → `rundown-pending` po načítaní
+  knižnice; renderer čaká na `window.rdOpen`), Súbor › Otvoriť… (`lib-open` vráti `{rundown:true}`), pretiahnutie do okna
+  (`webUtils.getPathForFile`). Ak je otvorená neprázdna sekvencia: „Pripojiť k otvorenej“ / „Nová sekvencia“.
+- Pás/poznámka sa zobrazí ako scéna, keď `RD.sceneLike(b)`.
+- Uloženie späť (`rundown-save` s `patch`): súbor sa znova prečíta z disku a do surového JSON sa podľa id bloku zapíše
+  iba log/prod/status (+ m) a nové scény z výroby (`fromLogger`); ostatné aj neznáme polia ostanú. Atomicky + `.bak`.
+- Testy bez dialógov: `TCL_RUNDOWN_OPEN`, `TCL_RUNDOWN_SAVE`, `TCL_RUNDOWN_PDF`, `TCL_TEST_CONFIRM` (index tlačidla).
+- Od podpory Rundown Companion je Mac verzia **2.x** (2.0.0).

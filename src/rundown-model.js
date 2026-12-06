@@ -33,7 +33,7 @@
 
   function newBlock(type, extra) {
     const b = { id: rid('b'), type: type || 'scene', title: '', text: '', notes: '', goal: '', time: '', location: '',
-      cams: [], camCount: 0, sound: [], crew: '', media: [], note: '', fields: [], people: [], m: now() };
+      cams: [], camCount: 0, sound: [], crew: '', media: [], note: '', props: '', pp: '', fields: [], people: [], m: now() };
     if (b.type === 'split') { b.title = 'DELENIE ŠTÁBU'; b.crews = [newCrew('A'), newCrew('B')]; }
     if (b.type === 'sync') { b.title = 'SYNCHRÓNY'; b.items = []; }
     if (b.type === 'merge') b.title = 'ZLÚČENIE ŠTÁBU';
@@ -179,6 +179,8 @@
     if (Array.isArray(x.log)) b.log = x.log.filter((e) => e && e.tc).map((e) => ({ tc: S(e.tc, 11), label: S(e.label, 40), note: S(e.note, 4000), by: S(e.by, 40), day: S(e.day, 40) }));
     if (x.prod) b.prod = S(x.prod);
     b.note = S(x.note);
+    b.props = S(x.props); b.pp = S(x.pp);
+    if (/\b(PP|PRODUCT\s*PLACEMENT|REKVIZIT[AY]?|REKV\.)\s*[:–-]/i.test(htmlToText(b.note))) moveNoteLists(b);
     b.fields = arr(x.fields).filter((f) => f && typeof f === 'object').map((f) => ({ id: S(f.id, 40) || rid('f'), label: S(f.label, 80), text: S(f.text) }));
     b.people = strs(x.people);
     if (type === 'split') b.crews = b.crews.map((c, i) => newCrew(c.id, arr(x.crews).filter((y) => y && y.id)[i]));
@@ -210,6 +212,18 @@
     p.days = arr(x.days).map((d) => d && ({ id: S(d.id, 64) || rid('d'), label: S(d.label, 60), title: S(d.title, 300), date: S(d.date, 10), m: Number(d.m) || 0,
       blocks: arr(d.blocks).map(normBlock).filter(Boolean) })).filter(Boolean);
     if (!p.days.length) p.days.push(newDay('DEŇ 0'));
+    // rekvizity are written in the scene's note now („REKVIZITY: …“) – move the old list there once
+    if (p.props.length) {
+      const scenes = p.days.flatMap((d) => d.blocks.filter((b) => b.type === 'scene'));
+      for (const r of p.props) {
+        if (!r.name) continue;
+        const b = scenes.find((y) => y.id === r.block) || scenes[0]; if (!b) continue;
+        if (htmlToText(b.note).toLowerCase().includes(r.name.toLowerCase())) continue;
+        const t = `REKVIZITY: ${r.name}${r.qty ? ' (' + r.qty + ')' : ''}${r.who ? ' – zabezpečí ' + r.who : ''}${r.note ? ' – ' + r.note : ''}`;
+        b.note = (b.note || '') + `<div>${esc(t)}</div>`;
+      }
+      p.props = [];
+    }
     if (x.logger) p.logger = x.logger;
     // deleted days / blocks (so that merging with an older copy does not bring them back)
     p.gone = {}; if (x.gone && typeof x.gone === 'object') for (const [k, v] of Object.entries(x.gone).slice(-3000)) if (Number(v)) p.gone[S(k, 64)] = Number(v);
@@ -217,7 +231,7 @@
   }
   // ---------- dispozície (call sheet): per day departures (zraz, presun), program from the scenario, own rows, return, lodging ----------
   const NOTICE = 'ZDÔRAZNIŤ ÚČINKUJÚCIM SYSTÉM PORTOVANIA:\nKEĎ PRÍDU DO PRÁCE – PRÍDU NAJPRV NA URČENÉ MIESTO, KDE DOSTANÚ PORT. TEN MAJÚ NA SEBE AŽ DO MOMENTU, KÝM NEODÍDU. AK BUDÚ CHCIEŤ ODÍSŤ, VŠETKO SI ZBALIA A PRÍDU NA URČENÉ MIESTO, KDE ICH ODPORTUJEME! V REŠTAURÁCII SA MÔŽU POHYBOVAŤ IBA S PORTOM!!! NIKTO SA NEPÝTA, KEDY IM UŽ DÁME PORT DOLE.';
-  function newDispo() { return { client: '', terms: '', placeName: '', placeAddr: '', placeNote: '', contacts: [{ role: 'Plac', name: '', phone: '', email: '' }, { role: 'Produkcia', name: '', phone: '', email: '' }], notice: NOTICE, baseName: '', base: '', reserve: 15, days: [], m: 0 }; }
+  function newDispo() { return { client: '', terms: '', placeName: '', placeAddr: '', placeNote: '', contacts: [{ role: 'Plac', name: '', phone: '', email: '' }, { role: 'Produkcia', name: '', phone: '', email: '' }], crew: [], cars: [], hotels: [], lists: { people: true, pp: true, props: true }, notice: NOTICE, baseName: '', base: '', reserve: 15, days: [], m: 0 }; }
   function normDispo(x) {
     if (!x || typeof x !== 'object') return null;
     const T = (v) => { const m = /^(\d{1,2})[:.](\d{2})$/.exec(S(v).trim()); return m ? `${Number(m[1])}:${m[2]}` : ''; };
@@ -228,19 +242,75 @@
     return {
       client: S(x.client, 200), terms: S(x.terms, 1000), placeName: S(x.placeName, 200), placeAddr: S(x.placeAddr, 300), placeNote: S(x.placeNote, 500),
       contacts: arr(x.contacts).filter((c) => c && typeof c === 'object').map((c) => ({ role: S(c.role, 60), name: S(c.name, 120), phone: S(c.phone, 60), email: S(c.email, 160) })),
-      notice: typeof x.notice === 'string' ? S(x.notice, 4000) : d0.notice, baseName: S(x.baseName, 120), base: S(x.base, 300), reserve: x.reserve == null ? 15 : Math.min(240, num(x.reserve)),
+      crew: arr(x.crew).filter((c) => c && typeof c === 'object').map((c) => ({ id: S(c.id, 64) || rid('c'), name: S(c.name, 120), role: S(c.role, 120), phone: S(c.phone, 60), email: S(c.email, 160) })),
+      cars: arr(x.cars).filter((c) => c && typeof c === 'object').map((c) => ({ id: S(c.id, 64) || rid('a'), name: S(c.name, 120), plate: S(c.plate, 30), seats: S(String(c.seats == null ? '' : c.seats), 4), driver: S(c.driver, 64) })),
+      hotels: arr(x.hotels).filter((c) => c && typeof c === 'object').map((c) => ({ id: S(c.id, 64) || rid('h'), name: S(c.name, 160), addr: S(c.addr, 300), note: S(c.note, 300) })),
+      notice: typeof x.notice === 'string' ? S(x.notice, 4000) : d0.notice, online: x.online && typeof x.online === 'object' && x.online.path ? { path: S(x.online.path, 500), url: S(x.online.url, 500), at: Number(x.online.at) || 0 } : null, lists: { people: !(x.lists && x.lists.people === false), pp: !(x.lists && x.lists.pp === false), props: !(x.lists && x.lists.props === false) }, baseName: S(x.baseName, 120), base: S(x.base, 300), reserve: x.reserve == null ? 15 : Math.min(240, num(x.reserve)),
       days: arr(x.days).filter((d) => d && typeof d === 'object').map((d) => ({
         id: S(d.id, 64) || rid('x'), dayId: S(d.dayId, 64), label: S(d.label, 80), date: S(d.date, 10), start: T(d.start), end: T(d.end),
         departs: arr(d.departs).filter((g) => g && typeof g === 'object').map((g) => ({ id: S(g.id, 64) || rid('g'), time: T(g.time), who: S(g.who, 600), vehicle: S(g.vehicle, 160),
-          fromName: S(g.fromName, 160), from: S(g.from, 300), toName: S(g.toName, 160), to: S(g.to, 300), arrive: T(g.arrive), route: route(g.route) })),
+          fromName: S(g.fromName, 160), from: S(g.from, 300), toName: S(g.toName, 160), to: S(g.to, 300), arrive: T(g.arrive), route: route(g.route),
+          car: S(g.car, 64), crew: arr(g.crew).filter((v) => typeof v === 'string').map((v) => S(v, 64)) })),
         ret: d.ret === true ? true : d.ret === false ? false : null, retName: S(d.retName, 160), retTo: S(d.retTo, 300), retRoute: route(d.retRoute),
         rows: arr(d.rows).filter((r) => r && typeof r === 'object').map((r) => ({ id: S(r.id, 64) || rid('r'), after: S(r.after, 64), time: T(r.time), text: S(r.text, 1500), who: S(r.who, 600), shade: !!r.shade })),
-        who: strMap(d.who), hide: arr(d.hide).filter((v) => typeof v === 'string').map((v) => S(v, 64)),
+        stay: strMap(d.stay), who: strMap(d.who), hide: arr(d.hide).filter((v) => typeof v === 'string').map((v) => S(v, 64)),
         lodging: arr(d.lodging).filter((l) => l && typeof l === 'object').map((l) => ({ who: S(l.who, 300), name: S(l.name, 200), addr: S(l.addr, 300) })),
         m: Number(d.m) || 0,
       })),
+      imported: x.imported && typeof x.imported === 'object' ? { name: S(x.imported.name, 200), at: Number(x.imported.at) || 0,
+        days: arr(x.imported.days).filter((d) => d && typeof d === 'object').map((d) => ({ id: S(d.id, 64) || rid('i'), label: S(d.label, 160), date: S(d.date, 10),
+          rows: arr(d.rows).filter((r) => r && typeof r === 'object').map((r) => ({ id: S(r.id, 64) || rid('r'), time: S(r.time, 40), text: S(r.text, 1500), sub: S(r.sub, 3000), who: S(r.who, 600) })) })) } : null,
       m: Number(x.m) || 0,
     };
+  }
+  // výpisy for dispozície: PP and REKVIZITY written in a scene's note („PP: …“, „REKVIZITY: …“, or the label alone
+  // and the items on the next lines as bullets), people from the scene's people (and crew split people)
+  const LIST_RX = { pp: /^(?:PP|PRODUCT\s*PLACEMENT)\s*[:–-]\s*(.*)$/i, props: /^(?:REKVIZIT[AY]?|REKV\.)\s*[:–-]\s*(.*)$/i };
+  function noteItems(b, kind) {
+    const out = [];
+    const own = htmlToText(kind === 'pp' ? b.pp : b.props);
+    for (const ln of own.split('\n')) ln.split(/\s*[;,]\s*(?![^()]*\))/).map((x) => x.replace(/^[-•–]\s*/, '').replace(/[.]$/, '').trim()).filter(Boolean).forEach((x) => out.push(x));
+    const src = [b.note, b.notes].concat((b.fields || []).map((f) => (f.label || '') + ': ' + (f.text || ''))).map(htmlToText).join('\n');
+    const lines = src.split('\n').map((l) => l.trim());
+    for (let i = 0; i < lines.length; i++) {
+      const m = LIST_RX[kind].exec(lines[i].replace(/^[-•–]\s*/, '')); if (!m) continue;
+      const add = (t) => t.split(/\s*[;,]\s*(?![^()]*\))/).map((x) => x.replace(/^[-•–]\s*/, '').replace(/[.]$/, '').trim()).filter(Boolean).forEach((x) => out.push(x));
+      if (m[1].trim()) add(m[1]);
+      else for (let j = i + 1; j < lines.length && /^[-•–]\s*/.test(lines[j]); j++) add(lines[j]);
+    }
+    return out;
+  }
+  // older scenarios: „PP: …“ / „REKVIZITY: …“ lines in the scene's note → own fields Rekvizity and PP
+  function moveNoteLists(b) {
+    const lines = htmlToText(b.note).split('\n'), keep = [], got = { pp: [], props: [] };
+    for (let i = 0; i < lines.length; i++) {
+      const t = lines[i].trim().replace(/^[-•–]\s*/, ''); let kind = null, m;
+      for (const k of ['pp', 'props']) if ((m = LIST_RX[k].exec(t))) { kind = k; break; }
+      if (!kind) { keep.push(lines[i]); continue; }
+      if (m[1].trim()) got[kind].push(m[1].trim());
+      else while (i + 1 < lines.length && /^[-•–]\s*/.test(lines[i + 1].trim())) got[kind].push(lines[++i].trim().replace(/^[-•–]\s*/, ''));
+    }
+    for (const k of ['pp', 'props']) if (got[k].length) b[k] = (b[k] ? b[k] : '') + got[k].map((x) => `<div>${esc(x)}</div>`).join('');
+    b.note = keep.join('\n').trim() ? keep.join('\n').trim().split('\n').map((x) => `<div>${esc(x) || '<br>'}</div>`).join('') : '';
+  }
+  function sceneLists(p) {
+    const res = { people: [], pp: [], props: [] }, idx = { people: new Map(), pp: new Map(), props: new Map() };
+    const put = (kind, key, name, use) => { let it = idx[kind].get(key); if (!it) { it = { name, uses: [] }; idx[kind].set(key, it); res[kind].push(it); } it.uses.push(use); };
+    for (const d of p.days) for (const b of d.blocks) {
+      if (b.type !== 'scene' && b.type !== 'tmz' && !((b.type === 'band' || b.type === 'note') && sceneLike(b))) continue;
+      const use = { day: d.label, dayId: d.id, date: d.date, time: b.time || '', title: (b.title || '(scéna bez názvu)').trim(), id: b.id };
+      for (const kind of ['pp', 'props']) for (const t of noteItems(b, kind)) put(kind, t.toLowerCase().replace(/\s+/g, ' '), t, use);
+      for (const id of b.people || []) { const q = p.people.find((x) => x.id === id); if (q) put('people', q.id, q.name || '(bez mena)', use); }
+    }
+    const order = new Map(p.people.map((q, i) => [q.name || '(bez mena)', i]));
+    res.people.sort((a, b) => (order.get(a.name) || 0) - (order.get(b.name) || 0));
+    return res;
+  }
+  // "DEŇ 1 (1. 12.): 8:00 ÚVOD; POKOJNÉ RÁNO" – one line per day
+  function usesText(uses) {
+    const days = [];
+    for (const u of uses) { let d = days.find((x) => x.dayId === u.dayId); if (!d) days.push(d = { dayId: u.dayId, head: u.day + (u.date ? ' (' + fmtDate(u.date).replace(/^\S+\s/, '').replace(/\s\d{4}$/, '') + ')' : ''), list: [] }); d.list.push((u.time ? u.time + ' ' : '') + u.title); }
+    return days.map((d) => d.head + ': ' + d.list.join('; ')).join('\n');
   }
   // rekvizity with a readable "when" (day – scene)
   function propsList(p) {
@@ -268,6 +338,9 @@
       });
     }
     { const pm = new Map((out.props || []).map((r) => [r.id, r])); for (const r of other.props || []) { const o = pm.get(r.id); if (!o) (out.props = out.props || []).push(JSON.parse(JSON.stringify(r))); else if ((r.m || 0) > (o.m || 0)) Object.assign(o, JSON.parse(JSON.stringify(r))); } }
+    // characters and lists: union (a person added on the other device must not vanish – scenes keep their ids)
+    { const ids = new Set(out.people.map((q) => q.id)); other.people.forEach((q, i) => { if (!ids.has(q.id) && !gone[q.id]) { out.people.splice(Math.min(i, out.people.length), 0, JSON.parse(JSON.stringify(q))); ids.add(q.id); } }); }
+    if (other.lists && out.lists) for (const k of ['cameras', 'sound', 'locations']) for (const v of other.lists[k] || []) if (out.lists[k] && !out.lists[k].includes(v)) out.lists[k].push(v);
     if (other.dispo && (!out.dispo || (other.dispo.m || 0) > (out.dispo.m || 0))) out.dispo = JSON.parse(JSON.stringify(other.dispo));
     out.days = out.days.filter((d) => !gone[d.id]); for (const d of out.days) d.blocks = d.blocks.filter((b) => !gone[b.id]);
     out.m = Math.max(mine.m || 0, theirs.m || 0);
@@ -300,6 +373,13 @@
   const photoOf = (q) => (q && q.photo) || AVATAR;
   const NAVY = '#3B4D6B';
   const themeColor = (p) => (p && /^#[0-9a-f]{6}$/i.test(p.color || '') ? p.color : NAVY);
+  // colours of PLAYOUT / PÁS / POZNÁMKA (Nastavenia › Farby blokov); used by the app, PDF and Word
+  const BLOCK_COLORS = { tmz: '#6B4FA0', band: '#B01C1C', note: '#6B7280' };
+  let blockCols = Object.assign({}, BLOCK_COLORS);
+  const setBlockColors = (o) => { blockCols = Object.assign({}, BLOCK_COLORS); for (const k of Object.keys(BLOCK_COLORS)) if (o && /^#[0-9a-f]{6}$/i.test(o[k] || '')) blockCols[k] = o[k].toUpperCase(); };
+  const blockColor = (k) => blockCols[k] || BLOCK_COLORS[k];
+  // a block other than a scene that has scene things filled in (time, notes, technique, people…) is drawn like a scene
+  const sceneLike = (b) => !!(b && (b.time || b.note || b.props || b.pp || (b.fields || []).some((f) => f.text) || (b.cams || []).length || b.camCount || (b.sound || []).length || (b.people || []).length || b.location || b.notes || b.goal || (b.type === 'band' && b.text && htmlToText(b.text).trim())));
   const tint = (hex, f) => '#' + [1, 3, 5].map((i) => Math.round(parseInt(hex.slice(i, i + 2), 16) + (255 - parseInt(hex.slice(i, i + 2), 16)) * f).toString(16).padStart(2, '0')).join('').toUpperCase();
   const peopleNames = (p, b) => (b.people || []).map((id) => (p.people.find((q) => q.id === id) || {}).name).filter(Boolean);
 
@@ -432,11 +512,7 @@
           continue;
         }
         if (b.type === 'merge') { if (b.text) L.push(htmlToMd(b.text)); continue; }
-        if (b.type === 'band') {
-          if (b.color && b.color !== 'red') L.push(`farba: ${b.color}`);
-          const ph = b.media.filter((x) => x.kind === 'photo' && x.url); if (ph.length) L.push(`fotky: ${ph.map((x) => x.url).join(' ')}`);
-          continue;
-        }
+        if (b.type === 'band' && b.color && b.color !== 'red') L.push(`farba: ${b.color}`);
         if (b.time) L.push(`čas: ${b.time}`);
         if (b.crew) L.push(`štáb: ${b.crew}`);
         if (b.location) L.push(`lokácia: ${b.location}`);
@@ -452,6 +528,8 @@
         if (links.length) L.push(`odkazy: ${links.map((x) => (x.title && x.title !== x.url ? `[${x.title}](${x.url})` : x.url)).join(' ')}`);
         if (b.text) L.push('text:', htmlToMd(b.text));
         if (b.note) L.push('poznámka:', htmlToMd(b.note));
+        if (b.props) L.push('rekvizity:', htmlToMd(b.props));
+        if (b.pp) L.push('pp:', htmlToMd(b.pp));
         for (const f of b.fields || []) if (f.label || f.text) L.push(`pole ${f.label || 'POZNÁMKA'}:`, htmlToMd(f.text));
         if (b.notes) L.push('poznámky:', htmlToMd(b.notes));
         if (opts.logs && b.log && b.log.length) { L.push('z výroby:'); for (const e of b.log) L.push(`- ${e.tc}${e.label ? ' ' + e.label : ''}${e.note ? ' – ' + e.note : ''}`); }
@@ -474,7 +552,7 @@
       const md = buf.join('\n').replace(/^\n+|\n+$/g, '');
       if (section === 'intro') p.intro = mdToHtml(md);
       else if (section === 'peopleNote') p.peopleNote = mdToHtml(md);
-      else if (block && (section === 'text' || section === 'notes' || section === 'note')) block[section] = mdToHtml(md);
+      else if (block && (section === 'text' || section === 'notes' || section === 'note' || section === 'props' || section === 'pp')) block[section] = mdToHtml(md);
       else if (block && section === 'field') block.fields[block.fields.length - 1].text = mdToHtml(md);
       else if (block && section === 'sync') block.items[block.items.length - 1].text = mdToHtml(md);
       buf = []; section = null;
@@ -567,9 +645,9 @@
       }
       if (block.type === 'sync' && section === 'sync') { buf.push(ln); continue; }
       if ((m = /^pole\s+(.+?)\s*:\s*$/i.exec(ln))) { flush(); block.fields.push({ id: rid('f'), label: m[1].trim(), text: '' }); section = 'field'; continue; }
-      if ((m = /^(text|poznámky|poznamky|poznámka|poznamka|z výroby|z vyroby)\s*:\s*(.*)$/i.exec(ln))) {
+      if ((m = /^(text|poznámky|poznamky|poznámka|poznamka|rekvizity|pp|z výroby|z vyroby)\s*:\s*(.*)$/i.exec(ln))) {
         flush(); const k = fold(m[1]);
-        section = k === 'text' ? 'text' : k === 'poznamky' ? 'notes' : k === 'poznamka' ? 'note' : 'log';
+        section = k === 'text' ? 'text' : k === 'poznamky' ? 'notes' : k === 'poznamka' ? 'note' : k === 'rekvizity' ? 'props' : k === 'pp' ? 'pp' : 'log';
         if (m[2].trim() && section !== 'log') buf.push(m[2]);
         continue;
       }
@@ -611,6 +689,16 @@
   }
 
   const SK_DAYS = ['nedeľa', 'pondelok', 'utorok', 'streda', 'štvrtok', 'piatok', 'sobota'];
+  // header rows for the exports: the VÝROBA row (added after MIESTO if missing) = production days with their dates (when some day has a date)
+  function prodText(p) { return (p.days || []).filter((d) => d.date).map((d) => `${d.label}${d.title ? ' – ' + d.title : ''}: ${fmtDate(d.date)}`).join('\n'); }
+  function headerRows(p) {
+    const rows = (p.header || []).map((r) => Object.assign({}, r));
+    const t = prodText(p); if (!t) return rows;
+    const v = rows.find((r) => /^(V[ÝY]ROBA|TERM[ÍI]N)/i.test(r.label.trim()));
+    if (v) v.value = t;
+    else { const i = rows.findIndex((r) => /^MIESTO/i.test(r.label.trim())); rows.splice(i + 1, 0, { label: 'VÝROBA', value: t }); }
+    return rows;
+  }
   function fmtDate(iso) {
     const m = /^(\d{4})-(\d\d)-(\d\d)$/.exec(iso || '');
     if (!m) return '';
@@ -619,5 +707,5 @@
   }
 
   return { epCode, newCrew, peopleNames, FORMAT, VERSION, BLOCK_TYPES, CREW_COLORS, DEFAULT_LISTS, rid, esc, newBlock, newDay, newProject, normalize, serialize, merge, crewMap, crewLabel,
-    techSummary, syncItems, cropOf, cropRect, AUTO_RATIO, themeColor, tint, checks, toText, fromText, cleanHtml, htmlToText, htmlToMd, mdToHtml, fileBase, footerText, fmtDate, newDispo, normDispo, propsList, AVATAR, photoOf };
+    techSummary, syncItems, cropOf, cropRect, AUTO_RATIO, themeColor, tint, checks, toText, fromText, cleanHtml, htmlToText, htmlToMd, mdToHtml, fileBase, footerText, fmtDate, headerRows, prodText, BLOCK_COLORS, setBlockColors, blockColor, sceneLike, newDispo, normDispo, propsList, sceneLists, usesText, noteItems, AVATAR, photoOf };
 });
