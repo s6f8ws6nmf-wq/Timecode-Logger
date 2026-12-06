@@ -64,7 +64,7 @@
       logo: '', qr: '', header: [
         { label: 'MIESTO', value: '' }, { label: 'VÝROBA', value: '' },
         { label: 'PREZENTÁCIA', value: '' }, { label: 'VŠETKY FOTKY', value: '' }, { label: '360° KAMERY', value: '' }],
-      intro: '', place: { title: 'KDE SME', photos: [], text: '' },
+      intro: '', place: { title: 'DOPLŇUJÚCE INFORMÁCIE', photos: [], text: '' },
       people: [], peopleNote: '',
       nextcloud: { url: '', password: '' },
       lists: JSON.parse(JSON.stringify(DEFAULT_LISTS)),
@@ -202,7 +202,7 @@
     if (typeof x.color === 'string' && /^#[0-9a-f]{6}$/i.test(x.color)) p.color = x.color;
     for (const k of ['season', 'episode']) if (x[k] != null) p[k] = S(String(x[k]), 10);
     if (Array.isArray(x.header)) p.header = x.header.filter((r) => r && typeof r.label === 'string').map((r) => ({ label: S(r.label, 80), value: S(r.value, 2000) }));
-    if (x.place) p.place = { title: S(x.place.title, 120) || 'KDE SME', text: S(x.place.text), photos: arr(x.place.photos).map(normMedia).filter(Boolean) };
+    if (x.place) p.place = { title: (S(x.place.title, 120) || '').replace(/^KDE SME$/i, '') || 'DOPLŇUJÚCE INFORMÁCIE', text: S(x.place.text), photos: arr(x.place.photos).map(normMedia).filter(Boolean) };
     p.people = arr(x.people).filter((q) => q && typeof q === 'object').map((q) => ({ id: S(q.id) || rid('p'), name: S(q.name, 80), age: S(String(q.age == null ? '' : q.age), 10),
       role: S(q.role, 120), desc: S(q.desc), story: S(q.story, 400), hear: S(q.hear), photo: typeof q.photo === 'string' ? q.photo : '', absent: !!q.absent,
       host: !!q.host, minor: !!q.minor, videos: arr(q.videos).map(normMedia).filter(Boolean).map((v) => Object.assign(v, { kind: 'video' })) }));
@@ -255,7 +255,7 @@
           fromName: S(g.fromName, 160), from: S(g.from, 300), toName: S(g.toName, 160), to: S(g.to, 300), arrive: T(g.arrive), route: route(g.route),
           car: S(g.car, 64), crew: arr(g.crew).filter((v) => typeof v === 'string').map((v) => S(v, 64)) })),
         ret: d.ret === true ? true : d.ret === false ? false : null, retName: S(d.retName, 160), retTo: S(d.retTo, 300), retRoute: route(d.retRoute),
-        rows: arr(d.rows).filter((r) => r && typeof r === 'object').map((r) => ({ id: S(r.id, 64) || rid('r'), after: S(r.after, 64), time: T(r.time), text: S(r.text, 1500), who: S(r.who, 600), shade: !!r.shade })),
+        rows: arr(d.rows).filter((r) => r && typeof r === 'object').map((r) => ({ id: S(r.id, 64) || rid('r'), after: S(r.after, 64), time: T(r.time), text: S(r.text, 1500), who: S(r.who, 600), shade: !!r.shade, kind: ['meal', 'break', 'note'].includes(r.kind) ? r.kind : '' })),
         stay: strMap(d.stay), who: strMap(d.who), hide: arr(d.hide).filter((v) => typeof v === 'string').map((v) => S(v, 64)),
         lodging: arr(d.lodging).filter((l) => l && typeof l === 'object').map((l) => ({ who: S(l.who, 300), name: S(l.name, 200), addr: S(l.addr, 300) })),
         m: Number(d.m) || 0,
@@ -378,10 +378,14 @@
   const NAVY = '#3B4D6B';
   const themeColor = (p) => (p && /^#[0-9a-f]{6}$/i.test(p.color || '') ? p.color : NAVY);
   // colours of PLAYOUT / PÁS / POZNÁMKA / KLAPKA (Nastavenia › Farby blokov); used by the app, PDF and Word
-  const BLOCK_COLORS = { tmz: '#6B4FA0', band: '#B01C1C', note: '#6B7280', slate: '#F5C400' };
+  const BLOCK_COLORS = { tmz: '#6B4FA0', band: '#B01C1C', note: '#6B7280', slate: '#F5C400', dot: '#0F766E', pred: '#2563EB' };
   let blockCols = Object.assign({}, BLOCK_COLORS);
   const setBlockColors = (o) => { blockCols = Object.assign({}, BLOCK_COLORS); for (const k of Object.keys(BLOCK_COLORS)) if (o && /^#[0-9a-f]{6}$/i.test(o[k] || '')) blockCols[k] = o[k].toUpperCase(); };
   const blockColor = (k) => blockCols[k] || BLOCK_COLORS[k];
+  // pás colour: červený (Farby blokov › Pás), modrý, sivý, DOTÁČANIE / PREDTÁČANIE (own colours in Farby blokov)
+  const BAND_KINDS = { dot: 'DOTÁČANIE', pred: 'PREDTÁČANIE' };
+  const bandColor = (b) => (b.color === 'navy' ? NAVY : b.color === 'grey' ? '#4A4E57' : BAND_KINDS[b.color] ? blockColor(b.color) : blockColor('band'));
+  const bandLabel = (b) => BAND_KINDS[b.color] || 'PÁS';
   // a block other than a scene that has scene things filled in (time, notes, technique, people…) is drawn like a scene
   const sceneLike = (b) => !!(b && (b.time || b.note || b.props || b.pp || (b.fields || []).some((f) => f.text) || (b.cams || []).length || b.camCount || (b.sound || []).length || (b.people || []).length || b.location || b.notes || b.goal || (b.type === 'band' && b.text && htmlToText(b.text).trim())));
   const tint = (hex, f) => '#' + [1, 3, 5].map((i) => Math.round(parseInt(hex.slice(i, i + 2), 16) + (255 - parseInt(hex.slice(i, i + 2), 16)) * f).toString(16).padStart(2, '0')).join('').toUpperCase();
@@ -712,5 +716,5 @@
   }
 
   return { epCode, newCrew, peopleNames, FORMAT, VERSION, BLOCK_TYPES, CREW_COLORS, DEFAULT_LISTS, rid, esc, newBlock, newDay, newProject, normalize, serialize, merge, crewMap, crewLabel,
-    techSummary, syncItems, cropOf, cropRect, AUTO_RATIO, themeColor, tint, checks, toText, fromText, cleanHtml, htmlToText, htmlToMd, mdToHtml, fileBase, footerText, fmtDate, headerRows, prodText, BLOCK_COLORS, setBlockColors, blockColor, sceneLike, newDispo, normDispo, propsList, sceneLists, usesText, noteItems, AVATAR, photoOf };
+    techSummary, syncItems, cropOf, cropRect, AUTO_RATIO, themeColor, tint, checks, toText, fromText, cleanHtml, htmlToText, htmlToMd, mdToHtml, fileBase, footerText, fmtDate, headerRows, prodText, BLOCK_COLORS, setBlockColors, blockColor, BAND_KINDS, bandColor, bandLabel, sceneLike, newDispo, normDispo, propsList, sceneLists, usesText, noteItems, AVATAR, photoOf };
 });

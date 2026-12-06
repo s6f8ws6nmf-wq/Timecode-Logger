@@ -1,6 +1,6 @@
 {
-  "version": "2.0.2",
-  "notes": "• Export › súbor pre Rundown Companion (.rundown) funguje vždy – aj bez natiahnutého scenára: z logu urobí scenár (zápisy po dňoch + klapky), ktorý Rundown Companion otvorí\n• To isté pre PDF",
+  "version": "2.0.3",
+  "notes": "• Scenáre z Rundown Companion 1.4.18: pásy DOTÁČANIE a PREDTÁČANIE vo farbách aj v PDF",
   "zip": {
     "x64": "https://media.githubusercontent.com/media/s6f8ws6nmf-wq/Timecode-Logger/main/download/Timecode-Logger-Intel.zip",
     "arm64": "https://media.githubusercontent.com/media/s6f8ws6nmf-wq/Timecode-Logger/main/download/Timecode-Logger-AppleSilicon.zip"

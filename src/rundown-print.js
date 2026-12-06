@@ -161,7 +161,7 @@
     if (p.intro) h += `<div class="intro">${p.intro}</div>`;
     const ph = (p.place && p.place.photos) || [];
     if (ph.length || (p.place && p.place.text)) {
-      h += `<h2 class="sec">${esc((p.place && p.place.title) || 'KDE SME')}</h2>`;
+      h += `<h2 class="sec">${esc((p.place && p.place.title) || 'DOPLŇUJÚCE INFORMÁCIE')}</h2>`;
       if (ph.length) {
         h += '<table class="gal"><tr>';
         ph.forEach((m, i) => { if (i && i % 3 === 0) h += '</tr><tr>'; h += `<td><img src="${imgSrc(m)}">${esc(m.title || '')}</td>`; });
@@ -243,7 +243,7 @@
     let pre = '';
     if (b.type === 'band') {
       const ph = b.media.filter((m) => m.kind === 'photo');
-      pre = `<tr class="band"><td colspan="${N}" style="background:${b.color === 'navy' ? '#3B4D6B' : b.color === 'grey' ? '#4A4E57' : rgb(RD.blockColor('band'))}">${esc(b.title)}</td></tr>`;
+      pre = `<tr class="band"><td colspan="${N}" style="background:${rgb(RD.bandColor(b))}">${esc(b.title)}</td></tr>`;
       if (!RD.sceneLike(b)) return pre + (ph.length ? `<tr class="bandpics"><td colspan="${N}">${pics(ph)}</td></tr>` : '');
     }
     if (b.type === 'sync') {
@@ -280,7 +280,7 @@
       if (b.log && b.log.length) G += `<table class="lg">${b.log.map((e) => `<tr><td class="tc">${esc(e.tc)}</td><td>${e.label ? `<b>${esc(e.label)}</b> ` : ''}${esc(e.note)}</td></tr>`).join('')}</table>`;
       if (!G) G = '<div class="nolog">—</div>';
     }
-    return pre + `<tr class="blk${b.type === 'tmz' ? ' tmz' : b.type === 'band' ? ' bandx' : b.type === 'note' ? ' notex' : ''}${b.status === 'cut' ? ' cut' : ''}${opts.logs ? ' w3' : ''}"><td class="L"${crewBg ? ` style="background:${crewBg}"` : ''}>${L}</td><td class="R">${R}</td>${opts.logs ? `<td class="G">${G}</td>` : ''}</tr>`;
+    return pre + `<tr class="blk${b.type === 'tmz' ? ' tmz' : b.type === 'band' ? ' bandx' : b.type === 'note' ? ' notex' : ''}${b.status === 'cut' ? ' cut' : ''}${opts.logs ? ' w3' : ''}"><td class="L"${crewBg ? ` style="background:${crewBg}"` : b.type === 'band' && RD.BAND_KINDS[b.color] ? ` style="background:${rgb(RD.tint(RD.bandColor(b), 0.9))}"` : ''}>${L}</td><td class="R">${R}</td>${opts.logs ? `<td class="G">${G}</td>` : ''}</tr>`;
   }
 
   function day(d, opts) {
