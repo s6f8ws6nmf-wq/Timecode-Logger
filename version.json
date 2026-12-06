@@ -1,6 +1,6 @@
 {
-  "version": "2.0.3",
-  "notes": "• Scenáre z Rundown Companion 1.4.18: pásy DOTÁČANIE a PREDTÁČANIE vo farbách aj v PDF",
+  "version": "2.0.4",
+  "notes": "• Oprava: klapky z tlačidla klapky sa dostanú do scenára aj do PDF (aj tie, ktoré už máte zapísané)\n• Zápisy z prepisu a AI návrhov sa tiež priradia k aktuálnej scéne",
   "zip": {
     "x64": "https://media.githubusercontent.com/media/s6f8ws6nmf-wq/Timecode-Logger/main/download/Timecode-Logger-Intel.zip",
     "arm64": "https://media.githubusercontent.com/media/s6f8ws6nmf-wq/Timecode-Logger/main/download/Timecode-Logger-AppleSilicon.zip"

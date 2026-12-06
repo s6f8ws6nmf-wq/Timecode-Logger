@@ -1871,6 +1871,8 @@ setInterval(async () => {
 }, 3000);
 
 function insertEntry(e) {
+  // live entries (slate, transcript / AI) belong to the scene being shot, like ZAPÍSAŤ TC; imports do not (no src)
+  if (e.src && !e.scene) { const sc = window.rdCurrentScene && window.rdCurrentScene(); if (sc) e.scene = sc; }
   const f = parseTc(e.tc) ?? 0;
   let idx = entries.length;
   while (idx > 0 && (parseTc(entries[idx - 1].tc) ?? 0) > f) idx--;

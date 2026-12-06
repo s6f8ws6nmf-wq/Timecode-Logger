@@ -390,11 +390,19 @@
     for (const d of doc.days) d.blocks = d.blocks.filter((b) => !isOurSlate(b));
     const known = new Set(); for (const d of doc.days) for (const b of d.blocks) known.add(b.id);
     const slates = [];
-    for (const d of q.days) for (const e of d.entries || []) {
-      if (SLATE_RE.test(String(e.label || '').trim()) && (e.scene && known.has(e.scene) || d.rd)) { slates.push({ e, scene: e.scene && known.has(e.scene) ? e.scene : '', day: d.rd }); continue; }
+    for (const d of q.days) {
+      let last = '';     // a slate without a scene (older versions, phone) goes after the scene of the entry before it
+      for (const e of d.entries || []) {
+      if (e.scene && known.has(e.scene)) last = e.scene;
+      if (SLATE_RE.test(String(e.label || '').trim())) {
+        const sc = e.scene && known.has(e.scene) ? e.scene : last;
+        if (sc || d.rd) slates.push({ e, scene: sc, day: d.rd });
+        continue;
+      }
       const it = { tc: e.tc, label: e.label || '', note: e.note || '', by: e.by || '', day: d.label };
       if (e.scene && known.has(e.scene)) { if (!logs.has(e.scene)) logs.set(e.scene, []); logs.get(e.scene).push(it); }
       else if (d.rd) { if (!loose.has(d.rd)) loose.set(d.rd, []); loose.get(d.rd).push(it); }
+      }
     }
     const t = Date.now();
     let n = 0;

@@ -107,6 +107,8 @@ Cieľový Mac používateľa: 12" MacBook (Intel Core M, macOS 11.7 Big Sur) –
 - Klapky do scenára: zápisy KLAPKA/SLATE sa pri uložení/patchi vložia ako blok `slate` (KLAPKA, žltý v Rundown Companion)
   hneď za scénu (`buildDoc` → `slates`, id `tcl-sl-<uid>`, `src` = `seqId:uid`); v logu scény nie sú. `patch.slates` v main.js
   nahradí klapky tejto sekvencie (vymazaná zmizne + `gone`, zmenená sa prepíše). V Rundown Companion je typ `slate` od 1.4.17.
+  Scénu dostane každý „živý“ zápis (`insertEntry` pri `e.src` – klapka, prepis, AI); klapka bez scény ide za scénu
+  predchádzajúceho zápisu.
 - Export bez scenára (Export › „Log ako scenár – súbor pre Rundown Companion (.rundown)…“ / PDF): `logOnlySeq` urobí scenár z logu
   (deň = výrobný deň, blok ZÁPISY Z VÝROBY s logom + klapky), id podľa sekvencie (`tcl-<seqId>`) → ďalší export patchne ten istý súbor;
   sekvencia sa s ním neprepojí.
