@@ -17,6 +17,7 @@
     band: { name: 'Pás (STOPTRIK, PREDTÝM – POTOM …)', short: 'PÁS' },
     note: { name: 'Poznámka cez celú šírku', short: 'POZNÁMKA' },
     sync: { name: 'Synchróny – otázky pre postavy', short: 'SYNCHRÓNY' },
+    slate: { name: 'Klapka (z Timecode Loggera)', short: 'KLAPKA' },
   };
   const CREW_COLORS = { A: '#A5D4E3', B: '#F9C9A4', C: '#C6E2B0', D: '#E3C9F0' };
   const DEFAULT_LISTS = {
@@ -38,6 +39,7 @@
     if (b.type === 'sync') { b.title = 'SYNCHRÓNY'; b.items = []; }
     if (b.type === 'merge') b.title = 'ZLÚČENIE ŠTÁBU';
     if (b.type === 'band') { b.title = 'STOPTRIK'; b.color = 'red'; }
+    if (b.type === 'slate') { b.title = 'KLAPKA'; b.tc = ''; }
     if (b.type === 'tmz') b.tmz = { source: '', dur: '' };
     return Object.assign(b, extra || {});
   }
@@ -186,6 +188,7 @@
     if (type === 'split') b.crews = b.crews.map((c, i) => newCrew(c.id, arr(x.crews).filter((y) => y && y.id)[i]));
     if (type === 'sync') b.items = arr(x.items).filter((it) => it && typeof it === 'object').map((it) => ({ id: S(it.id, 40) || rid('s'), name: S(it.name, 80), sub: S(it.sub, 200), text: S(it.text), person: S(it.person, 64) }));
     if (x.fromLogger) b.fromLogger = true;
+    if (type === 'slate') { b.tc = S(x.tc, 20); if (x.src) b.src = S(x.src, 64); }
     return b;
   }
   function normalize(x) {
@@ -322,8 +325,9 @@
   // ---------- merge (same project edited on two devices; per block, newer wins) ----------
   function merge(mine, theirs) {
     if (!theirs || theirs.id !== mine.id) return mine;
-    const out = JSON.parse(JSON.stringify((theirs.m || 0) > (mine.m || 0) ? theirs : mine));
-    const other = out === mine ? theirs : mine;
+    const theirsNewer = (theirs.m || 0) > (mine.m || 0);
+    const out = JSON.parse(JSON.stringify(theirsNewer ? theirs : mine));
+    const other = theirsNewer ? mine : theirs;              // (out is a copy – never compare it with ===)
     const gone = Object.assign({}, other.gone || {}, out.gone || {}); out.gone = gone;
     const days = new Map(out.days.map((d) => [d.id, d]));
     for (const od of other.days) {
@@ -373,8 +377,8 @@
   const photoOf = (q) => (q && q.photo) || AVATAR;
   const NAVY = '#3B4D6B';
   const themeColor = (p) => (p && /^#[0-9a-f]{6}$/i.test(p.color || '') ? p.color : NAVY);
-  // colours of PLAYOUT / PÁS / POZNÁMKA (Nastavenia › Farby blokov); used by the app, PDF and Word
-  const BLOCK_COLORS = { tmz: '#6B4FA0', band: '#B01C1C', note: '#6B7280' };
+  // colours of PLAYOUT / PÁS / POZNÁMKA / KLAPKA (Nastavenia › Farby blokov); used by the app, PDF and Word
+  const BLOCK_COLORS = { tmz: '#6B4FA0', band: '#B01C1C', note: '#6B7280', slate: '#F5C400' };
   let blockCols = Object.assign({}, BLOCK_COLORS);
   const setBlockColors = (o) => { blockCols = Object.assign({}, BLOCK_COLORS); for (const k of Object.keys(BLOCK_COLORS)) if (o && /^#[0-9a-f]{6}$/i.test(o[k] || '')) blockCols[k] = o[k].toUpperCase(); };
   const blockColor = (k) => blockCols[k] || BLOCK_COLORS[k];
@@ -466,9 +470,9 @@
   const KEY = {
     'lokacia': 'location', 'lokácia': 'location', 'miesto': 'location', 'kamery': 'cams', 'kamera': 'cams', 'zvuk': 'sound',
     'stab': 'crew', 'štáb': 'crew', 'cas': 'time', 'čas': 'time', 'ciel': 'goal', 'cieľ': 'goal', 'pocet kamier': 'camCount', 'počet kamier': 'camCount',
-    'postavy': 'people', 'zdroj': 'source', 'subor': 'source', 'súbor': 'source', 'dlzka': 'dur', 'dĺžka': 'dur', 'fotky': 'photos', 'foto': 'photos', 'odkazy': 'links', 'odkaz': 'links', 'farba': 'color',
+    'postavy': 'people', 'zdroj': 'source', 'subor': 'source', 'súbor': 'source', 'dlzka': 'dur', 'dĺžka': 'dur', 'fotky': 'photos', 'foto': 'photos', 'odkazy': 'links', 'odkaz': 'links', 'farba': 'color', 'tc': 'tc', 'timecode': 'tc',
   };
-  const TYPE_OF = { 'scena': 'scene', 'scéna': 'scene', 'tmz': 'tmz', 'delenie stabu': 'split', 'delenie štábu': 'split', 'zlucenie stabu': 'merge', 'zlúčenie štábu': 'merge', 'pas': 'band', 'pás': 'band', 'poznamka': 'note', 'poznámka': 'note', 'playout': 'tmz', 'synchrony': 'sync', 'synchróny': 'sync' };
+  const TYPE_OF = { 'scena': 'scene', 'scéna': 'scene', 'tmz': 'tmz', 'delenie stabu': 'split', 'delenie štábu': 'split', 'zlucenie stabu': 'merge', 'zlúčenie štábu': 'merge', 'pas': 'band', 'pás': 'band', 'poznamka': 'note', 'poznámka': 'note', 'playout': 'tmz', 'synchrony': 'sync', 'synchróny': 'sync', 'klapka': 'slate' };
   const fold = (s) => S(s).toLowerCase().normalize('NFD').replace(/[̀-ͯ]/g, '');
   const FOLD_KEY = {}; for (const k in KEY) FOLD_KEY[fold(k)] = KEY[k];
   const FOLD_TYPE = {}; for (const k in TYPE_OF) FOLD_TYPE[fold(k)] = TYPE_OF[k];
@@ -514,6 +518,7 @@
         if (b.type === 'merge') { if (b.text) L.push(htmlToMd(b.text)); continue; }
         if (b.type === 'band' && b.color && b.color !== 'red') L.push(`farba: ${b.color}`);
         if (b.time) L.push(`čas: ${b.time}`);
+        if (b.tc) L.push(`TC: ${b.tc}`);
         if (b.crew) L.push(`štáb: ${b.crew}`);
         if (b.location) L.push(`lokácia: ${b.location}`);
         if (b.camCount) L.push(`počet kamier: ${b.camCount}`);

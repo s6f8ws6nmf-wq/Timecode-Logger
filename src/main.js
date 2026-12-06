@@ -430,6 +430,34 @@ function patchRundownJson(raw, patch) {
     where.set(nb.block.id, nb.block);
     changed++;
   }
+  // KLAPKA blocks (type slate) made from this sequence's slates: replaced as a whole – a deleted slate disappears,
+  // a changed one is rewritten; the ones of other sequences / made in Rundown Companion stay
+  if (patch.slates && patch.slates.seq) {
+    const pre = patch.slates.seq + ':', list = patch.slates.list || [], keep = new Set(list.map((x) => x.block.id));
+    const ours = (b) => b && b.type === 'slate' && b.fromLogger && /^tcl-sl-/.test(b.id || '') && String(b.src || '').startsWith(pre);
+    for (const d of raw.days) {
+      if (!Array.isArray(d.blocks)) continue;
+      const before = d.blocks.length;
+      d.blocks = d.blocks.filter((b) => { if (ours(b) && !keep.has(b.id)) { (raw.gone = raw.gone && typeof raw.gone === 'object' ? raw.gone : {})[b.id] = Date.now(); where.delete(b.id); return false; } return true; });
+      if (d.blocks.length !== before) changed++;
+    }
+    for (const x of list) {
+      const nb = x.block, old = where.get(nb.id);
+      if (old) {
+        let diff = false;
+        for (const k of ['tc', 'title', 'text', 'src']) if ((old[k] || '') !== (nb[k] || '')) { old[k] = nb[k]; diff = true; }
+        if (diff) { old.m = Date.now(); changed++; }
+        continue;
+      }
+      const day = raw.days.find((d) => d.id === x.day); if (!day) continue;
+      if (!Array.isArray(day.blocks)) day.blocks = [];
+      const i = x.after ? day.blocks.findIndex((b) => b && b.id === x.after) : -1;
+      day.blocks.splice(i >= 0 ? i + 1 : day.blocks.length, 0, Object.assign({}, nb, { m: Date.now() }));
+      where.set(nb.id, nb);
+      if (raw.gone && raw.gone[nb.id]) delete raw.gone[nb.id];
+      changed++;
+    }
+  }
   return changed;
 }
 function writeAtomic(file, text) {

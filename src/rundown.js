@@ -104,27 +104,15 @@
     const hide = el('button', { class: 'sc-nav sp-hide', title: 'Zbaliť panel scény', onclick: () => { LS.set('rdPanelMini', '1'); renderBar(); } }, '«');
     const plus = el('button', { class: 'sc-nav sp-plus', title: 'Nová prázdna scéna – vloží sa za aktuálnu (⌥⌘N)', onclick: newScene }, '+ Scéna');
     const timed = all.some((b) => tmin(b.time) != null);
-    const auto = timed ? el('button', { class: 'sc-nav sp-auto' + (d.rdAuto === false ? '' : ' on'), title: 'Scéna sa prepína sama podľa času v scenári. Kliknutím: posun začiatku dňa, zapnúť/vypnúť',
-      onclick: () => { d.rdShiftSet = false; d.rdAutoMenu = true; renderBar(); } }, d.rdAuto === false ? '⏱ ručne' : `⏱ ${d.rdShift ? (d.rdShift > 0 ? '+' : '') + d.rdShift + ' min' : 'auto'}`) : null;
+    // scene by the clock: a small chip (clock icon + shift); the shift / manual switch is in its drop-down menu
+    const auto = timed ? el('button', { class: 'sc-nav sp-auto' + (d.rdAuto === false ? '' : ' on'), title: 'Scéna sa prepína sama podľa času v scenári – kliknutím posun začiatku dňa (meškanie / skôr) alebo ručné prepínanie',
+      onclick: (ev) => { ev.stopPropagation(); shiftMenu(auto, d); } }) : null;
+    if (auto) auto.innerHTML = ico('clock') + `<span class="ico-t">${d.rdAuto === false ? 'ručne' : d.rdShift ? (d.rdShift > 0 ? '+' : '') + d.rdShift + ' min' : 'podľa času'}</span>`;
     bar.append(el('div', { class: 'sp-head' },
       el('div', { class: 'sc-row' }, el('span', { class: 'sc-lab' }, 'SCÉNA'), el('span', { class: 'sc-pos' }, cur ? `${num(cur)} / ${all.length}` : `${all.length} scén`), el('span', { class: 'grow' }), auto, plus, crewSel, hide),
       el('div', { class: 'sc-row' }, prev, sel, next)));
 
     const body = el('div', { class: 'sp-body' });
-    // start of the shoot day: late / early start → the whole day's times move (scene follows the clock)
-    if (timed && (!d.rdShiftSet || d.rdAutoMenu)) {
-      const pick = (v) => { d.rdShift = v; d.rdShiftSet = true; d.rdAuto = true; d.rdAutoMenu = false; setDirty(true); renderBar(); autoTick(true); status(`Výrobný deň: ${fmtShift(v)} – scéna sa prepína podľa času.`); };
-      const own = el('input', { class: 'sp-shift-own', placeholder: 'min', title: 'Vlastný posun v minútach (záporné = skôr)', onkeydown: (e) => { e.stopPropagation(); if (e.key === 'Enter') { const v = parseInt(e.target.value, 10); if (Number.isFinite(v)) pick(v); } } });
-      body.append(el('div', { class: 'sp-shift' },
-        el('div', { class: 'sp-cap' }, 'AKO DNES ZAČÍNAME?'),
-        el('div', { class: 'sp-shift-btns' }, [-30, -15, -5].map((v) => el('button', { onclick: () => pick(v) }, `${v}`)),
-          el('button', { class: 'plan' + (!d.rdShift ? ' on' : ''), onclick: () => pick(0) }, 'Podľa plánu'),
-          [5, 10, 15, 30, 45, 60].map((v) => el('button', { class: d.rdShift === v ? 'on' : '', onclick: () => pick(v) }, `+${v}`)), own),
-        el('div', { class: 'sp-shift-note' }, 'Meškanie (+) alebo skorší začiatok (−) celého dňa v minútach. Scéna sa potom prepína sama podľa času.'),
-        el('div', { class: 'sp-shift-btns' },
-          el('button', { onclick: () => { d.rdAuto = false; d.rdShiftSet = true; d.rdAutoMenu = false; setDirty(true); renderBar(); } }, 'Prepínať scény ručne'),
-          d.rdAutoMenu ? el('button', { onclick: () => { d.rdShiftSet = true; d.rdAutoMenu = false; renderBar(); } }, 'Zavrieť') : null)));
-    }
     if (!cur) {
       body.append(el('div', { class: 'sp-empty' }, scenes.length ? 'Vyberte scénu, ktorú práve točíte.' : 'Tento deň zatiaľ nemá scény – pridajte ich tlačidlom + Scéna.', el('br'), el('br'), 'Nové zápisy TC sa k nej priradia a v exporte scenára budú pri nej ako LOG.'));
       if (scenes.length) body.append(el('button', { class: 'sp-first', onclick: () => go(0) }, `Začať: ${num(scenes[0])}. ${scenes[0].title || ''}`));
@@ -153,9 +141,9 @@
       for (const f of cur.fields || []) if (f && f.id !== CHG_ID) sub((f.label || 'POZNÁMKA').toUpperCase(), f.text);
       if (RDM.htmlToText(cur.notes).trim()) card.append(el('div', { class: 'sp-notes' }, el('div', { class: 'sp-cap' }, 'PRODUKČNÉ POZNÁMKY'), html(cur.notes)));
       const photos = (cur.media || []).filter((m) => m.kind === 'photo'), links = (cur.media || []).filter((m) => m.kind === 'link');
-      if (photos.length) card.append(el('div', { class: 'sp-photos' }, photos.map((m) => {
-        const im = el('img', { src: m.thumb || m.url, alt: m.title || '', title: m.title || 'Otvoriť fotku', loading: 'lazy' });
-        im.addEventListener('click', () => m.url ? openUrl(m.url) : null);
+      if (photos.length) card.append(el('div', { class: 'sp-photos' }, photos.map((m, i) => {
+        const im = el('img', { src: m.thumb || m.url, alt: m.title || '', title: (m.title ? m.title + ' – ' : '') + 'zväčšiť', loading: 'lazy' });
+        im.addEventListener('click', () => showPhoto(photos, i));
         return im;
       })));
       if (links.length) card.append(el('div', { class: 'sp-links' }, links.map((m) => el('a', { href: m.url, onclick: (e) => { e.preventDefault(); openUrl(m.url); } }, m.title || m.url))));
@@ -241,7 +229,6 @@
   // the scene follows the clock: the last scene whose time (shifted by the day's late / early start) has come
   function autoTick(force) {
     const rd = rdDay(), d = curDay(); if (!rd || !d || d.rdAuto === false) return;
-    if (!d.rdShiftSet && !force) return;                        // the start-of-day question first
     const list = scenesFor(rd).filter((b) => b.status !== 'cut' && tmin(b.time) != null);
     if (!list.length) return;
     const n = new Date(), now = n.getHours() * 60 + n.getMinutes() - (Number(d.rdShift) || 0);
@@ -250,6 +237,51 @@
     if (pick && pick.id !== d.scene) setScene(pick.id, true);
   }
   setInterval(() => autoTick(false), 15000);
+  // drop-down under the clock chip: late / early start of the whole day, or switching scenes by hand
+  function shiftMenu(anchor, d) {
+    const old = document.querySelector('.sp-shift-pop'); if (old) { old.remove(); return; }
+    const close = () => { pop.remove(); document.removeEventListener('mousedown', out, true); document.removeEventListener('keydown', esc, true); };
+    const out = (e) => { if (!pop.contains(e.target) && e.target !== anchor && !anchor.contains(e.target)) close(); };
+    const esc = (e) => { if (e.key === 'Escape') { e.stopPropagation(); close(); } };
+    const pick = (v) => { d.rdShift = v; d.rdShiftSet = true; d.rdAuto = true; setDirty(true); close(); renderBar(); autoTick(true); status(`Výrobný deň: ${fmtShift(v)} – scéna sa prepína podľa času.`); };
+    const b = (v) => el('button', { class: d.rdAuto !== false && (Number(d.rdShift) || 0) === v ? 'on' : '', onclick: () => pick(v) }, v ? (v > 0 ? '+' : '−') + Math.abs(v) : 'Podľa plánu');
+    const own = el('input', { class: 'sp-shift-own', placeholder: 'min', title: 'Vlastný posun v minútach (záporné = skôr), Enter', onkeydown: (e) => { e.stopPropagation(); if (e.key === 'Enter') { const v = parseInt(e.target.value, 10); if (Number.isFinite(v)) pick(v); } } });
+    const pop = el('div', { class: 'sp-shift-pop' },
+      el('div', { class: 'sp-cap' }, 'ZAČIATOK DŇA'),
+      el('div', { class: 'sp-shift-btns' }, b(0)),
+      el('div', { class: 'sp-shift-btns' }, [-30, -15, -5].map(b), [5, 15, 30, 60].map(b), own),
+      el('div', { class: 'sp-sep' }),
+      el('button', { class: 'sp-manual' + (d.rdAuto === false ? ' on' : ''), onclick: () => { d.rdAuto = false; d.rdShiftSet = true; setDirty(true); close(); renderBar(); } }, 'Prepínať scény ručne'));
+    document.body.append(pop);
+    const r = anchor.getBoundingClientRect();
+    pop.style.top = (r.bottom + 4) + 'px';
+    pop.style.left = Math.max(8, Math.min(r.left, innerWidth - pop.offsetWidth - 8)) + 'px';
+    setTimeout(() => { document.addEventListener('mousedown', out, true); document.addEventListener('keydown', esc, true); }, 0);
+  }
+  // photos of the scene: bigger inside the app (click = fit / actual size, Esc or click outside = close)
+  function showPhoto(list, i) {
+    const old = document.querySelector('.sp-lightbox'); if (old) old.remove();
+    let k = i;
+    const img = el('img', { alt: '' });
+    const cap = el('div', { class: 'sp-lb-cap' });
+    // the photo itself is in thumb (≤ 1400 px); url is a Nextcloud page / the original → own button
+    const orig = el('button', { class: 'sp-lb-orig', onclick: (e) => { e.stopPropagation(); const m = list[k]; if (/^https?:/i.test(m.url || '')) openUrl(m.url); } }, 'Originál');
+    const show = () => {
+      const m = list[k], direct = /^data:image\//.test(m.url || '') || /\.(jpe?g|png|gif|webp)(\?|$)/i.test(m.url || '');
+      img.src = m.thumb || (direct ? m.url : ''); img.classList.remove('full');
+      if (!img.src && /^https?:/i.test(m.url || '')) { close(); openUrl(m.url); return; }
+      orig.style.display = /^https?:/i.test(m.url || '') ? '' : 'none';
+      cap.textContent = (m.title || '') + (list.length > 1 ? `  ${k + 1} / ${list.length}` : '');
+    };
+    const close = () => { box.remove(); document.removeEventListener('keydown', key, true); };
+    const key = (e) => { e.stopPropagation(); e.preventDefault(); if (e.key === 'Escape') close(); else if (e.key === 'ArrowRight' && list.length > 1) { k = (k + 1) % list.length; show(); } else if (e.key === 'ArrowLeft' && list.length > 1) { k = (k - 1 + list.length) % list.length; show(); } };
+    img.addEventListener('click', (e) => { e.stopPropagation(); img.classList.toggle('full'); });
+    const box = el('div', { class: 'sp-lightbox', onclick: close }, img, cap,
+      list.length > 1 ? el('button', { class: 'sp-lb-nav l', title: 'Predchádzajúca (←)', onclick: (e) => { e.stopPropagation(); k = (k - 1 + list.length) % list.length; show(); } }, '‹') : null,
+      list.length > 1 ? el('button', { class: 'sp-lb-nav r', title: 'Ďalšia (→)', onclick: (e) => { e.stopPropagation(); k = (k + 1) % list.length; show(); } }, '›') : null,
+      el('button', { class: 'sp-lb-x', title: 'Zavrieť (Esc)', onclick: close }, '×'), orig);
+    document.body.append(box); show(); document.addEventListener('keydown', key, true);
+  }
   window.rdAutoTick = autoTick;
 
   // separator rows in the log where the scene changes
@@ -354,8 +386,12 @@
     stashDay();
     const doc = JSON.parse(JSON.stringify(q.rundown));
     const logs = new Map(), loose = new Map();
+    // KLAPKA blocks are made from the log every time (a deleted / changed slate follows) – drop older copies from the file
+    for (const d of doc.days) d.blocks = d.blocks.filter((b) => !isOurSlate(b));
     const known = new Set(); for (const d of doc.days) for (const b of d.blocks) known.add(b.id);
+    const slates = [];
     for (const d of q.days) for (const e of d.entries || []) {
+      if (SLATE_RE.test(String(e.label || '').trim()) && (e.scene && known.has(e.scene) || d.rd)) { slates.push({ e, scene: e.scene && known.has(e.scene) ? e.scene : '', day: d.rd }); continue; }
       const it = { tc: e.tc, label: e.label || '', note: e.note || '', by: e.by || '', day: d.label };
       if (e.scene && known.has(e.scene)) { if (!logs.has(e.scene)) logs.set(e.scene, []); logs.get(e.scene).push(it); }
       else if (d.rd) { if (!loose.has(d.rd)) loose.set(d.rd, []); loose.get(d.rd).push(it); }
@@ -367,29 +403,53 @@
       if (JSON.stringify(l) !== JSON.stringify(b.log || [])) { b.log = l; b.m = t; }
       n += l.length;
     }
+    // each slate right after its scene (and the slates before it), without a scene at the end of its shoot day
+    const after = new Map(), sl = [];
+    for (const { e, scene, day } of slates) {
+      const d = scene ? doc.days.find((x) => x.blocks.some((b) => b.id === scene)) : doc.days.find((x) => x.id === day);
+      if (!d) continue;
+      const b = slateBlock(q, e);
+      const k = scene ? after.get(scene) || scene : '';
+      let i = k ? d.blocks.findIndex((x) => x.id === k) : -1;
+      i = i >= 0 ? i + 1 : d.blocks.length;
+      d.blocks.splice(i, 0, b); if (scene) after.set(scene, b.id);
+      sl.push({ day: d.id, after: i > 0 ? d.blocks[i - 1].id : '', block: b });
+    }
     if (forPdf) for (const d of doc.days) {
       const l = loose.get(d.id); if (!l || !l.length) continue;
       const b = RDM.newBlock('scene'); b.title = 'ZÁPISY BEZ SCÉNY'; b.log = l; d.blocks.push(b); n += l.length;
     }
     doc.m = t;
     doc.logger = { library: lib.name, sequence: q.name, fps: String(lib.fps || '25'), exported: new Date(t).toISOString() };
-    return { doc, n };
+    return { doc, n, slates: sl };
+  }
+  // KLAPKA from the log → a yellow KLAPKA block of Rundown Companion (type slate); src = sequence:entry, so only this
+  // sequence's slates are replaced in the file
+  const SLATE_RE = /^(KLAPKA|SLATE)$/i;
+  const isOurSlate = (b) => !!(b && b.type === 'slate' && b.fromLogger && /^tcl-sl-/.test(b.id || ''));
+  const escH = (t) => String(t || '').replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;');
+  function slateBlock(q, e) {
+    const b = RDM.newBlock('slate');
+    const note = String(e.note || '').trim().toUpperCase();
+    return Object.assign(b, { id: 'tcl-sl-' + (e.uid || e.id), title: 'KLAPKA', tc: e.tc || '', text: note ? '<p>' + escH(note) + '</p>' : '',
+      fromLogger: true, src: (q.id + ':' + (e.uid || e.id)).slice(0, 64), m: 0 });
   }
   // only what the logger adds or changes (the file keeps everything else): log, Z VÝROBY, NATOČENÉ / ZRUŠENÁ,
   // the „ZMENA NA VÝROBE“ field, title / time of a changed scene, the order of moved scenes and new scenes
   function makePatch(q) {
-    const { doc, n } = buildDoc(q, false);
-    const patch = { id: doc.id, blocks: {}, newBlocks: [], order: {} };
+    const { doc, n, slates } = buildDoc(q, false);
+    const patch = { id: doc.id, blocks: {}, newBlocks: [], order: {}, slates: { seq: q.id, list: slates } };
     for (const d of doc.days) {
       let prev = '', moved = false;
       for (const b of d.blocks) {
+        if (isOurSlate(b)) continue;
         patch.blocks[b.id] = { log: b.log || [], prod: b.prod || '', status: b.status || '', m: b.m || 0, title: b.title || '', time: b.time || '',
           chg: chgField(b) || null, fromLogger: !!b.fromLogger };
         if (b.fromLogger) { const { blocks: _b, ...dayObj } = d; patch.newBlocks.push({ day: d.id, after: prev, block: b, dayObj }); }
         if (chgKinds(b).includes('moved')) moved = true;
         prev = b.id;
       }
-      if (moved) patch.order[d.id] = d.blocks.map((b) => b.id);
+      if (moved) patch.order[d.id] = d.blocks.filter((b) => !isOurSlate(b)).map((b) => b.id);
     }
     return { doc, n, patch };
   }

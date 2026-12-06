@@ -1,6 +1,6 @@
 {
-  "version": "2.0.0",
-  "notes": "• Scenáre z Rundown Companion: otvoríte dvojklikom, cez Otvoriť… alebo pretiahnutím; logy po scénach a PDF scenára s logmi\n• Scéna sa prepína sama podľa času v scenári, na začiatku dňa nastavíte meškanie alebo skorší začiatok\n• Zmeny scén na výrobe (nová, presunutá, zmenená, zrušená – ostane sivá) sa zapíšu aj do scenára, nič zo starého sa nestratí\n• Knižnicu môžete prepojiť s priečinkom scenárov – logy sa zapisujú samy, Prehliadač scenárov (⇧⌘B)",
+  "version": "2.0.1",
+  "notes": "• Klapky (KLAPKA) sa samy vložia do scenára ako žltý blok KLAPKA hneď za scénu – vyžaduje Rundown Companion 1.4.17\n• Posun začiatku dňa (meškáme / skôr) a ručné prepínanie scén v malom menu pod ikonou hodín\n• Fotky zo scenára sa dajú zväčšiť priamo v appke",
   "zip": {
     "x64": "https://media.githubusercontent.com/media/s6f8ws6nmf-wq/Timecode-Logger/main/download/Timecode-Logger-Intel.zip",
     "arm64": "https://media.githubusercontent.com/media/s6f8ws6nmf-wq/Timecode-Logger/main/download/Timecode-Logger-AppleSilicon.zip"

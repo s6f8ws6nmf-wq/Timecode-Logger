@@ -670,12 +670,10 @@ tr.scene-sep td{height:24px;background:#1d1f33;color:#a5a6fb;font-size:11px;font
 .sp-f-in.short{flex:none;width:64px}
 .sp-auto{font-size:12px}
 .sp-auto.on{color:#3dff8a;border-color:rgba(61,255,138,.5)}
-.sp-shift{background:rgba(10,132,255,.10);border:1px solid rgba(10,132,255,.45);border-radius:10px;padding:9px 10px;display:flex;flex-direction:column;gap:7px}
 .sp-shift-btns{display:flex;flex-wrap:wrap;gap:5px;align-items:center}
 .sp-shift-btns button{font-size:12px;padding:4px 8px;min-width:38px}
 .sp-shift-btns button.on,.sp-shift-btns button.plan.on{background:#0a84ff;border-color:#0a84ff;color:#fff}
 .sp-shift-own{width:56px;background:var(--bg);color:var(--text);border:1px solid var(--line);border-radius:6px;padding:4px 6px;font:inherit;font-size:12px}
-.sp-shift-note{font-size:11px;color:var(--muted)}
 /* scenario browser */
 .rd-browser{display:flex}
 .rd-box{width:min(720px,94vw);max-height:86vh;display:flex;flex-direction:column;gap:8px}
@@ -698,3 +696,22 @@ tr.scene-sep td{height:24px;background:#1d1f33;color:#a5a6fb;font-size:11px;font
 .sp-head .sc-lab{font-size:10px}
 .sp-head .sp-auto{padding:4px 6px}
 .sp-edit button{padding:3px 8px;font-size:11.5px}
+
+/* scene by the clock: chip + drop-down (start of the day) */
+.sp-auto{display:inline-flex;align-items:center;gap:4px}
+.sp-auto .ico{width:14px;height:14px}
+.sp-shift-pop{position:fixed;z-index:60;background:var(--panel,#1c1c1e);border:1px solid var(--line);border-radius:10px;padding:8px;box-shadow:0 10px 30px rgba(0,0,0,.35);display:flex;flex-direction:column;gap:6px;max-width:260px}
+.sp-shift-pop .sp-cap{font-size:10.5px;letter-spacing:.08em;color:var(--muted);font-weight:700}
+.sp-shift-pop .sp-shift-btns button{min-width:34px;padding:3px 6px;font-size:12px}
+.sp-shift-pop .sp-sep{height:1px;background:var(--line)}
+.sp-shift-pop .sp-manual{font-size:12px;padding:4px 8px;text-align:left}
+.sp-shift-pop .sp-manual.on{background:#0a84ff;border-color:#0a84ff;color:#fff}
+.sp-photos img{cursor:zoom-in}
+/* photo of the scene, bigger */
+.sp-lightbox{position:fixed;inset:0;z-index:80;background:rgba(0,0,0,.88);display:flex;align-items:center;justify-content:center;overflow:auto}
+.sp-lightbox img{max-width:94vw;max-height:90vh;object-fit:contain;cursor:zoom-in;border-radius:4px}
+.sp-lightbox img.full{max-width:none;max-height:none;cursor:zoom-out;margin:auto}
+.sp-lb-cap{position:fixed;bottom:12px;left:0;right:0;text-align:center;color:#ddd;font-size:12px;pointer-events:none}
+.sp-lb-x,.sp-lb-nav{position:fixed;background:rgba(255,255,255,.12);border:0;color:#fff;border-radius:50%;width:36px;height:36px;font-size:22px;line-height:1;cursor:pointer}
+.sp-lb-x{top:12px;right:12px} .sp-lb-nav.l{left:12px;top:50%} .sp-lb-nav.r{right:12px;top:50%}
+.sp-lb-orig{position:fixed;top:14px;right:58px;font-size:12px;padding:5px 10px;background:rgba(255,255,255,.12);border:0;color:#fff}

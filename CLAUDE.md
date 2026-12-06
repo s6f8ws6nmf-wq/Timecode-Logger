@@ -101,8 +101,13 @@ Cieľový Mac používateľa: 12" MacBook (Intel Core M, macOS 11.7 Big Sur) –
   (Rundown Companion zachová pole, status aj fromLogger a ukáže ich v editore aj PDF). Druhy sa čítajú z poľa (`chgKinds`).
 - Uloženie/patch zapisuje: log vždy; prod/status/title/time/pole tcl-chg len ak je `m` loggera ≥ `m` v súbore; poradie dňa
   (`patch.order`) pri presunutých scénach; nové scény. 
-- Čas: scéna s časom sa prepína sama (`autoTick` každých 15 s, posledná scéna s časom ≤ teraz − posun). Na začiatku dňa
-  „AKO DNES ZAČÍNAME?“ (`d.rdShift` min, `d.rdShiftSet`), ⏱ v hlavičke; ručný výber vypne auto (`d.rdAuto=false`).
+- Čas: scéna s časom sa prepína sama (`autoTick` každých 15 s, posledná scéna s časom ≤ teraz − posun). Posun dňa / ručné prepínanie
+  = malé rozbaľovacie menu pod čipom s ikonou hodín v hlavičke panela (`shiftMenu`, `d.rdShift` min) – žiadny veľký box;
+  ručný výber scény vypne auto (`d.rdAuto=false`).
+- Klapky do scenára: zápisy KLAPKA/SLATE sa pri uložení/patchi vložia ako blok `slate` (KLAPKA, žltý v Rundown Companion)
+  hneď za scénu (`buildDoc` → `slates`, id `tcl-sl-<uid>`, `src` = `seqId:uid`); v logu scény nie sú. `patch.slates` v main.js
+  nahradí klapky tejto sekvencie (vymazaná zmizne + `gone`, zmenená sa prepíše). V Rundown Companion je typ `slate` od 1.4.17.
+- Fotky scény: klik = zväčšenie v appke (`showPhoto`, fotka je v `thumb`, `url` je stránka Nextcloudu → tlačidlo Originál).
 - Knižnica ↔ priečinok scenárov: `lib.rundownDir` (predvolene iCloud › Rundown Companion), `lib.rundownAuto` = logy sa samy
   zapisujú (`rundown-patch`, 2,5 s po zmene) a sledujú sa všetky prepojené súbory. Prehliadač scenárov ⇧⌘B (`rundown-list`),
   aj Nastavenia › Scenáre.

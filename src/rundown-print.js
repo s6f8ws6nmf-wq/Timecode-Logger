@@ -31,8 +31,8 @@
   .ppl{table-layout:fixed}
   .ppl td{border:1px solid #9aa3b2;padding:0;text-align:center;width:20%}
   .ppl .ph{height:125px;padding:4px;background:#fff;position:relative}
-  .play{position:absolute;right:6px;bottom:6px;width:22px;height:22px;border-radius:50%;background:#E0001B;display:flex;align-items:center;justify-content:center;text-decoration:none}
-  .play svg{margin-left:2px}
+  .play{position:absolute;right:6px;bottom:6px;width:22px;height:22px;border-radius:50%;background:#E53935;display:flex;align-items:center;justify-content:center;text-decoration:none}
+  .play svg{display:block}
   a.vlink{color:#E0001B;font-weight:bold;text-decoration:none;white-space:nowrap}
   .ppl .ph img{height:117px;max-width:100%;object-fit:cover}
   .ppl .nm{background:#3B4D6B;color:#fff;padding:4px 2px;font-weight:bold;font-size:9.5pt}
@@ -78,6 +78,11 @@
   .crews .sw{display:inline-block;width:10px;height:10px;border:1px solid rgba(0,0,0,.3);vertical-align:-1px;margin-right:4px}
   .band td{color:#fff;font-weight:bold;text-align:center;padding:4px;font-size:11pt}
   .note td{padding:6px 8px;font-size:9.5pt}
+  .slate td{padding:3px 8px;font-size:9pt}
+  .slate .tm{font-weight:bold;font-variant-numeric:tabular-nums;margin-right:4px}
+  .slate .sl-x{color:#444;font-size:8pt;margin-right:6px} .slate .sl-n{font-style:italic}
+  tr.cut td{color:#888 !important;background:#f1f1f1 !important} tr.cut .T{text-decoration:line-through}
+  .tmzb.cutb{background:#6B7280 !important;text-decoration:none}
   .pics{display:flex;flex-wrap:wrap;gap:6px;margin-top:6px}
   .pics figure{margin:0;width:calc(33.33% - 4px);break-inside:avoid}
   .pics.n1 figure{width:60%} .pics.n2 figure{width:calc(50% - 3px)}
@@ -167,7 +172,7 @@
     return h;
   }
 
-  const PLAY = '<svg viewBox="0 0 24 24" width="12" height="12"><path d="M9 6v12l9-6z" fill="#fff"/></svg>';
+  const PLAY = '<svg viewBox="0 0 24 24" width="22" height="22"><path d="M8.9 7.4Q8.9 6 10.08 6.75L17.12 11.25Q18.3 12 17.12 12.75L10.08 17.25Q8.9 18 8.9 16.6Z" fill="#fff"/></svg>';
   function people(p) {
     const minor = p.people.filter((q) => q.minor && q.name);
     p = Object.assign({}, p, { people: p.people.filter((q) => !q.minor) });
@@ -244,10 +249,16 @@
     if (b.type === 'sync') {
       return `<tr class="sync"><td colspan="${N}"><h2>${esc(b.title || 'SYNCHRÓNY')}</h2><div class="g">${RD.syncItems(opts.p, b).map((it) => `<div class="it"><div class="h">${esc((it.name || '').toUpperCase())}${it.sub ? ' - ' + esc(it.sub) : ''}</div>${it.text || ''}</div>`).join('')}</div></td></tr>`;
     }
+    if (b.type === 'slate') {
+      // KLAPKA (from Timecode Logger): one yellow line – TC, title, cameras, note; with logs the 3rd column too
+      const tech = RD.techSummary(b), tx = RD.htmlToText(b.text || '').trim();
+      const line = `<span class="tmzb slateb">KLAPKA</span>${b.tc ? `<span class="tm">${esc(b.tc)}</span> ` : ''}${b.title && b.title !== 'KLAPKA' ? esc(b.title) + ' ' : ''}${tech ? `<span class="sl-x">${esc(tech)}</span> ` : ''}${tx ? `<span class="sl-n">${esc(tx)}</span>` : ''}`;
+      return `<tr class="slate"><td colspan="${N}">${line}</td></tr>`;
+    }
     if (b.type === 'note' && !RD.sceneLike(b)) return `<tr class="note"><td colspan="${N}">${b.title ? `<b>${esc(b.title)}</b><br>` : ''}${b.text}${pics(b.media.filter((m) => m.kind === 'photo'))}</td></tr>`;
     const crewBg = info && info.inside && b.crew ? RD.CREW_COLORS[b.crew] : '';
     const photos = b.media.filter((m) => m.kind === 'photo'), links = b.media.filter((m) => m.kind === 'link');
-    let L = `<div class="T">${b.type === 'tmz' ? '<span class="tmzb">PLAYOUT</span>' : b.type === 'note' ? '<span class="tmzb noteb">POZNÁMKA</span>' : ''}${b.time ? `<span class="tm">${esc(b.time)}${b.type === 'band' ? '' : ' – '}</span>` : ''}${b.type === 'band' ? '' : esc(b.title)}${b.crew && info && info.inside ? `<span class="crewt" style="background:#fff">${RD.crewLabel(b.crew)}</span>` : ''}</div>`;
+    let L = `<div class="T">${b.type === 'tmz' ? '<span class="tmzb">PLAYOUT</span>' : b.type === 'note' ? '<span class="tmzb noteb">POZNÁMKA</span>' : ''}${b.status === 'cut' ? '<span class="tmzb cutb">ZRUŠENÁ</span>' : ''}${b.time ? `<span class="tm">${esc(b.time)}${b.type === 'band' ? '' : ' – '}</span>` : ''}${b.type === 'band' ? '' : esc(b.title)}${b.crew && info && info.inside ? `<span class="crewt" style="background:#fff">${RD.crewLabel(b.crew)}</span>` : ''}</div>`;
     L += `<div class="tx">${b.text || ''}</div>`;
     if (b.note) L += `<div class="sub"><b>POZNÁMKA</b>${b.note}</div>`;
     if (b.props) L += `<div class="sub"><b>REKVIZITY</b>${b.props}</div>`;
@@ -269,7 +280,7 @@
       if (b.log && b.log.length) G += `<table class="lg">${b.log.map((e) => `<tr><td class="tc">${esc(e.tc)}</td><td>${e.label ? `<b>${esc(e.label)}</b> ` : ''}${esc(e.note)}</td></tr>`).join('')}</table>`;
       if (!G) G = '<div class="nolog">—</div>';
     }
-    return pre + `<tr class="blk${b.type === 'tmz' ? ' tmz' : b.type === 'band' ? ' bandx' : b.type === 'note' ? ' notex' : ''}${opts.logs ? ' w3' : ''}"><td class="L"${crewBg ? ` style="background:${crewBg}"` : ''}>${L}</td><td class="R">${R}</td>${opts.logs ? `<td class="G">${G}</td>` : ''}</tr>`;
+    return pre + `<tr class="blk${b.type === 'tmz' ? ' tmz' : b.type === 'band' ? ' bandx' : b.type === 'note' ? ' notex' : ''}${b.status === 'cut' ? ' cut' : ''}${opts.logs ? ' w3' : ''}"><td class="L"${crewBg ? ` style="background:${crewBg}"` : ''}>${L}</td><td class="R">${R}</td>${opts.logs ? `<td class="G">${G}</td>` : ''}</tr>`;
   }
 
   function day(d, opts) {
@@ -284,9 +295,10 @@
   // colours of PLAYOUT / PÁS / POZNÁMKA from Nastavenia (RD.blockColor); written in rgb() so the theme colour swap (#3B4D6B) does not touch them
   const rgb = (hex) => `rgb(${[1, 3, 5].map((i) => parseInt(hex.slice(i, i + 2), 16)).join(',')})`;
   function blockCss() {
-    const t = RD.blockColor('tmz'), b = RD.blockColor('band'), n = RD.blockColor('note');
+    const t = RD.blockColor('tmz'), b = RD.blockColor('band'), n = RD.blockColor('note'), k = RD.blockColor('slate');
     return `.tmz .L{background:${rgb(RD.tint(t, 0.85))}}.tmzb{background:${rgb(t)}}.tmzb.bandb{background:${rgb(b)}}.tmzb.noteb{background:${rgb(n)}}`
-      + `tr.bandx td.L{background:${rgb(RD.tint(b, 0.9))}}tr.notex td.L{background:${rgb(RD.tint(n, 0.88))}}tr.note td{background:${rgb(RD.tint(n, 0.9))}}`;
+      + `tr.bandx td.L{background:${rgb(RD.tint(b, 0.9))}}tr.notex td.L{background:${rgb(RD.tint(n, 0.88))}}tr.note td{background:${rgb(RD.tint(n, 0.9))}}`
+      + `.tmzb.slateb{background:${rgb(k)};color:#1a1a1a}tr.slate td{background:${rgb(RD.tint(k, 0.82))};border-left:3pt solid ${rgb(k)}}`;
   }
   function html(p, opts) {
     opts = Object.assign({}, opts || {}, { p });
