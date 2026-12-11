@@ -12,8 +12,8 @@ try:
     notes = open(os.path.join(root, 'ios', 'NOVINKY.txt'), encoding='utf-8').read().strip()
 except OSError:
     notes = ''
-base = 'https://media.githubusercontent.com/media/s6f8ws6nmf-wq/Timecode-Logger/main/download/TCLogger.ipa'
-url = f'{base}?v={version}.{build}'
+base = 'https://github.com/s6f8ws6nmf-wq/Timecode-Logger/releases/download/ios/TCLogger.ipa'
+url = base
 icon = 'https://raw.githubusercontent.com/s6f8ws6nmf-wq/Timecode-Logger/main/ios/Resources/Assets.xcassets/AppIcon.appiconset/icon-1024.png'
 size = os.path.getsize(ipa)
 date = datetime.datetime.now(datetime.timezone.utc).strftime('%Y-%m-%dT%H:%M:%SZ')

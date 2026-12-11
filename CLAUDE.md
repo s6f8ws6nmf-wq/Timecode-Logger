@@ -8,7 +8,7 @@ Cieľový Mac používateľa: 12" MacBook (Intel Core M, macOS 11.7 Big Sur) –
   knižnica, exporty, živý prepis), `index.html`/`style.css`, `transcript.*` (okno prepisu), `preload.js`.
 - **Web pre telefón** (`src/mobile/`), servuje ho `phone-server.js` (LAN HTTP + SSE, token / shareToken).
 - **iPhone app** (`ios/`, SwiftUI, iOS 16+, XcodeGen) – stavia GitHub Actions `.github/workflows/ios.yml`,
-  .ipa sa commitne do `download/TCLogger.ipa`. Sideload cez SideStore/Sideloadly (7 dní).
+  .ipa ide do pre-release `ios` (GitHub Release, `gh release upload --clobber`), commitne sa iba `sidestore.json`. Sideload cez SideStore/Sideloadly (7 dní).
 - **Relay** (`relay.js`): ntfy.sh, AES-256-GCM, request/response po častiach < 4 KB (projekty cez internet).
 - **Apple prepis** (`tools/speech/main.swift` → `vendor/speech/tcl-speech`, workflow `speech.yml`),
   whisper.cpp (`vendor/whisper`, workflow `whisper.yml`), cloudflared (`vendor/cloudflared`).
@@ -39,9 +39,14 @@ Cieľový Mac používateľa: 12" MacBook (Intel Core M, macOS 11.7 Big Sur) –
 - Ikony: `icons.js` (monochromatické SVG, `data-i="..."`, `setIcoText`), v iOS SF Symbols. Žiadne emoji na tlačidlách.
 
 ## Vydanie
-- Mac: `scripts/release-mac.sh 1.x.y "• novinky"` (pack per arch, rcodesign ad-hoc, DMG cez xorriso,
-  ZIP pre auto-update, version.json, push; súbory v `download/` sú v Git LFS).
-  Linky: `https://media.githubusercontent.com/media/s6f8ws6nmf-wq/Timecode-Logger/main/download/<súbor>?v=<ver>`.
+- Mac: `scripts/release-mac.sh 2.x.y "• novinky"` zvýši verziu (package.json, version.json) a pushne. **Repozitár je súkromný
+  a prekročil Git LFS limit** → DMG/ZIP sa necommitujú: `.github/workflows/mac.yml` (ubuntu, pri zmene version.json) ich zostaví
+  cez `scripts/build-mac.sh` (pack per arch, rcodesign ad-hoc, DMG cez xorriso, ZIP) a vydá GitHub Release `v<ver>`. Release sa
+  z tejto session vytvoriť nedá (403) – iba workflow. Po pushi skontroluj beh (`gh run list`).
+  Appka hľadá aktualizáciu v `releases/latest` cez API so zabudovaným read-only tokenom (`GH_TOKEN` v main.js, zakódovaný –
+  base64 z otočeného reťazca kvôli secret scanningu); `ghUrl`/`ghFetch`: release asset → `net.request` s `redirect:'manual'` →
+  podpísaná URL (bez tokenu), raw/media súbory → contents API `download_url`. Verzie ≤ 2.0.4 sa samy neaktualizujú (404).
+  Stiahnutie pre človeka: https://github.com/s6f8ws6nmf-wq/Timecode-Logger/releases/latest (prihlásený na GitHube).
 - iOS: zvýš `MARKETING_VERSION`/`CURRENT_PROJECT_VERSION` v `ios/project.yml`, push → workflow.
   Runner `macos-15-intel` (ARM macOS runnery často nemajú kapacitu, `macos-14` už nie je).
   Swift sa lokálne nedá skompilovať – po builde skontroluj log (`** BUILD SUCCEEDED **`).

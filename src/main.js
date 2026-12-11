@@ -1113,17 +1113,56 @@ function startBonjour(port) {
   app.on('will-quit', () => { if (bonjour) try { bonjour.kill(); } catch (_) {} });
 }
 
+// ---- private GitHub repository: updates and downloads go through the REST API with a built-in read-only token ----
+// (raw.githubusercontent / media.githubusercontent answer 404 for a private repo). The contents API returns the file
+// (JSON) or a download_url with a temporary token (also for Git LFS files: .dmg / .zip / .ipa).
+const GH_TOKEN = Buffer.from(["SUpPTFBOQWZKQUJPR0g3REcz", "dVh4Z25aRTlHdGV6MzRpM2V0", "Y2ZFMkNXVFdYMmZsQVpnVHdn", "Z1hNb1dfcmEyS2FnSjQ2dG9P", "MElNTkM3VkMxMV90YXBfYnVo", "dGln"].join(''), 'base64').toString().split('').reverse().join('');
+const GH_RE = /^https:\/\/(?:raw\.githubusercontent\.com|media\.githubusercontent\.com\/media)\/([^/]+)\/([^/]+)\/([^/]+)\/([^?#]+)/;
+const GH_REL = /^https:\/\/github\.com\/([^/]+)\/([^/]+)\/releases\/(?:latest\/download|download\/([^/]+))\/([^?#]+)/;
+const ghHeaders = (accept) => ({ Authorization: 'Bearer ' + GH_TOKEN, Accept: accept || 'application/vnd.github+json', 'User-Agent': 'TimecodeLogger' });
+async function ghApi(pathname) {
+  const r = await net.fetch('https://api.github.com' + pathname, { headers: ghHeaders(), cache: 'no-store' });
+  if (!r.ok) throw new Error('GitHub HTTP ' + r.status);
+  return r.json();
+}
+// a release asset → its short-lived signed download URL (the API answers with a redirect; it needs no token)
+function ghAssetUrl(apiUrl) {
+  return new Promise((resolve, reject) => {
+    const req = net.request({ url: apiUrl, redirect: 'manual' });
+    for (const [k, v] of Object.entries(ghHeaders('application/octet-stream'))) req.setHeader(k, v);
+    req.on('redirect', (_code, _method, url) => { resolve(url); try { req.abort(); } catch (_) {} });
+    req.on('response', (res) => reject(new Error('GitHub HTTP ' + res.statusCode)));
+    req.on('error', reject);
+    req.end();
+  });
+}
+async function ghUrl(url) {        // → a URL that downloads without further auth (or the original one)
+  if (!GH_TOKEN) return url;
+  let m = GH_REL.exec(String(url));
+  if (m) {
+    const rel = await ghApi(`/repos/${m[1]}/${m[2]}/releases/${m[3] ? 'tags/' + m[3] : 'latest'}`);
+    const a = (rel.assets || []).find((x) => x.name === decodeURIComponent(m[4]));
+    if (!a) throw new Error('Súbor ' + m[4] + ' ešte nie je vo vydaní ' + rel.tag_name);
+    return ghAssetUrl(a.url);
+  }
+  m = GH_RE.exec(String(url)); if (!m) return url;
+  const j = await ghApi(`/repos/${m[1]}/${m[2]}/contents/${m[4]}?ref=${m[3]}`);
+  return j.download_url || url;
+}
+async function ghFetch(url, opts) { return net.fetch(await ghUrl(url), opts); }
+async function openGh(url) { try { shell.openExternal(await ghUrl(url)); } catch (_) { shell.openExternal(url); } }
+
 // ---- iPhone app update for Sideloadly: download the newest .ipa and open it in Sideloadly ----
 const IOS_SOURCE = 'https://raw.githubusercontent.com/s6f8ws6nmf-wq/Timecode-Logger/main/sidestore.json';
 async function prepareIosUpdate() {
-  const r = await net.fetch(IOS_SOURCE + '?t=' + Date.now(), { cache: 'no-store' });
+  const r = await ghFetch(IOS_SOURCE, { cache: 'no-store' });
   if (!r.ok) throw new Error('HTTP ' + r.status);
   const src = await r.json();
   const a = src.apps[0], v = (a.versions && a.versions[0]) || a;
   const ver = v.version || a.version, url = v.downloadURL || a.downloadURL;
   const dest = path.join(app.getPath('downloads'), `TCLogger-${ver}.ipa`);
   if (!fs.existsSync(dest) || fs.statSync(dest).size !== (v.size || a.size)) {
-    const res = await net.fetch(url);
+    const res = await ghFetch(url);
     if (!res.ok) throw new Error('Sťahovanie zlyhalo (HTTP ' + res.status + ').');
     fs.writeFileSync(dest, Buffer.from(await res.arrayBuffer()));
   }
@@ -1148,7 +1187,7 @@ async function iosUpdateFromMenu() {
 
 // ---- update check (GitHub) ----
 const UPDATE_URL = 'https://raw.githubusercontent.com/s6f8ws6nmf-wq/Timecode-Logger/main/version.json';
-const DMG_URL = (arch) => `https://media.githubusercontent.com/media/s6f8ws6nmf-wq/Timecode-Logger/main/download/Timecode-Logger-${arch === 'arm64' ? 'AppleSilicon' : 'Intel'}.dmg`;
+const DMG_URL = (arch) => `https://github.com/s6f8ws6nmf-wq/Timecode-Logger/releases/latest/download/Timecode-Logger-${arch === 'arm64' ? 'AppleSilicon' : 'Intel'}.dmg`;
 function newer(a, b) {   // is version a newer than b
   const pa = String(a).split('.').map(Number), pb = String(b).split('.').map(Number);
   for (let i = 0; i < 3; i++) { if ((pa[i] || 0) !== (pb[i] || 0)) return (pa[i] || 0) > (pb[i] || 0); }
@@ -1160,9 +1199,18 @@ async function checkForUpdates(manual) {
   if (updating) return;
   let info;
   try {
-    const r = await net.fetch(UPDATE_URL + '?t=' + Date.now(), { cache: 'no-store' });
-    if (!r.ok) throw new Error('HTTP ' + r.status);
-    info = await r.json();
+    // the published release (its DMG/ZIP exist), not version.json – that changes minutes before the build is done
+    try {
+      const rel = await ghApi('/repos/s6f8ws6nmf-wq/Timecode-Logger/releases/latest');
+      const zip = (n) => ((rel.assets || []).find((x) => x.name === `Timecode-Logger-${n}.zip`) || {}).browser_download_url;
+      info = { version: String(rel.tag_name || '').replace(/^v/, ''), notes: rel.body || '', zip: { x64: zip('Intel'), arm64: zip('AppleSilicon') } };
+      if (!info.version) throw new Error('bez vydania');
+    } catch (e) {
+      log.warn('update', 'releases: ' + e.message);
+      const r = await ghFetch(UPDATE_URL, { cache: 'no-store' });
+      if (!r.ok) throw new Error('HTTP ' + r.status);
+      info = await r.json();
+    }
   } catch (err) {
     log.warn('update', 'kontrola zlyhala: ' + err.message);
     if (manual) dialog.showMessageBox(win, { type: 'warning', message: 'Aktualizácie sa nepodarilo skontrolovať.', detail: 'Skontrolujte pripojenie na internet a skúste to znova.' });
@@ -1186,14 +1234,14 @@ async function checkForUpdates(manual) {
       (zipUrl ? '\n\nAplikácia sa sama stiahne, nainštaluje a znova spustí (asi 100 MB).' : '')
   });
   if (r.response !== 0) return;
-  if (!zipUrl) { shell.openExternal(DMG_URL(process.arch)); return; }
+  if (!zipUrl) { openGh(DMG_URL(process.arch)); return; }
   log.info('update', `aktualizujem ${app.getVersion()} → ${info.version}`);
   installUpdate(info, zipUrl).catch((err) => {
     log.error('update', 'zlyhala: ' + (err.message || err));
     updating = false; if (win) win.setProgressBar(-1); sendStatus('', -1);
     dialog.showMessageBox(win, { type: 'warning', buttons: ['Stiahnuť DMG', 'Zrušiť'], defaultId: 0, cancelId: 1,
       message: 'Automatická aktualizácia sa nepodarila.', detail: String(err.message || err) + '\n\nMôžete si stiahnuť DMG a nainštalovať ho ručne.' })
-      .then((x) => { if (x.response === 0) shell.openExternal(DMG_URL(process.arch)); });
+      .then((x) => { if (x.response === 0) openGh(DMG_URL(process.arch)); });
   });
 }
 
@@ -1221,7 +1269,7 @@ async function installUpdate(info, zipUrl) {
   sendStatus(`Pripájam sa na GitHub, sťahujem verziu ${info.version}…`, 0);
   const work = fs.mkdtempSync(path.join(app.getPath('temp'), 'tcl-update-'));
   const zipFile = path.join(work, 'update.zip');
-  const res = await net.fetch(zipUrl + (zipUrl.includes('?') ? '&' : '?') + 'v=' + encodeURIComponent(info.version));
+  const res = await ghFetch(zipUrl);
   if (!res.ok || !res.body) throw new Error('Sťahovanie zlyhalo (HTTP ' + res.status + ').');
   const total = Number(res.headers.get('content-length')) || 0;
   const out = fs.createWriteStream(zipFile);

@@ -1,8 +1,8 @@
 {
-  "version": "2.0.4",
-  "notes": "• Oprava: klapky z tlačidla klapky sa dostanú do scenára aj do PDF (aj tie, ktoré už máte zapísané)\n• Zápisy z prepisu a AI návrhov sa tiež priradia k aktuálnej scéne",
+  "version": "2.0.5",
+  "notes": "• Aktualizácie fungujú aj so súkromným repozitárom (Mac aj stiahnutie iPhone appky)\n• Scenáre z Rundown Companion 1.4.27",
   "zip": {
-    "x64": "https://media.githubusercontent.com/media/s6f8ws6nmf-wq/Timecode-Logger/main/download/Timecode-Logger-Intel.zip",
-    "arm64": "https://media.githubusercontent.com/media/s6f8ws6nmf-wq/Timecode-Logger/main/download/Timecode-Logger-AppleSilicon.zip"
+    "x64": "https://github.com/s6f8ws6nmf-wq/Timecode-Logger/releases/download/v2.0.5/Timecode-Logger-Intel.zip",
+    "arm64": "https://github.com/s6f8ws6nmf-wq/Timecode-Logger/releases/download/v2.0.5/Timecode-Logger-AppleSilicon.zip"
   }
 }

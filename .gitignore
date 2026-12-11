@@ -6,3 +6,9 @@ ios/build/
 ios/*.xcodeproj/
 ios/Payload/
 ios/*.ipa
+
+# built by GitHub Actions into GitHub Releases (private repo, Git LFS budget)
+download/*.dmg
+download/*.zip
+download/*.ipa
+out/

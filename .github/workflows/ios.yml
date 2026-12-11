@@ -61,15 +61,18 @@ jobs:
           name: TCLogger-ipa
           path: ios/TCLogger.ipa
 
-      - name: Publish to download/
+      - name: Publish (GitHub Release "ios" + sidestore.json)
+        env:
+          GH_TOKEN: ${{ github.token }}
         run: |
+          # the repository is private and over its Git LFS budget → the .ipa goes to the pre-release "ios"
           git config user.name "github-actions[bot]"
           git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
-          git lfs install --local
           git checkout -- ios/Sources/BuildInfo.swift
-          cp ios/TCLogger.ipa download/TCLogger.ipa
-          python3 scripts/ios-source.py download/TCLogger.ipa > sidestore.json
-          git add download/TCLogger.ipa sidestore.json
+          gh release view ios >/dev/null 2>&1 || gh release create ios --title "iPhone – TC Logger" --notes "Najnovšia iPhone appka (.ipa) pre Sideloadly." --prerelease
+          gh release upload ios ios/TCLogger.ipa --clobber
+          python3 scripts/ios-source.py ios/TCLogger.ipa > sidestore.json
+          git add sidestore.json
           git commit -m "iOS: TC Logger .ipa (build ${GITHUB_SHA::7})" || exit 0
           git pull --rebase origin main
           git push origin HEAD:main

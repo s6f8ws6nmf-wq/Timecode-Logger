@@ -1,0 +1,54 @@
+name: Mac – Timecode Logger (DMG + ZIP → GitHub Release)
+
+on:
+  push:
+    branches: [main]
+    paths: ['version.json']
+  workflow_dispatch: {}
+
+permissions:
+  contents: write
+
+concurrency:
+  group: mac-release
+  cancel-in-progress: false
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    env:
+      GIT_LFS_SKIP_SMUDGE: "1"
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          lfs: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - name: Version
+        id: v
+        run: |
+          V=$(node -p "require('./package.json').version")
+          echo "ver=$V" >> "$GITHUB_OUTPUT"
+          if gh release view "v$V" >/dev/null 2>&1; then echo "exists=1" >> "$GITHUB_OUTPUT"; fi
+        env:
+          GH_TOKEN: ${{ github.token }}
+      - name: Tools (xorriso, zip, rcodesign)
+        if: steps.v.outputs.exists != '1'
+        run: |
+          sudo apt-get update -qq && sudo apt-get install -y -qq xorriso zip
+          curl -sSL https://github.com/indygreg/apple-platform-rs/releases/download/apple-codesign%2F0.29.0/apple-codesign-0.29.0-x86_64-unknown-linux-musl.tar.gz | tar xz
+          sudo cp apple-codesign-*/rcodesign /usr/local/bin/ && rcodesign --version
+      - name: Build
+        if: steps.v.outputs.exists != '1'
+        run: |
+          npm ci --no-audit --no-fund
+          OUT_DIR=out bash scripts/build-mac.sh
+      - name: Publish release
+        if: steps.v.outputs.exists != '1'
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          V=${{ steps.v.outputs.ver }}
+          node -p "require('./version.json').notes || ''" > notes.txt
+          gh release create "v$V" out/*.dmg out/*.zip --title "Timecode Logger $V" --notes-file notes.txt --latest
