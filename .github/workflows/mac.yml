@@ -3,7 +3,7 @@ name: Mac – Timecode Logger (DMG + ZIP → GitHub Release)
 on:
   push:
     branches: [main]
-    paths: ['version.json']
+    paths: ['version.json', '.github/workflows/mac.yml', 'scripts/build-mac.sh']
   workflow_dispatch: {}
 
 permissions:
@@ -42,7 +42,7 @@ jobs:
       - name: Build
         if: steps.v.outputs.exists != '1'
         run: |
-          npm ci --no-audit --no-fund
+          npm install --no-audit --no-fund
           OUT_DIR=out bash scripts/build-mac.sh
       - name: Publish release
         if: steps.v.outputs.exists != '1'
