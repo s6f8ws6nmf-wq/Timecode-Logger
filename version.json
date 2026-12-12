@@ -1,8 +1,8 @@
 {
-  "version": "2.0.8",
-  "notes": "• Prehliadač projektov: knižnice, archív, hľadanie\n• Nextcloud: prihlásenie a synchronizácia projektov (Nastavenia › Nextcloud)",
+  "version": "2.0.9",
+  "notes": "• iPhone: scénu z Macu je vidieť nad logom a dá sa prepnúť (API /api/scenes, /api/scene)",
   "zip": {
-    "x64": "https://github.com/s6f8ws6nmf-wq/Timecode-Logger/releases/download/v2.0.8/Timecode-Logger-Intel.zip",
-    "arm64": "https://github.com/s6f8ws6nmf-wq/Timecode-Logger/releases/download/v2.0.8/Timecode-Logger-AppleSilicon.zip"
+    "x64": "https://github.com/s6f8ws6nmf-wq/Timecode-Logger/releases/download/v2.0.9/Timecode-Logger-Intel.zip",
+    "arm64": "https://github.com/s6f8ws6nmf-wq/Timecode-Logger/releases/download/v2.0.9/Timecode-Logger-AppleSilicon.zip"
   }
 }
