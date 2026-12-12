@@ -1,2 +1,1 @@
-• Nastavenia › Snímková frekvencia: PAL 25, NTSC 29,97 (DF/NDF), 23,976, 24, 30, 50, 59,94, 60 fps – aj pre knižnicu na Macu
-• Angličtina: doplnené chýbajúce preklady
+• Scenár z Macu: nad logom je aktuálna scéna (Rundown Companion) a dá sa prepnúť priamo v iPhone – nové zápisy a klapky z iPhonu dostanú vybranú scénu

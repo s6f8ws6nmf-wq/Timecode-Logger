@@ -42,6 +42,7 @@ struct MacState: Decodable {
     var date: String?
     var fps: String?
     var projectId: String?
+    var scene: String?
     var tzOffsetMin: Int?
     var now: Double?
     var addrs: [String]?
@@ -188,6 +189,7 @@ final class Store: ObservableObject {
     @Published var day = ""
     @Published var fpsId = "25"                      // frame rate of the Mac library
     @Published var date = ""                         // yyyy-MM-dd of the shoot day open on the Mac
+    @Published var macScene = ""                   // scene selected on the Mac (Rundown Companion scenario)
     @Published var macProjectId = ""                 // id of the sequence open on the Mac (phone notes are kept per sequence)
     @Published var macEntries: [Entry] = []          // the Mac's table (direct connection)
     @Published var myEntries: [Entry] = []           // logged / edited on this phone (all projects, tagged by ctx)
@@ -697,6 +699,7 @@ final class Store: ObservableObject {
         if let v = s.date { date = v }
         if let v = s.fps, v != fpsId { fpsId = v; TC.setRate(v) }
         if let v = s.projectId { macProjectId = v }
+        if let v = s.scene, v != macScene { macScene = v }
         if let v = s.tzOffsetMin { tzOffsetMin = v }
         saveConnectionState()
         let title = [project, sequence].filter { !$0.isEmpty }.joined(separator: " › ")

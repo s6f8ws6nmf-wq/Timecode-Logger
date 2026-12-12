@@ -1121,11 +1121,14 @@ async function handleRemoteProject(m) {
       return done({ ok: true, library: lib.name, sequence: q.name, seqId: q.id, id: d.id, label: d.label, date: d.date, current: d.id === curDayId,
         entries: serEntries(mapEntries(d.entries)) });
     }
+    if (m.action === 'getScenes') return done({ ok: true, ...(window.rdSceneList ? window.rdSceneList() : { has: false, scene: '', scenes: [] }) });
     if (m.action === 'open') {
       const d = q && q.days.find((x) => x.id === m.day);
       if (!d) return done({ ok: false, error: 'Deň sa nenašiel.' });
       switchDay(q.id, d.id);
       status(`📱 ${m.by || 'Telefón'} otvoril: ${libPath()}`);
+    } else if (m.action === 'setScene') {            // scene chosen on the iPhone → new entries (also from the phone) get it
+      if (!window.rdSceneSet || !window.rdSceneSet(String(m.scene || ''))) return done({ ok: false, error: 'Scéna sa nenašla.' });
     } else if (m.action === 'newSeq') {
       if (!m.name) return done({ ok: false, error: 'Zadajte názov sekvencie.' });
       await newSequence(m.name, m.by || 'Telefón', m.date || undefined);
@@ -1330,6 +1333,7 @@ function pushState(now) {
     window.api.pushState({
       offsetMs, labels: labels.slice(),
       project: lib ? lib.name : '', sequence: sequenceName(), day: shootDay(), date: dayDate(), filePath: filePath || null,
+      scene: (window.rdCurrentScene && window.rdCurrentScene()) || '', sceneTitle: (window.rdSceneTitle && window.rdSceneTitle()) || '',
       projectId: lib && curDayId ? lib.id + ':' + curDayId : '', seqId: curSeqId || '', tree: libraryTree(), fps: RATE_ID,
       entries: entries.map(({ uid, tc, label, note, src, by }) => ({ uid, tc, label: label || '', note: note || '', src: src || 'mac', by: by || '' }))
     });

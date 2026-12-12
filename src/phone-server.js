@@ -138,7 +138,7 @@ function createPhoneServer({ tokenFile, onOps, onClients, library, onPairRequest
       });
       return;
     }
-    if (p.startsWith('/api/library') || p.startsWith('/api/day') || p.startsWith('/api/open') || p.startsWith('/api/sequence') || p === '/api/settc' || p === '/api/labels' || p === '/api/sync' || p === '/api/iosupdate' || p === '/api/fps') {
+    if (p.startsWith('/api/library') || p.startsWith('/api/day') || p.startsWith('/api/open') || p.startsWith('/api/sequence') || p === '/api/settc' || p === '/api/scene' || p === '/api/scenes' || p === '/api/labels' || p === '/api/sync' || p === '/api/iosupdate' || p === '/api/fps') {
       let body = '';
       const max = p === '/api/sync' ? 2e7 : 1e5;
       req.on('data', (c) => { body += c; if (body.length > max) req.destroy(); });
@@ -170,12 +170,13 @@ function createPhoneServer({ tokenFile, onOps, onClients, library, onPairRequest
         const d = await library.day(m[1], m[2], scope);
         return d.ok ? { code: 200, obj: d } : { code: 404, obj: { error: d.error || 'Deň sa nenašiel.' } };
       }
+      if (p === '/api/scenes' && method === 'GET') return { code: 200, obj: await library.act('getScenes', { by: '' }, scope) };
       if (p === '/api/sync' && method === 'POST' && library.sync) return { code: 200, obj: await library.sync(b, scope) };
       if (p === '/api/iosupdate' && method === 'POST' && library.iosUpdate) return { code: 200, obj: await library.iosUpdate({ by: str(b.by, 40) }, scope) };
-      const body = { seq: str(b.seq, 40), day: str(b.day, 40), name: str(b.name, 120), label: str(b.label, 60), date: str(b.date, 10), by: str(b.by, 40), frames: Number(b.frames), at: Number(b.at), mode: str(b.mode, 10), fps: str(b.fps, 10),
+      const body = { seq: str(b.seq, 40), day: str(b.day, 40), name: str(b.name, 120), label: str(b.label, 60), date: str(b.date, 10), by: str(b.by, 40), frames: Number(b.frames), at: Number(b.at), mode: str(b.mode, 10), fps: str(b.fps, 10), scene: str(b.scene, 60),
         labels: (Array.isArray(b.labels) ? b.labels : typeof b.labels === 'string' ? b.labels.split('\u001f') : null)?.filter((x) => typeof x === 'string').map((x) => x.slice(0, 30)).slice(0, 30) || null };
       if (method === 'POST') {
-        const action = { '/api/open': 'open', '/api/sequence/new': 'newSeq', '/api/day/new': 'newDay', '/api/day/edit': 'editDay', '/api/fps': 'setFps', '/api/settc': 'setTc', '/api/labels': 'setLabels' }[p];
+        const action = { '/api/open': 'open', '/api/sequence/new': 'newSeq', '/api/day/new': 'newDay', '/api/day/edit': 'editDay', '/api/fps': 'setFps', '/api/settc': 'setTc', '/api/scene': 'setScene', '/api/labels': 'setLabels' }[p];
         if (action) return { code: 200, obj: await library.act(action, body, scope) };
       }
     } catch (err) { return { code: 500, obj: { error: String(err && err.message || err) } }; }
