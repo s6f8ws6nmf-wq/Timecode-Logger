@@ -7,7 +7,7 @@
 'use strict';
 (function () {
   const KEY = 'tcl_slate';
-  const en = () => !!(window.I18N && I18N.lang === 'en');
+  const en = () => !!(window.I18N && I18N.lang !== 'sk');
   const esc = (s) => String(s).replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
   function load() {
     let s = null; try { s = JSON.parse(localStorage.getItem(KEY) || 'null'); } catch (_) {}

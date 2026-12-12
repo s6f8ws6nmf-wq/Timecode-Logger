@@ -18,6 +18,10 @@ const STATIC = {
   '/m/manifest.json': ['manifest.json', 'application/manifest+json'],
   // shared with the Mac windows: translations and icons
   '/m/i18n-dict.js': ['../i18n-dict.js', 'application/javascript; charset=utf-8'],
+  '/m/i18n-hu.js': ['../i18n-hu.js', 'application/javascript; charset=utf-8'],
+  '/m/i18n-pl.js': ['../i18n-pl.js', 'application/javascript; charset=utf-8'],
+  '/m/i18n-de.js': ['../i18n-de.js', 'application/javascript; charset=utf-8'],
+  '/m/i18n-cs.js': ['../i18n-cs.js', 'application/javascript; charset=utf-8'],
   '/m/i18n.js': ['../i18n.js', 'application/javascript; charset=utf-8'],
   '/m/icons.js': ['../icons.js', 'application/javascript; charset=utf-8']
 };

@@ -5,11 +5,11 @@
 (function () {
   const { tr } = window.I18N_DICT;
   // Mac windows get the language from the app; the phone web page keeps its own choice
-  let lang = (window.api && window.api.lang) || (() => { try { return localStorage.getItem('tcl_lang') || 'sk'; } catch (_) { return 'sk'; } })();
+  let lang = window.I18N_DICT.valid((window.api && window.api.lang) || (() => { try { return localStorage.getItem('tcl_lang') || 'sk'; } catch (_) { return 'sk'; } })());
   // user content is never translated: timecode, transcript, names, notes, labels
   const SKIP = '#rows .rnote, #rows .rlab, #rows .rtc, #projBody .rnote, #projBody .rlab, #sheetNote, #sheetLabels, #tc, #trList, #lines, #libName, #seqSel, #daySel, #tbody, #quick button > span, #quick .qlabel, #sugs .sug-note, #note, #colNote, #names, textarea, script, style, .tr-line, .set-labels, #shareLink, #status .user, .sl-user';
-  const textRec = new WeakMap();   // text node → { sk, en }
-  const attrRec = new WeakMap();   // element → { title: {sk, en}, placeholder: {...} }
+  let textRec = new WeakMap();   // text node → { sk, en }
+  let attrRec = new WeakMap();   // element → { title: {sk, en}, placeholder: {...} }
   const ATTRS = ['title', 'placeholder'];
   const seen = new Set();          // nodes we touched (to restore Slovak)
 
@@ -20,10 +20,10 @@
     if (skip(n.parentElement)) return;
     const cur = n.data;
     let r = textRec.get(n);
-    if (r && (cur === r.en || cur === r.sk && lang === 'sk')) { if (lang === 'en' && cur !== r.en) n.data = r.en; return; }
-    r = { sk: cur, en: tr(cur) };
+    if (r && (cur === r.en || cur === r.sk && lang === 'sk')) { if (lang !== 'sk' && cur !== r.en) n.data = r.en; return; }
+    r = { sk: cur, en: tr(cur, lang) };
     textRec.set(n, r); seen.add(n);
-    if (lang === 'en' && r.en !== cur) n.data = r.en;
+    if (lang !== 'sk' && r.en !== cur) n.data = r.en;
   }
   function doAttrs(el) {
     if (!el || el.id === 'tc') return;          // titles / placeholders are always app texts
@@ -33,9 +33,9 @@
       const cur = el.getAttribute(a);
       if (!rec) { rec = {}; attrRec.set(el, rec); seen.add(el); }
       const r = rec[a];
-      if (r && (cur === r.en || (cur === r.sk && lang === 'sk'))) { if (lang === 'en' && cur !== r.en) el.setAttribute(a, r.en); continue; }
-      rec[a] = { sk: cur, en: tr(cur) };
-      if (lang === 'en' && rec[a].en !== cur) el.setAttribute(a, rec[a].en);
+      if (r && (cur === r.en || (cur === r.sk && lang === 'sk'))) { if (lang !== 'sk' && cur !== r.en) el.setAttribute(a, r.en); continue; }
+      rec[a] = { sk: cur, en: tr(cur, lang) };
+      if (lang !== 'sk' && rec[a].en !== cur) el.setAttribute(a, rec[a].en);
     }
   }
   function walk(root) {
@@ -51,11 +51,11 @@
   function translateTitle() {
     if (!document.title) return;
     const t = document.title;
-    if (lang === 'en') { const e = tr(t); if (e !== t) document.title = e; }
+    if (lang !== 'sk') { const e = tr(t, lang); if (e !== t) document.title = e; }
   }
 
   const obs = new MutationObserver((list) => {
-    if (lang !== 'en') return;
+    if (lang === 'sk') return;
     for (const m of list) {
       if (m.type === 'characterData') doText(m.target);
       else if (m.type === 'attributes') doAttrs(m.target);
@@ -63,24 +63,28 @@
     }
   });
 
+  function restoreSk() {          // back to the Slovak originals (also before switching to another translation)
+    for (const n of seen) {
+      if (n.nodeType === 3) { const r = textRec.get(n); if (r && n.data === r.en) n.data = r.sk; }
+      else { const rec = attrRec.get(n); if (rec) for (const a of ATTRS) if (rec[a] && n.getAttribute(a) === rec[a].en) n.setAttribute(a, rec[a].sk); }
+    }
+    textRec = new WeakMap(); attrRec = new WeakMap(); seen.clear();
+  }
   function setLang(l) {
-    lang = l === 'en' ? 'en' : 'sk';
+    const nl = window.I18N_DICT.valid(l);
+    if (nl !== lang) restoreSk();
+    lang = nl;
     if (!window.api) { try { localStorage.setItem('tcl_lang', lang); } catch (_) {} }
     document.documentElement.lang = lang;
-    if (lang === 'sk') {          // restore the Slovak originals
-      for (const n of seen) {
-        if (n.nodeType === 3) { const r = textRec.get(n); if (r && n.data === r.en) n.data = r.sk; }
-        else { const rec = attrRec.get(n); if (rec) for (const a of ATTRS) if (rec[a] && n.getAttribute(a) === rec[a].en) n.setAttribute(a, rec[a].sk); }
-      }
-    } else { walk(document.body); translateTitle(); }
+    if (lang !== 'sk') { walk(document.body); translateTitle(); }
   }
 
   function start() {
     obs.observe(document.documentElement, { subtree: true, childList: true, characterData: true, attributes: true, attributeFilter: ATTRS });
-    if (lang === 'en') setLang('en');
+    if (lang !== 'sk') { const l = lang; lang = 'sk'; setLang(l); }
   }
   if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', start); else start();
   if (window.api && window.api.onLang) window.api.onLang((l) => setLang(l));
 
-  window.I18N = { get lang() { return lang; }, setLang, t: (s) => (lang === 'en' ? tr(s) : s) };
+  window.I18N = { get lang() { return lang; }, setLang, t: (s) => (lang === 'sk' ? s : tr(s, lang)) };
 })();
