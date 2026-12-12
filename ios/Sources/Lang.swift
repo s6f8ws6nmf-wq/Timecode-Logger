@@ -2,9 +2,15 @@ import SwiftUI
 
 // App language (Slovak in the code, English from the table below). Chosen in Nastavenia / Settings.
 enum Lang {
-    static var en: Bool = UserDefaults.standard.string(forKey: "tcl.lang") == "en"
+    static var code: String = { let c = UserDefaults.standard.string(forKey: "tcl.lang") ?? "sk"; return ["sk", "en", "hu", "pl", "de", "cs"].contains(c) ? c : "sk" }()
+    /// any language other than Slovak (English is the fallback for texts missing in hu/pl/de/cs)
+    static var en: Bool { code != "sk" }
 }
-func L(_ s: String) -> String { Lang.en ? (EN[s] ?? s) : s }
+func L(_ s: String) -> String {
+    if Lang.code == "sk" { return s }
+    if Lang.code != "en", let t = TR[Lang.code]?[s] { return t }
+    return EN[s] ?? s
+}
 func LK(_ s: String) -> LocalizedStringKey { LocalizedStringKey(L(s)) }
 /// "text (±3 ms)" – translates the text, keeps the part in brackets
 func Ltail(_ s: String) -> String {

@@ -199,7 +199,7 @@ final class Store: ObservableObject {
     @Published var relayOnline = false               // encrypted internet relay (QR pairing)
     @Published var syncText = "čas z hodín iPhonu"
     @Published var myName: String = "" { didSet { save("myName", myName) } }
-    @Published var lang: String = (Lang.en ? "en" : "sk") { didSet { Lang.en = lang == "en"; UserDefaults.standard.set(lang, forKey: "tcl.lang") } }
+    @Published var lang: String = Lang.code { didSet { Lang.code = lang; UserDefaults.standard.set(lang, forKey: "tcl.lang") } }
     @Published var keepAwake = true { didSet { UIApplication.shared.isIdleTimerDisabled = keepAwake; save("keepAwake", keepAwake) } }
     /// what the exports contain: "all", "slates" (only KLAPKA) or "logs" (without slates)
     @Published var exportFilter: String = UserDefaults.standard.string(forKey: "tcl.expflt") ?? "all" { didSet { UserDefaults.standard.set(exportFilter, forKey: "tcl.expflt") } }

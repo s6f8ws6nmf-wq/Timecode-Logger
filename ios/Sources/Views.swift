@@ -659,6 +659,10 @@ struct SettingsView: View {
                     Picker(LK("Jazyk"), selection: $lang) {
                         Text("Slovenčina").tag("sk")
                         Text("English").tag("en")
+                        Text("Magyar").tag("hu")
+                        Text("Polski").tag("pl")
+                        Text("Deutsch").tag("de")
+                        Text("Čeština").tag("cs")
                     }
                     Toggle(LK("Obrazovka nezhasína"), isOn: $store.keepAwake)
                 }

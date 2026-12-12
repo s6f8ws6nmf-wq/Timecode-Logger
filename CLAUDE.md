@@ -33,7 +33,7 @@ Cieľový Mac používateľa: 12" MacBook (Intel Core M, macOS 11.7 Big Sur) –
   6-miestny kód (Mac okno iPhone › Zobraziť kód) → ntfy téma/kľúč z SHA256 kódu (`startPairing`, `store.pair(code:)`).
 
 ## Preklady a ikony
-- Jazyky Mac/web: sk, en, hu, pl, de, cs. `i18n-dict.js` má `LANGS`/`add(lang,map)`/`valid`/`tr(s,lang)`; `src/i18n-hu|pl|de|cs.js` = kľúč (SK text) → preklad. Nový text: pridaj do DICT (EN) aj do štyroch súborov, inak sa zobrazí EN. RULES (regexy) sú len EN. iOS zatiaľ len SK/EN (`Lang.swift`).
+- Jazyky Mac/web: sk, en, hu, pl, de, cs. `i18n-dict.js` má `LANGS`/`add(lang,map)`/`valid`/`tr(s,lang)`; `src/i18n-hu|pl|de|cs.js` = kľúč (SK text) → preklad. Nový text: pridaj do DICT (EN) aj do štyroch súborov, inak sa zobrazí EN. RULES (regexy) sú len EN. iOS: `Lang.swift` (`Lang.code`, SK + EN tabuľka) a `LangExtra.swift` (`TR` hu/pl/de/cs, kľúč = SK text; chýbajúce → EN).
 - `i18n-dict.js` (SK→EN slovník + RULES s regexmi) zdieľa Mac, okno prepisu aj web; `i18n.js` prekladá
   DOM cez MutationObserver (SKIP = používateľský obsah). Menu a dialógy prekladá `main.js` (trMenu, trOpts).
 - iOS: `Lang.swift` (`L()`, `LK()`, slovník `EN`). Nové texty pridávaj do slovníkov.

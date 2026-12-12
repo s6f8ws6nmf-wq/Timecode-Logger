@@ -1,2 +1,1 @@
-• Scenár (.rundown) priamo v iPhone: v knižnici v iPhone menu … › Scenár (.rundown)… vyberte súbor z Súborov / iCloudu, vyberte scénu nad logom a zápisy sa po scénach zapisujú späť do súboru (aj klapky) – bez Macu
-• Scénu z Macu vidno nad logom a dá sa prepnúť z iPhonu
+• Jazyky: okrem slovenčiny a angličtiny aj maďarčina, poľština, nemčina a čeština (Nastavenia › Jazyk)
