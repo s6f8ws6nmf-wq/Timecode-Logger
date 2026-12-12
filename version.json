@@ -1,8 +1,8 @@
 {
-  "version": "2.0.12",
-  "notes": "• Jazyky: angličtina, maďarčina, poľština, nemčina, čeština",
+  "version": "2.0.13",
+  "notes": "• Web pre telefón: nová horná lišta ako v iPhone appke (sekvencia nad dňom, ikony Knižnica / Export / Nastavenia)",
   "zip": {
-    "x64": "https://github.com/s6f8ws6nmf-wq/Timecode-Logger/releases/download/v2.0.12/Timecode-Logger-Intel.zip",
-    "arm64": "https://github.com/s6f8ws6nmf-wq/Timecode-Logger/releases/download/v2.0.12/Timecode-Logger-AppleSilicon.zip"
+    "x64": "https://github.com/s6f8ws6nmf-wq/Timecode-Logger/releases/download/v2.0.13/Timecode-Logger-Intel.zip",
+    "arm64": "https://github.com/s6f8ws6nmf-wq/Timecode-Logger/releases/download/v2.0.13/Timecode-Logger-AppleSilicon.zip"
   }
 }
