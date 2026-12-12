@@ -219,7 +219,7 @@ struct MainView: View {
         .sheet(item: $editing) { t in EditSheet(target: t).environmentObject(store) }
         .sheet(isPresented: $showConnections) { ConnectionsView().environmentObject(store) }
         .sheet(isPresented: $showProjects) { ProjectsView().environmentObject(store) }
-        .sheet(isPresented: $showSettings) { SettingsView().environmentObject(store) }
+        .sheet(isPresented: $showSettings) { SettingsView(onOpen: openFromSettings).environmentObject(store) }
         .sheet(isPresented: $showAbout) { AboutView() }
         .sheet(isPresented: $showRundownPick) {
             RundownPickerView { url in
@@ -277,26 +277,25 @@ struct MainView: View {
         }
     }
 
+    // top bar like Rundown Companion: sequence over day on the left, three icons on the right (no big "…" menu)
     private var header: some View {
-        HStack(spacing: 6) {
-            Button { showProjects = true } label: {
-                HStack(spacing: 4) {
-                    Text(([store.sequence, store.day].filter { !$0.isEmpty }.joined(separator: " › ") + (store.date.isEmpty ? "" : " · " + Fmt.short(store.date))).ifEmpty(store.active?.name ?? "TC Logger"))
-                        .font(.subheadline.bold()).lineLimit(1)
-                    Image(systemName: "chevron.down").font(.caption2.bold())
-                }.foregroundColor(.white)
-            }
-            Spacer()
-            if store.isLocal {
-                pill(L("iPhone"), on: true, icon: "iphone")
-                if store.localLib?.link != nil { pill("Mac", on: store.lanOnline || store.relayOnline, icon: store.lanOnline ? "wifi" : "globe") }
-            } else if store.active?.isLink == true {
-                pill("Online", on: store.lanOnline, icon: "globe")
-            } else {
-                pill("Wi‑Fi", on: store.lanOnline, icon: "wifi")
-                pill("Internet", on: store.relayOnline, icon: "globe")
-            }
-            Menu {
+        VStack(spacing: 6) {
+            HStack(spacing: 8) {
+                Button { showProjects = true } label: {
+                    HStack(spacing: 6) {
+                        VStack(alignment: .leading, spacing: 1) {
+                            if !store.sequence.isEmpty {
+                                Text(store.sequence).font(.system(size: 10.5, weight: .bold)).tracking(0.8).textCase(.uppercase)
+                                    .foregroundColor(.blue).lineLimit(1)
+                            }
+                            Text(([store.day].filter { !$0.isEmpty }.joined() + (store.date.isEmpty ? "" : " · " + Fmt.short(store.date))).ifEmpty(store.sequence.isEmpty ? (store.active?.name ?? "TC Logger") : ""))
+                                .font(.system(size: 16, weight: .semibold)).lineLimit(1)
+                        }
+                        Image(systemName: "chevron.down").font(.caption2.bold()).foregroundColor(.secondary)
+                    }.foregroundColor(.white)
+                }
+                Spacer(minLength: 4)
+                iconButton("books.vertical", label: L("Knižnica (sekvencie a dni)…")) { showProjects = true }
                 Menu {
                     Picker(LK("Čo exportovať"), selection: $store.exportFilter) {
                         Text(LK("Všetko")).tag("all"); Text(LK("Iba klapky")).tag("slates"); Text(LK("Iba logy bez klapiek")).tag("logs")
@@ -306,20 +305,50 @@ struct MainView: View {
                     Button(LK("Tabuľka (CSV / Excel)")) { share("csv") }
                     Button(LK("Adobe Premiere Pro (XML)")) { share("premiere") }
                     Button(LK("DaVinci Resolve (EDL)")) { share("resolve") }
-                } label: { Label(LK("Exportovať…"), systemImage: "square.and.arrow.up") }
-                Button { showProjects = true } label: { Label(LK("Knižnica (sekvencie a dni)…"), systemImage: "books.vertical") }
-                if store.isLocal { Button { showRundownPick = true } label: { Label(LK("Scenár (.rundown)…"), systemImage: "doc.text") } }
-                Button { showConnections = true } label: { Label(LK("Pripojenia…"), systemImage: "link") }
-                Button { showCamTC = true } label: { Label(LK("TC z kamery (pre celý projekt)…"), systemImage: "camera.viewfinder") }
-                Button { showSettings = true } label: { Label(LK("Nastavenia (meno, jazyk)…"), systemImage: "gearshape") }
-                Button { showAbout = true } label: { Label(LK("O aplikácii"), systemImage: "info.circle") }
-                if !store.undoStack.isEmpty {
-                    Button { store.undoDelete() } label: { Label(L("Vrátiť vymazaný zápis") + " (\(store.undoStack.last!.tc))", systemImage: "arrow.uturn.backward") }
+                } label: { iconShape("square.and.arrow.up") }
+                iconButton("gearshape", label: L("Nastavenia (meno, jazyk)…")) { showSettings = true }
+            }
+            HStack(spacing: 6) {
+                if store.isLocal {
+                    pill(L("iPhone"), on: true, icon: "iphone")
+                    if store.localLib?.link != nil { pill("Mac", on: store.lanOnline || store.relayOnline, icon: store.lanOnline ? "wifi" : "globe") }
+                } else if store.active?.isLink == true {
+                    pill("Online", on: store.lanOnline, icon: "globe")
+                } else {
+                    pill("Wi‑Fi", on: store.lanOnline, icon: "wifi")
+                    pill("Internet", on: store.relayOnline, icon: "globe")
                 }
-                Button(LK("Vymazať odoslané zo zoznamu")) { store.clearHistory() }
-            } label: { Image(systemName: "ellipsis.circle").font(.title3) }
+                Spacer()
+            }
         }
         .padding(.top, 4)
+    }
+
+    private func iconShape(_ name: String) -> some View {
+        Image(systemName: name).font(.system(size: 15, weight: .medium)).foregroundColor(.white)
+            .frame(width: 36, height: 36)
+            .background(Color.panel)
+            .clipShape(RoundedRectangle(cornerRadius: 10))
+            .overlay(RoundedRectangle(cornerRadius: 10).stroke(Color.white.opacity(0.1)))
+    }
+    private func iconButton(_ name: String, label: String, action: @escaping () -> Void) -> some View {
+        Button(action: action) { iconShape(name) }.accessibilityLabel(label)
+    }
+
+    /// things from Settings that open their own screen (the Settings sheet closes first)
+    private func openFromSettings(_ what: String) {
+        showSettings = false
+        DispatchQueue.main.asyncAfter(deadline: .now() + 0.45) {
+            switch what {
+            case "connections": showConnections = true
+            case "camtc": showCamTC = true
+            case "rundown": showRundownPick = true
+            case "about": showAbout = true
+            case "clear": store.clearHistory()
+            case "undo": store.undoDelete()
+            default: break
+            }
+        }
     }
 
     private func share(_ kind: String) {
@@ -333,6 +362,7 @@ struct MainView: View {
             .background((on ? Color.green : Color.gray).opacity(0.18))
             .foregroundColor(on ? .green : .gray)
             .clipShape(Capsule())
+            .overlay(Capsule().stroke(Color.white.opacity(0.08)))
     }
 
     // quick buttons: tap = log with the label; hold and drag = change the order (sent to the Mac → everywhere)
@@ -641,6 +671,7 @@ struct ConnectionsView: View {
 
 struct SettingsView: View {
     @EnvironmentObject var store: Store
+    var onOpen: (String) -> Void = { _ in }
     @Environment(\.dismiss) private var dismiss
     @State private var name = ""
     @State private var lang = "sk"
@@ -682,7 +713,24 @@ struct SettingsView: View {
                     }
                     if let e = fpsError { Text(e).font(.footnote).foregroundColor(.orange) }
                 }
+                Section(header: Text(LK("Prepojenie"))) {
+                    Button { onOpen("connections") } label: { Label(LK("Pripojenia…"), systemImage: "link") }
+                    Button { onOpen("camtc") } label: { Label(LK("TC z kamery (pre celý projekt)…"), systemImage: "camera.viewfinder") }
+                    if store.isLocal { Button { onOpen("rundown") } label: { Label(LK("Scenár (.rundown)…"), systemImage: "doc.text") } }
+                }
+                Section(header: Text(LK("Export"))) {
+                    Picker(LK("Čo exportovať"), selection: $store.exportFilter) {
+                        Text(LK("Všetko")).tag("all"); Text(LK("Iba klapky")).tag("slates"); Text(LK("Iba logy bez klapiek")).tag("logs")
+                    }
+                    if !store.undoStack.isEmpty {
+                        Button { onOpen("undo") } label: { Label(L("Vrátiť vymazaný zápis") + " (\(store.undoStack.last!.tc))", systemImage: "arrow.uturn.backward") }
+                    }
+                    Button(role: .destructive) { onOpen("clear") } label: { Label(LK("Vymazať odoslané zo zoznamu"), systemImage: "trash") }
+                }
                 UpdateSection()
+                Section {
+                    Button { onOpen("about") } label: { Label(LK("O aplikácii"), systemImage: "info.circle") }
+                }
             }
             .navigationTitle(LK("Nastavenia"))
             .navigationBarTitleDisplayMode(.inline)

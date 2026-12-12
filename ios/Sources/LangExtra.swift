@@ -2,6 +2,8 @@ import Foundation
 // Preklady pre iPhone (hu, pl, de, cs). Kľúč = slovenský text. Chýbajúce → angličtina (EN) → slovenčina.
 let TR: [String: [String: String]] = [
   "hu": [
+    "Export": "Exportálás",
+    "Prepojenie": "Összekapcsolás",
     "SCÉNA": "JELENET",
     "výrobné dni": "forgatási napok",
     "bez štítka": "címke nélkül",
@@ -274,6 +276,8 @@ let TR: [String: [String: String]] = [
     "Poradie sa nepodarilo uložiť na Macu.": "A sorrendet nem sikerült elmenteni a Macen.",
   ],
   "pl": [
+    "Export": "Eksport",
+    "Prepojenie": "Powiązanie",
     "SCÉNA": "SCENA",
     "výrobné dni": "dni zdjęciowe",
     "bez štítka": "bez etykiety",
@@ -546,6 +550,7 @@ let TR: [String: [String: String]] = [
     "Poradie sa nepodarilo uložiť na Macu.": "Nie udało się zapisać kolejności na Macu.",
   ],
   "de": [
+    "Prepojenie": "Verknüpfung",
     "SCÉNA": "SZENE",
     "výrobné dni": "Drehtage",
     "bez štítka": "ohne Label",
@@ -818,6 +823,7 @@ let TR: [String: [String: String]] = [
     "Poradie sa nepodarilo uložiť na Macu.": "Die Reihenfolge konnte auf dem Mac nicht gespeichert werden.",
   ],
   "cs": [
+    "Prepojenie": "Propojení",
     "SCÉNA": "SCÉNA",
     "výrobné dni": "natáčecí dny",
     "bez štítka": "bez štítku",

@@ -19,6 +19,7 @@ func Ltail(_ s: String) -> String {
 }
 
 let EN: [String: String] = [
+    "Prepojenie": "Linking",
     "Scenár (.rundown)…": "Script (.rundown)…",
     "Uložiť logy do scenára": "Save logs into the script",
     "Odpojiť scenár": "Disconnect script",
