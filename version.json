@@ -1,8 +1,8 @@
 {
-  "version": "2.0.9",
-  "notes": "• iPhone: scénu z Macu je vidieť nad logom a dá sa prepnúť (API /api/scenes, /api/scene)",
+  "version": "2.0.10",
+  "notes": "• Aktualizácie: pole Token aktualizácií v Nastaveniach, dialóg ukáže skutočnú chybu a tlačidlo na stránku vydaní\n• iPhone: scénu z Macu vidno nad logom a dá sa prepnúť",
   "zip": {
-    "x64": "https://github.com/s6f8ws6nmf-wq/Timecode-Logger/releases/download/v2.0.9/Timecode-Logger-Intel.zip",
-    "arm64": "https://github.com/s6f8ws6nmf-wq/Timecode-Logger/releases/download/v2.0.9/Timecode-Logger-AppleSilicon.zip"
+    "x64": "https://github.com/s6f8ws6nmf-wq/Timecode-Logger/releases/download/v2.0.10/Timecode-Logger-Intel.zip",
+    "arm64": "https://github.com/s6f8ws6nmf-wq/Timecode-Logger/releases/download/v2.0.10/Timecode-Logger-AppleSilicon.zip"
   }
 }
