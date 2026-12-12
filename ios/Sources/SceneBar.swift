@@ -87,7 +87,7 @@ struct SceneBar: View {
             if !time.isEmpty { Text(time).font(.caption.monospacedDigit()).foregroundColor(.secondary).frame(width: 46, alignment: .leading) }
             Text(title).strikethrough(cut).foregroundColor(cut ? .secondary : .primary)
             Spacer()
-            if on { Image(systemName: "checkmark").foregroundColor(.rdAcc) }
+            if on { Image(systemName: "checkmark").foregroundColor(.blue) }
         }
     }
 

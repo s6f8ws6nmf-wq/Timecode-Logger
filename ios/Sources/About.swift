@@ -50,7 +50,7 @@ struct AboutView: View {
             .navigationBarTitleDisplayMode(.inline)
             .toolbar { ToolbarItem(placement: .confirmationAction) { Button(LK("Hotovo")) { dismiss() } } }
         }
-        .rdSheet()
+        .preferredColorScheme(.dark)
     }
 
     private func row(_ k: String, _ v: String) -> some View {

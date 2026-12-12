@@ -8,7 +8,6 @@ struct TCLoggerApp: App {
     @UIApplicationDelegateAdaptor(AppDelegate.self) private var appDelegate
     @StateObject private var store = Store()
     @Environment(\.scenePhase) private var phase
-    init() { RDTheme.apply() }
 
     var body: some Scene {
         WindowGroup {
@@ -18,7 +17,6 @@ struct TCLoggerApp: App {
             .id(store.lang)            // rebuild all texts when the language changes
             .environmentObject(store)
             .preferredColorScheme(.dark)
-            .tint(.rdAcc)
         }
         .onChange(of: phase) { p in if p == .active { store.appBecameActive() } }
     }
@@ -29,10 +27,10 @@ struct TCLoggerApp: App {
 extension Color {
     static let tcGreen = Color(red: 0.24, green: 1.0, blue: 0.54)
     static let rec = Color(red: 1.0, green: 0.23, blue: 0.19)
-    static let panel = Color.rdSurface
-    static let panel2 = Color.rdSoft
+    static let panel = Color(red: 0.10, green: 0.11, blue: 0.14)
+    static let panel2 = Color(red: 0.16, green: 0.19, blue: 0.25)
     static let tag = Color(red: 1.0, green: 0.84, blue: 0.04)
-    static let bg = Color.rdBg
+    static let bg = Color(red: 0.07, green: 0.075, blue: 0.09)
 }
 
 // MARK: - Pairing
@@ -64,7 +62,7 @@ struct PairView: View {
                     Label(LK("Spárovať s Macom (QR kód)"), systemImage: "qrcode.viewfinder")
                         .font(.title3.bold()).frame(maxWidth: .infinity, minHeight: 60)
                 }
-                .buttonStyle(.borderedProminent).tint(.rdAcc)
+                .buttonStyle(.borderedProminent).tint(.blue)
 
                 Divider()
                 Text(LK("Alebo vložte odkaz z Macu – aj odkaz Zdieľať (funguje odkiaľkoľvek):")).font(.footnote).foregroundColor(.secondary)
@@ -218,7 +216,7 @@ struct MainView: View {
         .padding(.horizontal, 12)
         .background(Color.bg.ignoresSafeArea())
         .overlay(alignment: .bottom) { undoBanner }
-        .sheet(item: $editing) { t in EditSheet(target: t).environmentObject(store).rdSheet() }
+        .sheet(item: $editing) { t in EditSheet(target: t).environmentObject(store) }
         .sheet(isPresented: $showConnections) { ConnectionsView().environmentObject(store) }
         .sheet(isPresented: $showProjects) { ProjectsView().environmentObject(store) }
         .sheet(isPresented: $showSettings) { SettingsView().environmentObject(store) }
@@ -264,7 +262,7 @@ struct MainView: View {
                 Button { store.undoDelete() } label: {
                     Label(LK("Vrátiť"), systemImage: "arrow.uturn.backward").font(.headline)
                         .padding(.horizontal, 14).padding(.vertical, 9)
-                        .background(Color.rdAcc).foregroundColor(.black).clipShape(Capsule())
+                        .background(Color.blue).foregroundColor(.white).clipShape(Capsule())
                 }
             }
             .padding(.leading, 16).padding(.trailing, 8).padding(.vertical, 8)
@@ -282,14 +280,11 @@ struct MainView: View {
     private var header: some View {
         HStack(spacing: 6) {
             Button { showProjects = true } label: {
-                HStack(spacing: 6) {
-                    VStack(alignment: .leading, spacing: 1) {
-                        if !store.sequence.isEmpty { RDKicker(text: store.sequence) }
-                        Text(([store.day].filter { !$0.isEmpty }.joined() + (store.date.isEmpty ? "" : " · " + Fmt.short(store.date))).ifEmpty(store.sequence.isEmpty ? (store.active?.name ?? "TC Logger") : ""))
-                            .font(.system(size: 16, weight: .semibold)).lineLimit(1)
-                    }
-                    Image(systemName: "chevron.down").font(.caption2.bold()).foregroundColor(.rdMut)
-                }.foregroundColor(.rdInk)
+                HStack(spacing: 4) {
+                    Text(([store.sequence, store.day].filter { !$0.isEmpty }.joined(separator: " › ") + (store.date.isEmpty ? "" : " · " + Fmt.short(store.date))).ifEmpty(store.active?.name ?? "TC Logger"))
+                        .font(.subheadline.bold()).lineLimit(1)
+                    Image(systemName: "chevron.down").font(.caption2.bold())
+                }.foregroundColor(.white)
             }
             Spacer()
             if store.isLocal {
@@ -332,16 +327,12 @@ struct MainView: View {
     }
 
     private func pill(_ t: String, on: Bool, icon: String) -> some View {
-        HStack(spacing: 4) {
-            Circle().fill(on ? Color.green : Color.rdMut.opacity(0.5)).frame(width: 6, height: 6)
-            Image(systemName: icon); Text(t)
-        }
-            .font(.caption2.weight(.semibold))
-            .padding(.horizontal, 8).padding(.vertical, 4)
-            .foregroundColor(on ? .rdInk : .rdMut)
-            .background(Color.rdSurface)
+        HStack(spacing: 3) { Image(systemName: icon); Text(t) }
+            .font(.caption2.bold())
+            .padding(.horizontal, 7).padding(.vertical, 4)
+            .background((on ? Color.green : Color.gray).opacity(0.18))
+            .foregroundColor(on ? .green : .gray)
             .clipShape(Capsule())
-            .overlay(Capsule().stroke(Color.rdLine, lineWidth: 1))
     }
 
     // quick buttons: tap = log with the label; hold and drag = change the order (sent to the Mac → everywhere)
@@ -402,7 +393,9 @@ struct MainView: View {
         }
         .padding(.vertical, 8).padding(.horizontal, 10)
         .frame(maxWidth: .infinity)
-        .rdCard(radius: 14, fill: Color(red: 0.03, green: 0.035, blue: 0.05))
+        .background(Color.black)
+        .clipShape(RoundedRectangle(cornerRadius: 16))
+        .overlay(RoundedRectangle(cornerRadius: 16).stroke(Color.white.opacity(0.1)))
         .overlay(alignment: .topTrailing) { Image(systemName: "slider.horizontal.3").font(.caption).foregroundColor(.secondary).padding(8) }
     }
 
@@ -410,7 +403,7 @@ struct MainView: View {
         let items = store.allEntries
         return VStack(alignment: .leading, spacing: 6) {
             HStack {
-                RDKicker(text: L("ZÁPISY"), color: .rdMut)
+                Text(LK("ZÁPISY")).font(.caption.bold()).foregroundColor(.secondary)
                 Spacer()
                 if !store.queue.isEmpty {
                     Label(L("čaká na odoslanie:") + " \(store.queue.count)", systemImage: "clock").font(.caption.bold()).foregroundColor(.orange)
@@ -456,8 +449,8 @@ struct Row: View {
         }
         .padding(.horizontal, 12).padding(.vertical, 9)
         .background(e.isSlate ? Color.tag.opacity(0.16) : Color.panel)
-        .clipShape(RoundedRectangle(cornerRadius: 14))
-        .overlay(RoundedRectangle(cornerRadius: 14).stroke(e.isSlate ? Color.tag : Color.rdLine, lineWidth: e.isSlate ? 2 : 1))
+        .clipShape(RoundedRectangle(cornerRadius: 12))
+        .overlay(RoundedRectangle(cornerRadius: 12).stroke(e.isSlate ? Color.tag : .clear, lineWidth: 2))
         .overlay(RoundedRectangle(cornerRadius: 12).stroke(e.delivery == "pending" ? Color.orange : .clear, style: StrokeStyle(lineWidth: 1, dash: [4])))
     }
     private var status: (String, String)? {
@@ -477,7 +470,6 @@ struct BigButton: ButtonStyle {
             .foregroundColor(.white)
             .background(color.brightness(configuration.isPressed ? 0.15 : 0))
             .clipShape(RoundedRectangle(cornerRadius: 14))
-            .overlay(RoundedRectangle(cornerRadius: 14).stroke(color == .panel2 ? Color.rdLine : .clear, lineWidth: 1))
             .scaleEffect(configuration.isPressed ? 0.97 : 1)
     }
 }
@@ -641,7 +633,7 @@ struct ConnectionsView: View {
             .toolbar { ToolbarItem(placement: .confirmationAction) { Button(LK("Hotovo")) { dismiss() } } }
             .sheet(isPresented: $adding) { PairView(onDone: { adding = false; dismiss() }).environmentObject(store) }
         }
-        .rdSheet()
+        .preferredColorScheme(.dark)
     }
 }
 
@@ -704,7 +696,7 @@ struct SettingsView: View {
             }
             .onAppear { name = store.myName; lang = store.lang; fps = store.fpsId.isEmpty ? "25" : store.fpsId }
         }
-        .rdSheet()
+        .preferredColorScheme(.dark)
     }
 
     private func save() async {
@@ -739,7 +731,7 @@ struct EntryListRow: View {
                 Button(role: .destructive, action: onDelete) { Label(LK("Vymazať"), systemImage: "trash") }
             }
             .swipeActions(edge: .leading, allowsFullSwipe: true) {
-                Button(action: onEdit) { Label(LK("Upraviť"), systemImage: "pencil") }.tint(.rdAcc)
+                Button(action: onEdit) { Label(LK("Upraviť"), systemImage: "pencil") }.tint(.blue)
             }
             .contextMenu {
                 Button(action: onEdit) { Label(LK("Upraviť"), systemImage: "pencil") }
