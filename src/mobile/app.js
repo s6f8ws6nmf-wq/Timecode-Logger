@@ -127,7 +127,7 @@ function askName(force) {
   if (n !== null) { myName = n.trim().slice(0, 30); store.set('tcl_name', myName); renderWho(); }
   return myName;
 }
-function renderWho() { $('who').innerHTML = ico('person') + '<span class="ico-t"></span>'; $('who').lastChild.textContent = myName || T('meno'); }
+function renderWho() { $('who').innerHTML = ico('gear'); $('who').title = (myName ? myName + ' · ' : '') + T('Nastavenia'); }
 const T = (s) => (window.I18N ? I18N.t(s) : s);
 // settings: name + language
 function openSettings() {
@@ -366,7 +366,10 @@ function shareFiles(files) {
     setTimeout(() => { URL.revokeObjectURL(a.href); a.remove(); }, 1000);
   }, i * 400));
 }
-document.querySelectorAll('.exp button').forEach((b) => b.addEventListener('click', () => exportFile(b.dataset.x)));
+document.querySelectorAll('.exp button').forEach((b) => b.addEventListener('click', () => { $('expMenu').classList.add('hidden'); exportFile(b.dataset.x); }));
+$('expBtn').addEventListener('click', () => $('expMenu').classList.toggle('hidden'));
+$('libBtn').addEventListener('click', () => pLoad());
+document.addEventListener('click', (e) => { if (!e.target.closest('#expMenu, #expBtn')) $('expMenu').classList.add('hidden'); });
 
 // ---------- UI ----------
 function renderQuick() {
@@ -379,7 +382,10 @@ function renderQuick() {
 }
 function renderNames() {
   const parts = [state.sequence, state.day].filter(Boolean);
-  $('names').textContent = parts.length ? parts.join(' › ') + (state.date ? ' · ' + fmtDate(state.date).replace(/\.\d{4}$/, '.') : '') : 'Timecode Logger';
+  const dayTxt = [state.day].filter(Boolean).join('') + (state.date ? ' · ' + fmtDate(state.date).replace(/\.\d{4}$/, '.') : '');
+  $('namesSeq').textContent = state.sequence || '';
+  $('namesDay').textContent = parts.length ? (dayTxt || state.sequence) : 'Timecode Logger';
+  if (!state.day && !state.date && state.sequence) $('namesSeq').textContent = '';
 }
 function updateConn() {
   const el = $('conn');

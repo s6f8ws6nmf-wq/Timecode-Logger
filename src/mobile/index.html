@@ -15,10 +15,13 @@
 </head>
 <body>
 <header class="bar">
-  <button id="names" class="names" title="Výrobné dni tejto sekvencie">Timecode Logger</button>
-  <button id="who" class="who" title="Nastavenia – meno a jazyk"></button>
-  <div id="conn" class="conn off">Pripájam…</div>
+  <button id="names" class="names" title="Výrobné dni tejto sekvencie"><small id="namesSeq"></small><b id="namesDay">Timecode Logger</b></button>
+  <button id="libBtn" class="ibtn" data-i="library" title="Knižnica"></button>
+  <button id="expBtn" class="ibtn" data-i="share" title="Export"></button>
+  <button id="who" class="ibtn" data-i="gear" title="Nastavenia"></button>
 </header>
+<div id="expMenu" class="expmenu hidden"><div class="exp"><label>Čo exportovať <select class="expflt"></select></label><button data-x="txt">TXT</button><button data-x="avid">Avid</button><button data-x="csv">CSV</button></div></div>
+<div class="chiprow"><div id="conn" class="conn off">Pripájam…</div></div>
 
 <section class="tcbox">
   <div class="tclabel"><span id="rateTag">PAL 25 fps</span> · <span id="syncInfo">synchronizujem čas…</span></div>
@@ -29,7 +32,7 @@
 <div id="quick" class="quick"></div>
 
 <section class="list">
-  <div class="listhead"><span>Zápisy <span id="count"></span></span><span class="exp">Export: <select class="expflt"></select><button data-x="txt">TXT</button><button data-x="avid">Avid</button><button data-x="csv">CSV</button></span></div>
+  <div class="listhead"><span>Zápisy <span id="count"></span></span></div>
   <div id="rows"></div>
 </section>
 
