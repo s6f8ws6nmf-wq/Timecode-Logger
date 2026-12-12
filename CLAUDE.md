@@ -124,3 +124,6 @@ Cieľový Mac používateľa: 12" MacBook (Intel Core M, macOS 11.7 Big Sur) –
   aj Nastavenia › Scenáre.
 - `RD.merge` v Rundown Companion je opravené od 1.4.13; `rundown.js` ho volá s `mine.m = 0` (súbor ako základ, o bloku rozhoduje jeho `m`) – neškodí.
 - Od podpory Rundown Companion je Mac verzia **2.x** (2.0.0).
+- 2.0.7 RUNDOWN APPS: `appsRoot()` (pref `rundownRoot`, prefs Rundown Companion `projectsDir`, iCloud/~/Documents `RUNDOWN APPS`) → `rundownDir()` = `<root>/01 LIBRARY`.
+  Prehliadač scenárov je zoskupený podľa knižnice (`rundown-list` vráti `lib`, preskakuje ARCHIVE/CASTING/EXPORT). Exporty (PDF, TXT/XLSX cez `export-txt`) sa ukladajú
+  do `<scenár>/EXPORT` (`exportDirFor`, kontext cez `rundown-ctx` z `watch()` v rundown.js). Staré rozloženie funguje ďalej, nič sa nepresúva.

@@ -375,7 +375,37 @@ ipcMain.handle('import-txt', async () => {
   return { ok: true, files };
 });
 // Rundown Companion scenario (.rundown, JSON) – default folder = iCloud Drive › Rundown Companion
-const rundownDir = () => { const ic = path.join(os.homedir(), 'Library', 'Mobile Documents', 'com~apple~CloudDocs', 'Rundown Companion'); return fs.existsSync(ic) ? ic : app.getPath('documents'); };
+// Nová štruktúra RUNDOWN APPS: 00 SYSTEM · 01 LIBRARY/<knižnica>/<scenár>/{scenár.rundown, EXPORT} (+ ARCHIVE, CASTING) · 02 LOCATIONS · 03 CREW · 04 STARS.
+// Koreň: pref rundownRoot (Súbor › Priečinok RUNDOWN APPS), inak zistený z nastavení Rundown Companion, iCloudu a bežných miest.
+const ICLOUD_DIR = path.join(os.homedir(), 'Library', 'Mobile Documents', 'com~apple~CloudDocs');
+function appsRoot() {
+  const c = [];
+  if (prefs.rundownRoot) c.push(prefs.rundownRoot);
+  try { const rc = JSON.parse(fs.readFileSync(path.join(app.getPath('appData'), 'Rundown Companion', 'prefs.json'), 'utf8')); if (rc.projectsDir) c.push(rc.projectsDir); } catch (_) {}
+  c.push(path.join(ICLOUD_DIR, 'RUNDOWN APPS'), path.join(os.homedir(), 'RUNDOWN APPS'), path.join(app.getPath('documents'), 'RUNDOWN APPS'));
+  const ex = c.filter((d) => d && fs.existsSync(d));
+  return ex.find((d) => fs.existsSync(path.join(d, '01 LIBRARY'))) || ex[0] || '';
+}
+const rundownDir = () => {
+  const r = appsRoot(); if (r && fs.existsSync(path.join(r, '01 LIBRARY'))) return path.join(r, '01 LIBRARY');
+  const ic = path.join(ICLOUD_DIR, 'Rundown Companion'); return r || (fs.existsSync(ic) ? ic : app.getPath('documents'));
+};
+// exporty a logy patria do zložky scenára: <scenár>/EXPORT (iba keď je scenár vo vlastnej zložke v RUNDOWN APPS)
+let rundownCtx = '';
+function exportDirFor(file) {
+  try {
+    const f = file || rundownCtx, r = appsRoot(); if (!f || !r) return '';
+    const rel = path.relative(r, f); if (!rel || rel.startsWith('..') || path.isAbsolute(rel) || rel.split(path.sep).length < 2) return '';
+    const d = path.join(path.dirname(f), 'EXPORT'); fs.mkdirSync(d, { recursive: true }); return d;
+  } catch (_) { return ''; }
+}
+ipcMain.handle('rundown-ctx', (_e, { file }) => { rundownCtx = String(file || ''); return exportDirFor(rundownCtx) || ''; });
+ipcMain.handle('rundown-root', () => ({ root: appsRoot(), picked: prefs.rundownRoot || '' }));
+ipcMain.handle('rundown-root-pick', async () => {
+  const r = await dialog.showOpenDialog(win, { title: 'Priečinok RUNDOWN APPS', defaultPath: appsRoot() || app.getPath('home'), properties: ['openDirectory'] });
+  if (r.canceled || !r.filePaths.length) return null;
+  prefs.rundownRoot = r.filePaths[0]; savePrefs(); return prefs.rundownRoot;
+});
 ipcMain.handle('rundown-open', async () => {
   const r = process.env.TCL_RUNDOWN_OPEN ? { filePaths: [process.env.TCL_RUNDOWN_OPEN] }   // tests: no dialog
     : await dialog.showOpenDialog(win, { title: 'Natiahnuť scenár z Rundown Companion', defaultPath: rundownDir(), properties: ['openFile'], filters: [{ name: 'Scenár (.rundown)', extensions: ['rundown', 'json'] }] });
@@ -522,6 +552,8 @@ ipcMain.handle('rundown-watch', (_e, { path: f, paths }) => {
   return true;
 });
 // library linked with a folder of scenarios: every .rundown in it (and its sub-folders) for the scenario browser
+// knižnica scenára = priečinok v 01 LIBRARY, inak relácia zo scenára
+function libOfPath(p, show) { const r = appsRoot(), rel = r ? path.relative(r, p).split(path.sep) : []; return rel[0] === '01 LIBRARY' && rel.length > 3 ? rel[1] : (show || ''); }
 ipcMain.handle('rundown-list', (_e, { dir }) => {
   const root = dir && fs.existsSync(dir) ? dir : rundownDir();
   const out = [];
@@ -529,12 +561,12 @@ ipcMain.handle('rundown-list', (_e, { dir }) => {
     let items = []; try { items = fs.readdirSync(d, { withFileTypes: true }); } catch (_) { return; }
     for (const it of items) {
       const p = path.join(d, it.name);
-      if (it.isDirectory() && depth < 4 && !it.name.startsWith('.')) walk(p, depth + 1);
+      if (it.isDirectory() && depth < 5 && !it.name.startsWith('.') && !['ARCHIVE', 'CASTING', 'EXPORT', '03 Archive', 'Archív'].includes(it.name)) walk(p, depth + 1);
       else if (it.isFile() && /\.rundown$/i.test(it.name)) {
         try {
           const j = JSON.parse(fs.readFileSync(p, 'utf8')), st = fs.statSync(p);
           const days = Array.isArray(j.days) ? j.days : [];
-          out.push({ path: p, rel: path.relative(root, p), id: j.id || '', show: j.show || '', title: j.title || it.name.replace(/\.rundown$/i, ''),
+          out.push({ path: p, rel: path.relative(root, p), lib: libOfPath(p, j.show), id: j.id || '', show: j.show || '', title: j.title || it.name.replace(/\.rundown$/i, ''),
             days: days.map((x) => [x.label, x.date].filter(Boolean).join(' · ')), scenes: days.reduce((a, x) => a + (x.blocks || []).filter((b) => b && (b.type === 'scene' || b.type === 'tmz')).length, 0), mtime: st.mtimeMs });
         } catch (_) {}
       }
@@ -576,7 +608,7 @@ ipcMain.handle('rundown-pdf', async (_e, { html, name, watermark, dir }) => {
       footerTemplate: '<div style="width:100%;font-family:Arial,Helvetica;font-size:8px;color:#888;padding-left:10mm">STRANA <span class="pageNumber"></span> z <span class="totalPages"></span></div>',
     });
     const r = process.env.TCL_RUNDOWN_PDF ? { filePath: process.env.TCL_RUNDOWN_PDF }
-      : await dialog.showSaveDialog(win, { title: 'Exportovať scenár s logmi (PDF)', defaultPath: path.join(dir && fs.existsSync(dir) ? dir : rundownDir(), name || 'scenar.pdf'), filters: [{ name: 'PDF', extensions: ['pdf'] }] });
+      : await dialog.showSaveDialog(win, { title: 'Exportovať scenár s logmi (PDF)', defaultPath: path.join(exportDirFor() || (dir && fs.existsSync(dir) ? dir : rundownDir()), name || 'scenar.pdf'), filters: [{ name: 'PDF', extensions: ['pdf'] }] });
     if (r.canceled || !r.filePath) return { ok: false };
     fs.writeFileSync(r.filePath, pdf);
     if (!process.env.TCL_RUNDOWN_PDF) shell.openPath(r.filePath);
@@ -719,7 +751,7 @@ ipcMain.handle('export-txt', async (_e, { text, suggestedName, title, ext, filte
   ext = ext || 'txt';
   const r = await dialog.showSaveDialog(win, {
     title: title || 'Exportovať poznámky',
-    defaultPath: (suggestedName || 'Poznamky') + '.' + ext,
+    defaultPath: path.join(exportDirFor() || '', (suggestedName || 'Poznamky') + '.' + ext).replace(/^[\/\\]/, ''),
     filters: [{ name: filterName || 'Textový súbor', extensions: [ext] }]
   });
   if (r.canceled || !r.filePath) return { ok: false };

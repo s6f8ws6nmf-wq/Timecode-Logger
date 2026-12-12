@@ -5,6 +5,7 @@
   const RD = root.RD;
   const esc = RD.esc;
   const CSS = `
+.rdm{display:inline-block;width:2px;height:8px;overflow:hidden;color:transparent;text-decoration:none}
   *{box-sizing:border-box}
   body{margin:0;font-family:Arial,"Liberation Sans",Helvetica,sans-serif;font-size:9pt;color:#111;-webkit-print-color-adjust:exact;print-color-adjust:exact}
   a{color:#1a56c4}
@@ -286,7 +287,7 @@
   function day(d, opts) {
     const N = opts.logs ? 3 : 2;
     const map = RD.crewMap(d);
-    let h = `<div class="day"><table${opts.logs ? ' class="t3"><colgroup><col style="width:43%"><col style="width:25%"><col style="width:32%"></colgroup' : ''}><tr class="dh"><td colspan="${N}"><div class="l">${esc(d.label)}${d.title ? ' – ' + esc(d.title) : ''}</div>${d.date ? `<div class="d">${esc(RD.fmtDate(d.date))}</div>` : ''}</td></tr>`;
+    let h = `<div class="day"><table${opts.logs ? ' class="t3"><colgroup><col style="width:43%"><col style="width:25%"><col style="width:32%"></colgroup' : ''}><tr class="dh"><td colspan="${N}"><div class="l"><a class="rdm" href="https://rd.day/?l=${encodeURIComponent(d.label + (d.title ? ' ' + d.title : ''))}">&#8203;</a>${esc(d.label)}${d.title ? ' – ' + esc(d.title) : ''}</div>${d.date ? `<div class="d">${esc(RD.fmtDate(d.date))}</div>` : ''}</td></tr>`;
     if (opts.logs) h += '<tr class="colh"><td>SCÉNA</td><td>PRODUKCIA</td><td>LOG Z VÝROBY</td></tr>';
     for (const b of d.blocks) h += block(b, map.get(b.id), opts);
     return h + '</table></div>';
