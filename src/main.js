@@ -1196,10 +1196,14 @@ function startBonjour(port) {
 // ---- private GitHub repository: updates and downloads go through the REST API with a built-in read-only token ----
 // (raw.githubusercontent / media.githubusercontent answer 404 for a private repo). The contents API returns the file
 // (JSON) or a download_url with a temporary token (also for Git LFS files: .dmg / .zip / .ipa).
-const GH_TOKEN = Buffer.from(["SUpPTFBOQWZKQUJPR0g3REcz", "dVh4Z25aRTlHdGV6MzRpM2V0", "Y2ZFMkNXVFdYMmZsQVpnVHdn", "Z1hNb1dfcmEyS2FnSjQ2dG9P", "MElNTkM3VkMxMV90YXBfYnVo", "dGln"].join(''), 'base64').toString().split('').reverse().join('');
+const GH_TOKEN_BUILTIN = Buffer.from(["SUpPTFBOQWZKQUJPR0g3REcz", "dVh4Z25aRTlHdGV6MzRpM2V0", "Y2ZFMkNXVFdYMmZsQVpnVHdn", "Z1hNb1dfcmEyS2FnSjQ2dG9P", "MElNTkM3VkMxMV90YXBfYnVo", "dGln"].join(''), 'base64').toString().split('').reverse().join('');
 const GH_RE = /^https:\/\/(?:raw\.githubusercontent\.com|media\.githubusercontent\.com\/media)\/([^/]+)\/([^/]+)\/([^/]+)\/([^?#]+)/;
 const GH_REL = /^https:\/\/github\.com\/([^/]+)\/([^/]+)\/releases\/(?:latest\/download|download\/([^/]+))\/([^?#]+)/;
-const ghHeaders = (accept) => ({ Authorization: 'Bearer ' + GH_TOKEN, Accept: accept || 'application/vnd.github+json', 'User-Agent': 'TimecodeLogger' });
+// token entered in Settings (encrypted by ai.js) wins over the built-in one – the built-in token can expire
+const ghToken = () => { try { const t = prefs.ghToken && ai ? ai.open(prefs.ghToken) : ''; return t || GH_TOKEN_BUILTIN; } catch (_) { return GH_TOKEN_BUILTIN; } };
+const ghHeaders = (accept) => ({ Authorization: 'Bearer ' + ghToken(), Accept: accept || 'application/vnd.github+json', 'User-Agent': 'TimecodeLogger' });
+ipcMain.handle('gh-token-get', () => ({ custom: !!prefs.ghToken }));
+ipcMain.handle('gh-token-set', (_e, t) => { t = String(t || '').trim(); if (t) prefs.ghToken = ai.seal(t); else delete prefs.ghToken; savePrefs(); return { custom: !!prefs.ghToken }; });
 async function ghApi(pathname) {
   const r = await net.fetch('https://api.github.com' + pathname, { headers: ghHeaders(), cache: 'no-store' });
   if (!r.ok) throw new Error('GitHub HTTP ' + r.status);
@@ -1217,7 +1221,7 @@ function ghAssetUrl(apiUrl) {
   });
 }
 async function ghUrl(url) {        // → a URL that downloads without further auth (or the original one)
-  if (!GH_TOKEN) return url;
+  if (!ghToken()) return url;
   let m = GH_REL.exec(String(url));
   if (m) {
     const rel = await ghApi(`/repos/${m[1]}/${m[2]}/releases/${m[3] ? 'tags/' + m[3] : 'latest'}`);

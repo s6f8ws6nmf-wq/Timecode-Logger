@@ -877,6 +877,7 @@ $('setLtcOpen').addEventListener('click', setGo(() => $('btnLtc').click()));
 $('setTcSet').addEventListener('click', setGo(() => $('btnSetTc').click()));
 $('setRdBrowse').addEventListener('click', setGo(() => window.rdBrowse && window.rdBrowse()));
 
+$('setGhSave').addEventListener('click', async () => { const r = await window.api.ghTokenSet($('setGhTok').value); $('setGhTok').value = ''; $('setGhTok').placeholder = r.custom ? '•••••••• (vlastný token uložený)' : 'github_pat_… (nepovinné)'; status(r.custom ? 'Token aktualizácií uložený.' : 'Použije sa zabudovaný token.'); });
 // ---- Nextcloud: prihlásenie a synchronizácia (Nastavenia › Nextcloud) ----
 (() => {
   const st = (t, bad) => { $('ncStatus').textContent = t || ''; $('ncStatus').style.color = bad ? '#ff6b6b' : ''; };

@@ -42,6 +42,8 @@ contextBridge.exposeInMainWorld('api', {
   writeLibrary: (a) => ipcRenderer.invoke('lib-write', a),
   exportMany: (a) => ipcRenderer.invoke('export-many', a),
   importTxt: () => ipcRenderer.invoke('import-txt'),
+  ghTokenGet: () => ipcRenderer.invoke('gh-token-get'),
+  ghTokenSet: (t) => ipcRenderer.invoke('gh-token-set', t),
   ncGet: () => ipcRenderer.invoke('nc-get'),
   ncLogin: (a) => ipcRenderer.invoke('nc-login', a),
   ncSetOn: (on) => ipcRenderer.invoke('nc-set-on', on),
