@@ -310,6 +310,7 @@
     const q = curSeq();
     const files = lib && lib.rundownAuto ? lib.sequences.filter((x) => x.rundown && x.rundownFile).map((x) => x.rundownFile) : [q && q.rundown && q.rundownFile || ''].filter(Boolean);
     const key = files.join('|');
+    if (window.api.rundownCtx) window.api.rundownCtx({ file: q && q.rundownFile || '' });
     if (key === watched && !force) return;
     watched = key; window.api.watchRundown({ paths: files });
   }
@@ -504,11 +505,15 @@
         return row;
       });
       const filter = () => { const t = search.value.toLowerCase().trim(); rows.forEach((r) => { r.style.display = !t || r.dataset.k.includes(t) ? '' : 'none'; }); };
-      list.append(...(rows.length ? rows : [el('div', { class: 'rd-empty' }, 'V priečinku nie sú žiadne scenáre (.rundown).')]));
+      if (rows.length) {         // zoskupené podľa knižnice (relácie)
+        const groups = []; res.items.forEach((it, i) => { const g = it.lib || 'Bez knižnice'; let x = groups.find((y) => y.g === g); if (!x) groups.push(x = { g, rows: [] }); x.rows.push(rows[i]); });
+        groups.sort((a, b) => a.g.localeCompare(b.g, 'sk'));
+        for (const x of groups) list.append(el('div', { class: 'rd-lib', style: 'font-weight:700;margin:10px 0 4px;font-size:12px;letter-spacing:.04em;opacity:.7' }, x.g.toUpperCase()), ...x.rows);
+      } else list.append(el('div', { class: 'rd-empty' }, 'V priečinku nie sú žiadne scenáre (.rundown).'));
       const auto = el('input', { type: 'checkbox', checked: !!lib.rundownAuto, onchange: (e) => { lib.rundownAuto = e.target.checked; setDirty(true); watch(true); if (lib.rundownAuto) autoSaveAll(); } });
       box.innerHTML = '';
       box.append(el('h3', {}, 'Scenáre (Rundown Companion)'),
-        el('div', { class: 'rd-dir' }, el('span', {}, 'Priečinok: '), el('b', {}, res.dir), el('button', { class: 'small', onclick: async () => { const d = await window.api.pickRundownDir({ dir: lib.rundownDir }); if (d) { lib.rundownDir = d; setDirty(true); draw(); } } }, 'Zmeniť…')),
+        el('div', { class: 'rd-dir' }, el('span', {}, 'Priečinok: '), el('b', {}, res.dir), el('button', { class: 'small', title: 'Priečinok 01 LIBRARY v RUNDOWN APPS (knižnice, scenáre, EXPORT)', onclick: async () => { lib.rundownDir = await window.api.rundownDefaultDir(); setDirty(true); draw(); } }, 'RUNDOWN APPS'), el('button', { class: 'small', onclick: async () => { const d = await window.api.pickRundownDir({ dir: lib.rundownDir }); if (d) { lib.rundownDir = d; setDirty(true); draw(); } } }, 'Zmeniť…')),
         el('label', { class: 'set-check rd-auto' }, auto, el('span', {}, 'Prepojiť knižnicu so scenármi automaticky – logy, NATOČENÉ a zmeny scén sa priebežne zapisujú do scenárov a úpravy z Rundown Companion sa hneď načítajú')),
         search, list,
         el('div', { class: 'modal-btns' }, el('button', { onclick: async () => { close(); await openRundown(); } }, 'Importovať iný scenár…'), el('button', { class: 'primary', onclick: close }, 'Hotovo')));
