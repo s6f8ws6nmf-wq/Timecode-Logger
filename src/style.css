@@ -715,3 +715,24 @@ tr.scene-sep td{height:24px;background:#1d1f33;color:#a5a6fb;font-size:11px;font
 .sp-lb-x,.sp-lb-nav{position:fixed;background:rgba(255,255,255,.12);border:0;color:#fff;border-radius:50%;width:36px;height:36px;font-size:22px;line-height:1;cursor:pointer}
 .sp-lb-x{top:12px;right:12px} .sp-lb-nav.l{left:12px;top:50%} .sp-lb-nav.r{right:12px;top:50%}
 .sp-lb-orig{position:fixed;top:14px;right:58px;font-size:12px;padding:5px 10px;background:rgba(255,255,255,.12);border:0;color:#fff}
+
+/* Prehliadač projektov */
+.rd-chips{display:flex;flex-wrap:wrap;gap:5px;margin:8px 0 6px}
+.rd-chip{display:inline-flex;align-items:center;gap:6px;padding:3px 9px;font-size:12px;border-radius:14px}
+.rd-chip i{width:9px;height:9px;border-radius:50%;display:inline-block}
+.rd-chip small{color:var(--muted);font-size:10.5px}
+.rd-chip.on{background:#0a84ff;border-color:#0a84ff;color:#fff} .rd-chip.on small{color:rgba(255,255,255,.8)}
+.rd-bar{display:flex;gap:10px;align-items:center;margin-bottom:6px}
+.rd-bar .rd-search{flex:1;margin:0}
+.rd-arcsw{display:inline-flex;align-items:center;gap:5px;font-size:12px;color:var(--muted);white-space:nowrap}
+.rd-row.arc{opacity:.7}
+.rd-badges{display:flex;gap:5px;margin-top:3px}
+.rd-badge.arc{background:rgba(138,145,158,.25);color:var(--muted)}
+.rd-badges{position:absolute;right:10px;top:9px;margin:0;flex-direction:row-reverse}
+.rd-badges .rd-badge{position:static;padding:1px 6px;border-radius:8px}
+.rd-dir{display:flex;flex-wrap:wrap;align-items:center;gap:6px}
+/* Nextcloud */
+#ncForm .set-row{display:flex;align-items:center;gap:10px}
+.nc-l{width:110px;flex:none;font-size:12px;color:var(--muted)}
+#ncForm input[type=text],#ncForm input[type=password]{flex:1;min-width:0}
+#ncForm input[type=text],#ncForm input[type=password]{background:var(--panel2);color:var(--fg,inherit);border:1px solid var(--line);border-radius:6px;padding:5px 8px}

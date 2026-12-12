@@ -127,3 +127,7 @@ Cieľový Mac používateľa: 12" MacBook (Intel Core M, macOS 11.7 Big Sur) –
 - 2.0.7 RUNDOWN APPS: `appsRoot()` (pref `rundownRoot`, prefs Rundown Companion `projectsDir`, iCloud/~/Documents `RUNDOWN APPS`) → `rundownDir()` = `<root>/01 LIBRARY`.
   Prehliadač scenárov je zoskupený podľa knižnice (`rundown-list` vráti `lib`, preskakuje ARCHIVE/CASTING/EXPORT). Exporty (PDF, TXT/XLSX cez `export-txt`) sa ukladajú
   do `<scenár>/EXPORT` (`exportDirFor`, kontext cez `rundown-ctx` z `watch()` v rundown.js). Staré rozloženie funguje ďalej, nič sa nepresúva.
+- **Nextcloud** (2.0.8, Nastavenia › Nextcloud): `src/sync.js` = kópia `sync.js` z Rundown Companion (WebDAV `remote.php/dav/files/<user>`, ETag, zlúčenie `RD.merge`, kôš `userData/Nextcloud-kos`),
+  synchronizuje strom `RUNDOWN APPS` (00–04, vrátane `EXPORT` s PDF) s `appsRoot()`. `prefs.nc {server,user,key,on}`, heslo aplikácie šifruje `ai.seal` (vlastný kľúč, žiadna kľúčenka).
+  IPC `nc-login` (overí PROPFIND-om a uloží), `nc-set-on`, `nc-logout`, `nc-now`; synchronizuje sa po uložení scenára/PDF, každé 2 min a pri štarte. Test: mock WebDAV (scratchpad `mock-dav.js`).
+  Scenár v iPhone appke ešte NIE je hotový (naplánovaná úloha trig_01LFc2pk3tkkMtzap95AnWzU).

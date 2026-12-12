@@ -876,6 +876,31 @@ const setGo = (fn) => () => { closeSettings(); setTimeout(fn, 50); };
 $('setLtcOpen').addEventListener('click', setGo(() => $('btnLtc').click()));
 $('setTcSet').addEventListener('click', setGo(() => $('btnSetTc').click()));
 $('setRdBrowse').addEventListener('click', setGo(() => window.rdBrowse && window.rdBrowse()));
+
+// ---- Nextcloud: prihlásenie a synchronizácia (Nastavenia › Nextcloud) ----
+(() => {
+  const st = (t, bad) => { $('ncStatus').textContent = t || ''; $('ncStatus').style.color = bad ? '#ff6b6b' : ''; };
+  const fmtSt = (s) => !s || s.state === 'off' ? '' : s.state === 'syncing' ? 'Synchronizujem…'
+    : s.state === 'error' ? 'Chyba: ' + (s.msg || '') : `Synchronizované ${new Date(s.at).toLocaleTimeString('sk-SK', { hour: '2-digit', minute: '2-digit' })} · nahrané ${s.up || 0}, stiahnuté ${s.down || 0}, zlúčené ${s.merged || 0}`;
+  const show = (i) => {
+    $('ncServer').value = i.server || ''; $('ncUser').value = i.user || ''; $('ncPass').value = ''; $('ncPass').placeholder = i.has ? '•••••••• (uložené)' : '';
+    $('ncOn').classList.toggle('hidden', !i.has); $('ncLogout').classList.toggle('hidden', !i.has); $('ncLogin').textContent = i.has ? 'Uložiť / otestovať' : 'Prihlásiť';
+    $('ncSyncOn').checked = !!i.on; $('ncRoot').textContent = i.root || '–'; st(i.on ? fmtSt(i.status) : '', i.status && i.status.state === 'error');
+  };
+  window.ncRefresh = async () => show(await window.api.ncGet());
+  $('ncLogin').addEventListener('click', async () => {
+    st('Overujem prihlásenie…');
+    const r = await window.api.ncLogin({ server: $('ncServer').value, user: $('ncUser').value, pass: $('ncPass').value, on: true });
+    if (!r.ok) { st(r.error, true); return; }
+    show(r.info); st('Prihlásenie funguje – synchronizácia zapnutá.');
+  });
+  $('ncLogout').addEventListener('click', async () => { show(await window.api.ncLogout()); st('Odhlásené.'); });
+  $('ncSyncOn').addEventListener('change', async (e) => show(await window.api.ncSetOn(e.target.checked)));
+  $('ncNow').addEventListener('click', async () => { st('Synchronizujem…'); const s = await window.api.ncNow(); st(fmtSt(s), s && s.state === 'error'); });
+  window.api.onNcStatus((s) => { st(fmtSt(s), s.state === 'error'); });
+  window.api.onNcChanged(() => { if (window.rdWatchReload) window.rdWatchReload(); status('Nextcloud: projekty aktualizované.'); });
+  document.querySelector('#setTabs [data-tab="cloud"]').addEventListener('click', () => window.ncRefresh());
+})();
 $('setTcTod').addEventListener('click', () => { $('btnTod').click(); });
 $('setTcZero').addEventListener('click', () => { $('btnZero').click(); });
 $('setCamOpen').addEventListener('click', setGo(() => $('btnCam').click()));
