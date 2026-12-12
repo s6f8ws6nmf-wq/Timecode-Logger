@@ -13,6 +13,10 @@ func Ltail(_ s: String) -> String {
 }
 
 let EN: [String: String] = [
+    "Scenár (.rundown)…": "Script (.rundown)…",
+    "Uložiť logy do scenára": "Save logs into the script",
+    "Odpojiť scenár": "Disconnect script",
+    "Súbor nie je scenár Rundown Companion.": "The file is not a Rundown Companion script.",
     "SCÉNA": "SCENE",
     "Scéna": "Scene",
     "Zápisy bez scény": "Entries without a scene",

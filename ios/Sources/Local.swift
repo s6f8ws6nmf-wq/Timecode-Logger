@@ -206,6 +206,8 @@ extension Store {
         libs[li].sequences[qi].days[di].entries.append(LEntry(uid: uid, tc: tc, label: label, note: note, src: "phone", by: myName.isEmpty ? nil : myName, m: nowMs))
         libs[li].sequences[qi].days[di].entries.sort { $0.tc < $1.tc }
         saveLibs()
+        RundownStore.shared.tag(uid: uid, day: libs[li].sequences[qi].days[di].id)
+        RundownStore.shared.scheduleSave(seq: libs[li].sequences[qi])
         UIImpactFeedbackGenerator(style: .medium).impactOccurred()
         scheduleSync()
         return uid

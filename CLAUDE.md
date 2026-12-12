@@ -131,4 +131,4 @@ Cieľový Mac používateľa: 12" MacBook (Intel Core M, macOS 11.7 Big Sur) –
   synchronizuje strom `RUNDOWN APPS` (00–04, vrátane `EXPORT` s PDF) s `appsRoot()`. `prefs.nc {server,user,key,on}`, heslo aplikácie šifruje `ai.seal` (vlastný kľúč, žiadna kľúčenka).
   IPC `nc-login` (overí PROPFIND-om a uloží), `nc-set-on`, `nc-logout`, `nc-now`; synchronizuje sa po uložení scenára/PDF, každé 2 min a pri štarte. Test: mock WebDAV (scratchpad `mock-dav.js`).
 - **Scéna v iPhone** (Mac 2.0.9, iOS 1.41): pushState nesie `scene`; API `GET /api/scenes` (zoznam scén otvoreného dňa + aktuálna) a `POST /api/scene {scene}` (aj cez relay),
-  Mac `rdSceneList`/`rdSceneSet` (rundown.js), iOS `SceneBar.swift` nad logom (len pri pripojení k Macu). Krok 2 (otvoriť .rundown priamo v iPhone, logy bez Macu) ešte NIE je.
+  Mac `rdSceneList`/`rdSceneSet` (rundown.js), iOS `SceneBar.swift` nad logom (len pri pripojení k Macu). Krok 2 (iOS 1.42, `Rundown.swift`): .rundown z Súborov (bookmark), scény dňa, `LocalSceneBar`, zápis logov a klapiek späť do súboru (re-read, iba `log` a naše slate bloky), bez Macu.

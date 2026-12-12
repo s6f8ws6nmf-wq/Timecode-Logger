@@ -1,1 +1,2 @@
-• Scenár z Macu: nad logom je aktuálna scéna (Rundown Companion) a dá sa prepnúť priamo v iPhone – nové zápisy a klapky z iPhonu dostanú vybranú scénu
+• Scenár (.rundown) priamo v iPhone: v knižnici v iPhone menu … › Scenár (.rundown)… vyberte súbor z Súborov / iCloudu, vyberte scénu nad logom a zápisy sa po scénach zapisujú späť do súboru (aj klapky) – bez Macu
+• Scénu z Macu vidno nad logom a dá sa prepnúť z iPhonu
