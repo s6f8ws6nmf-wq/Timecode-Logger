@@ -287,7 +287,7 @@ struct ProjectsView: View {
             if !loaded, !store.isLocal, let cur = tree?.current.seq { path = [.sequence(cur)] }
             loaded = true
         }
-        .preferredColorScheme(.dark)
+        .rdSheet()
     }
 
     @ViewBuilder private var errorSection: some View {
@@ -563,7 +563,7 @@ struct NewItemView: View {
             }
             .onAppear { if case .day(let q) = item, label.isEmpty { label = Fmt.nextDayLabel(q) } }
         }
-        .preferredColorScheme(.dark)
+        .rdSheet()
     }
 
     private func create() async {

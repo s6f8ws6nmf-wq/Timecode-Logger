@@ -1,1 +1,1 @@
-• Oznámenie o novej verzii sa číta z vydania na GitHube (opravené hlásenie aktualizácie)
+• Nový vzhľad podľa Rundown Companion: indigo akcent, tmavé karty s jemnou linkou, dvojriadkový titulok sekvencie a dňa, stavové čipy, jednotné formuláre
