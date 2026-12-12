@@ -1,8 +1,8 @@
 {
-  "version": "2.0.13",
-  "notes": "• Web pre telefón: nová horná lišta ako v iPhone appke (sekvencia nad dňom, ikony Knižnica / Export / Nastavenia)",
+  "version": "2.0.14",
+  "notes": "• Svetlý a tmavý režim s automatickým prepínaním (Nastavenia › Vzhľad) • Nová horná lišta: sekvencia nad dňom, výber v paneli",
   "zip": {
-    "x64": "https://github.com/s6f8ws6nmf-wq/Timecode-Logger/releases/download/v2.0.13/Timecode-Logger-Intel.zip",
-    "arm64": "https://github.com/s6f8ws6nmf-wq/Timecode-Logger/releases/download/v2.0.13/Timecode-Logger-AppleSilicon.zip"
+    "x64": "https://github.com/s6f8ws6nmf-wq/Timecode-Logger/releases/download/v2.0.14/Timecode-Logger-Intel.zip",
+    "arm64": "https://github.com/s6f8ws6nmf-wq/Timecode-Logger/releases/download/v2.0.14/Timecode-Logger-AppleSilicon.zip"
   }
 }
