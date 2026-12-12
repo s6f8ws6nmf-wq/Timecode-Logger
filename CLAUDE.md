@@ -73,6 +73,7 @@ Cieľový Mac používateľa: 12" MacBook (Intel Core M, macOS 11.7 Big Sur) –
   Okno s TC sa rozširuje ťahaním pravého okraja (`#tcGrip`, localStorage `tcBoxW`), `fitTc()` zväčší TC na šírku;
   možnosti TC = malá ikonka `#btnTcMenu` v rohu + Nastavenia › Timecode.
 - Používateľ nechce nič platiť (Anthropic/OpenAI len voliteľne); prepis zadarmo = Apple (tcl-speech), Groq voliteľne.
+  Predvolený Groq kľúč je zabudovaný v `ai.js` (`DEFAULT_GROQ`, zakódovaný; súkromný repozitár, používateľ to chce) – kľúč z Nastavení alebo `TCL_GROQ_KEY` ho prebije.
 - Na Dante zariadení sa nesmie nič meniť.
 - Žiadna kľúčenka macOS (ad-hoc podpis → otázka na heslo po každej aktualizácii): `use-mock-keychain`,
   API kľúče šifruje `ai.js` vlastným kľúčom (`userData/ai.key`, formát `k:`).

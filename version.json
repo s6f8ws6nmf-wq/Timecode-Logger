@@ -1,8 +1,8 @@
 {
-  "version": "2.0.5",
-  "notes": "• Aktualizácie fungujú aj so súkromným repozitárom (Mac aj stiahnutie iPhone appky)\n• Scenáre z Rundown Companion 1.4.27",
+  "version": "2.0.6",
+  "notes": "• Živý prepis a AI návrhy fungujú hneď, bez zadávania kľúča (Groq je predvolený)",
   "zip": {
-    "x64": "https://github.com/s6f8ws6nmf-wq/Timecode-Logger/releases/download/v2.0.5/Timecode-Logger-Intel.zip",
-    "arm64": "https://github.com/s6f8ws6nmf-wq/Timecode-Logger/releases/download/v2.0.5/Timecode-Logger-AppleSilicon.zip"
+    "x64": "https://github.com/s6f8ws6nmf-wq/Timecode-Logger/releases/download/v2.0.6/Timecode-Logger-Intel.zip",
+    "arm64": "https://github.com/s6f8ws6nmf-wq/Timecode-Logger/releases/download/v2.0.6/Timecode-Logger-AppleSilicon.zip"
   }
 }
