@@ -18,19 +18,19 @@
       "category": "utilities",
       "version": "1.42",
       "buildVersion": "35",
-      "versionDate": "2026-12-12T08:46:18Z",
+      "versionDate": "2026-12-12T12:59:05Z",
       "versionDescription": "• Scenár (.rundown) priamo v iPhone: v knižnici v iPhone menu … › Scenár (.rundown)… vyberte súbor z Súborov / iCloudu, vyberte scénu nad logom a zápisy sa po scénach zapisujú späť do súboru (aj klapky) – bez Macu\n• Scénu z Macu vidno nad logom a dá sa prepnúť z iPhonu",
       "downloadURL": "https://github.com/s6f8ws6nmf-wq/Timecode-Logger/releases/download/ios/TCLogger.ipa",
-      "size": 1711194,
+      "size": 1711193,
       "minOSVersion": "16.0",
       "versions": [
         {
           "version": "1.42",
           "buildVersion": "35",
-          "date": "2026-12-12T08:46:18Z",
+          "date": "2026-12-12T12:59:05Z",
           "localizedDescription": "• Scenár (.rundown) priamo v iPhone: v knižnici v iPhone menu … › Scenár (.rundown)… vyberte súbor z Súborov / iCloudu, vyberte scénu nad logom a zápisy sa po scénach zapisujú späť do súboru (aj klapky) – bez Macu\n• Scénu z Macu vidno nad logom a dá sa prepnúť z iPhonu",
           "downloadURL": "https://github.com/s6f8ws6nmf-wq/Timecode-Logger/releases/download/ios/TCLogger.ipa",
-          "size": 1711194,
+          "size": 1711193,
           "minOSVersion": "16.0"
         }
       ],
