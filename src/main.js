@@ -508,7 +508,7 @@ ipcMain.handle('rundown-save', async (_e, { text, patch, defaultPath, name }) =>
         out = JSON.stringify(raw, null, 1); mode = 'patch:' + n;
       }
     }
-    writeAtomic(r.filePath, out);
+    writeAtomic(r.filePath, out); ncSoon();
     log.info('rundown', `uložené (${mode}): ${r.filePath}`);
     return { ok: true, path: r.filePath, mode };
   } catch (err) { return { ok: false, error: err.message }; }
@@ -552,21 +552,28 @@ ipcMain.handle('rundown-watch', (_e, { path: f, paths }) => {
   return true;
 });
 // library linked with a folder of scenarios: every .rundown in it (and its sub-folders) for the scenario browser
-// knižnica scenára = priečinok v 01 LIBRARY, inak relácia zo scenára
-function libOfPath(p, show) { const r = appsRoot(), rel = r ? path.relative(r, p).split(path.sep) : []; return rel[0] === '01 LIBRARY' && rel.length > 3 ? rel[1] : (show || ''); }
 ipcMain.handle('rundown-list', (_e, { dir }) => {
   const root = dir && fs.existsSync(dir) ? dir : rundownDir();
-  const out = [];
+  const out = [], libs = new Map();
+  const SKIP = /^(\.|00 SYSTEM$|04 SYSTEM$|EXPORT$|CASTING$|02 LOCATIONS$|03 CREW$|04 STARS$|02 ADDRESSBOOK$|Nextcloud-kos$|iCloud-kos$)/i;
+  const ARC = /(^|[\\/])(ARCHIVE|Archív|Archiv|03 Archive)([\\/]|$)/i;
+  const libColor = (n) => { try { return JSON.parse(fs.readFileSync(path.join(fs.existsSync(path.join(root, '01 LIBRARY')) ? path.join(root, '01 LIBRARY') : root, n, 'library.json'), 'utf8')).color || ''; } catch (_) { return ''; } };
   const walk = (d, depth) => {
     let items = []; try { items = fs.readdirSync(d, { withFileTypes: true }); } catch (_) { return; }
     for (const it of items) {
       const p = path.join(d, it.name);
-      if (it.isDirectory() && depth < 5 && !it.name.startsWith('.') && !['ARCHIVE', 'CASTING', 'EXPORT', '03 Archive', 'Archív'].includes(it.name)) walk(p, depth + 1);
+      if (it.isDirectory() && depth < 6 && !SKIP.test(it.name)) walk(p, depth + 1);
       else if (it.isFile() && /\.rundown$/i.test(it.name)) {
         try {
           const j = JSON.parse(fs.readFileSync(p, 'utf8')), st = fs.statSync(p);
           const days = Array.isArray(j.days) ? j.days : [];
-          out.push({ path: p, rel: path.relative(root, p), lib: libOfPath(p, j.show), id: j.id || '', show: j.show || '', title: j.title || it.name.replace(/\.rundown$/i, ''),
+          const rel = path.relative(root, p), seg = rel.split(path.sep);
+          const lib = (seg[0] === '01 LIBRARY' && seg.length > 2 ? seg[1] : (seg.length > 1 && !/^(ARCHIVE|Archív|Archiv|03 Archive)$/i.test(seg[0]) ? seg[0] : '')) || j.show || 'Bez relácie';
+          const pad = (v) => (String(v).length < 2 ? '0' + v : String(v));
+          const ep = j.season || j.episode ? `S${j.season ? pad(j.season) : 'xx'}E${j.episode ? pad(j.episode) : 'xx'}` : '';
+          const logs = days.some((x) => (x.blocks || []).some((b) => b && Array.isArray(b.log) && b.log.length));
+          const L = libs.get(lib) || { name: lib, color: seg[0] === '01 LIBRARY' ? libColor(lib) : '', count: 0 }; L.count++; libs.set(lib, L);
+          out.push({ path: p, rel, lib, archived: ARC.test(rel), ep, logs, id: j.id || '', show: j.show || '', title: j.title || it.name.replace(/\.rundown$/i, ''),
             days: days.map((x) => [x.label, x.date].filter(Boolean).join(' · ')), scenes: days.reduce((a, x) => a + (x.blocks || []).filter((b) => b && (b.type === 'scene' || b.type === 'tmz')).length, 0), mtime: st.mtimeMs });
         } catch (_) {}
       }
@@ -574,13 +581,53 @@ ipcMain.handle('rundown-list', (_e, { dir }) => {
   };
   walk(root, 0);
   out.sort((a, b) => b.mtime - a.mtime);
-  return { dir: root, items: out };
+  return { dir: root, items: out, libs: [...libs.values()].sort((a, b) => a.name.localeCompare(b.name, 'sk')), icloud: root.startsWith(ICLOUD_DIR) };
 });
 ipcMain.handle('rundown-pick-dir', async (_e, { dir }) => {
   const r = await dialog.showOpenDialog(win, { title: 'Priečinok so scenármi (Rundown Companion)', defaultPath: dir || rundownDir(), properties: ['openDirectory'] });
   return r.canceled || !r.filePaths.length ? null : r.filePaths[0];
 });
 ipcMain.handle('rundown-default-dir', () => rundownDir());
+// ---- Nextcloud (WebDAV) synchronizácia priečinka RUNDOWN APPS – rovnaká ako v Rundown Companion (ETag, zlúčenie, nič sa nestratí) ----
+// prefs.nc = { server, user, key (zašifrované ai.js), on }.  Heslo aplikácie (Nextcloud › Nastavenia › Zabezpečenie) – bez kľúčenky macOS.
+let syncSrv = null, ncLast = { state: 'off', at: 0, msg: '' };
+const ncRoot = () => { let r = appsRoot(); if (!r) { r = path.join(fs.existsSync(ICLOUD_DIR) ? ICLOUD_DIR : app.getPath('documents'), 'RUNDOWN APPS'); fs.mkdirSync(r, { recursive: true }); prefs.rundownRoot = r; savePrefs(); } return r; };
+const ncCreds = () => { const n = prefs.nc; if (!n || !n.server || !n.user || !n.key) return null; const pass = ai ? ai.open(n.key) : ''; return pass ? { server: n.server, user: n.user, pass } : null; };
+function getSync() {
+  if (!syncSrv) syncSrv = require('./sync.js').createSync({
+    RD: require('./rundown-model.js'), fetch: (u, o) => net.fetch(u, o), writeAtomic,
+    getConf: () => (prefs.nc && prefs.nc.on && ncCreds() ? { on: true, root: '/RUNDOWN APPS', libs: [] } : null),
+    getCreds: ncCreds, localRoot: ncRoot,
+    stateFile: path.join(app.getPath('userData'), 'ncsync-state.json'), trashDir: path.join(app.getPath('userData'), 'Nextcloud-kos'),
+    onLocalWrite: () => {},
+    onStatus: (s) => { ncLast = s; if (win && !win.isDestroyed()) win.webContents.send('nc-status', s); if (s.state === 'ok' && (s.down || s.merged || s.del) && win && !win.isDestroyed()) win.webContents.send('nc-changed', s); },
+  });
+  return syncSrv;
+}
+let ncTimer = null;
+const ncSoon = () => { if (prefs.nc && prefs.nc.on) getSync().soon(); };
+const ncSchedule = () => { clearInterval(ncTimer); if (prefs.nc && prefs.nc.on) { ncTimer = setInterval(() => getSync().now(), 120000); getSync().soon(1500); } };
+const ncInfo = () => ({ server: (prefs.nc && prefs.nc.server) || '', user: (prefs.nc && prefs.nc.user) || '', has: !!ncCreds(), on: !!(prefs.nc && prefs.nc.on), root: appsRoot(), status: ncLast });
+ipcMain.handle('nc-get', () => ncInfo());
+// test of the login (PROPFIND on the user's WebDAV root); saves only when it works
+ipcMain.handle('nc-login', async (_e, { server, user, pass, on }) => {
+  server = String(server || '').trim(); user = String(user || '').trim();
+  if (!/^https?:\/\//i.test(server)) server = 'https://' + server;
+  const old = prefs.nc || {}, password = pass || (old.key && ai ? ai.open(old.key) : '');
+  if (!server || !user || !password) return { ok: false, error: 'Vyplňte adresu servera, meno a heslo aplikácie.' };
+  try {
+    const base = server.replace(/\/+$/, '').replace(/\/index\.php$/, '') + '/remote.php/dav/files/' + encodeURIComponent(user) + '/';
+    const r = await net.fetch(base, { method: 'PROPFIND', headers: { Authorization: 'Basic ' + Buffer.from(user + ':' + password).toString('base64'), Depth: '0', 'OCS-APIRequest': 'true' } });
+    if (r.status === 401 || r.status === 403) return { ok: false, error: 'Nextcloud odmietol prihlásenie – použite heslo aplikácie (Nextcloud › Nastavenia › Zabezpečenie › Vytvoriť nové heslo aplikácie).' };
+    if (r.status !== 207) return { ok: false, error: `Server odpovedal HTTP ${r.status} – skontrolujte adresu (napr. https://cloud.firma.sk).` };
+  } catch (err) { return { ok: false, error: 'Server sa nedá dosiahnuť: ' + err.message }; }
+  prefs.nc = { server: server.replace(/\/+$/, ''), user, key: ai.seal(password), on: !!on }; savePrefs(); ncRoot(); ncSchedule();
+  return { ok: true, info: ncInfo() };
+});
+ipcMain.handle('nc-set-on', (_e, on) => { if (!prefs.nc) return ncInfo(); prefs.nc.on = !!on; savePrefs(); if (!on) { ncLast = { state: 'off', at: 0, msg: '' }; } ncSchedule(); return ncInfo(); });
+ipcMain.handle('nc-logout', () => { delete prefs.nc; savePrefs(); clearInterval(ncTimer); ncLast = { state: 'off', at: 0, msg: '' }; try { getSync().reset(); } catch (_) {} return ncInfo(); });
+ipcMain.handle('nc-now', () => (prefs.nc && prefs.nc.on ? getSync().now() : ncLast));
+
 // linked library: the log goes into the scenario file by itself (same safe patch as Uložiť, no dialog)
 ipcMain.handle('rundown-patch', (_e, { path: f, patch }) => {
   try {
@@ -588,7 +635,7 @@ ipcMain.handle('rundown-patch', (_e, { path: f, patch }) => {
     const raw = JSON.parse(fs.readFileSync(f, 'utf8'));
     if (patch.id && raw.id && raw.id !== patch.id) return { ok: false, error: 'V súbore je iný scenár.' };
     const n = patchRundownJson(raw, patch);
-    if (n) writeAtomic(f, JSON.stringify(raw, null, 1));
+    if (n) { writeAtomic(f, JSON.stringify(raw, null, 1)); ncSoon(); }
     return { ok: true, changed: n };
   } catch (err) { return { ok: false, error: err.message }; }
 });
@@ -610,7 +657,7 @@ ipcMain.handle('rundown-pdf', async (_e, { html, name, watermark, dir }) => {
     const r = process.env.TCL_RUNDOWN_PDF ? { filePath: process.env.TCL_RUNDOWN_PDF }
       : await dialog.showSaveDialog(win, { title: 'Exportovať scenár s logmi (PDF)', defaultPath: path.join(exportDirFor() || (dir && fs.existsSync(dir) ? dir : rundownDir()), name || 'scenar.pdf'), filters: [{ name: 'PDF', extensions: ['pdf'] }] });
     if (r.canceled || !r.filePath) return { ok: false };
-    fs.writeFileSync(r.filePath, pdf);
+    fs.writeFileSync(r.filePath, pdf); ncSoon();
     if (!process.env.TCL_RUNDOWN_PDF) shell.openPath(r.filePath);
     return { ok: true, path: r.filePath };
   } catch (err) { return { ok: false, error: err.message }; }
@@ -1083,6 +1130,7 @@ app.whenReady().then(async () => {
   app.setName('Timecode Logger');
   buildMenu();
   createWindow();
+  ncSchedule();
   if (twCfg().open) setTimeout(openTranscriptWindow, 800);
   ai = createAI({ file: path.join(app.getPath('userData'), 'ai.json') });
   appleSpeech = createAppleSpeech({ resourcesPath: process.resourcesPath, devVendorDir: path.join(__dirname, '..', 'vendor', 'speech'), log });

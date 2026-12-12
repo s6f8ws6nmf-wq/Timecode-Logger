@@ -481,43 +481,55 @@
   window.rdAutoSave = autoSaveAll;
 
   // ---------- scenario browser (all .rundown in the folder of the linked library) ----------
+  // Prehliadač projektov: libraries (shows) → scenarios of the shared folder RUNDOWN APPS (iCloud) / any folder
   async function browse() {
     if (!lib) { showWelcome(); return; }
     if (!lib.rundownDir) lib.rundownDir = await window.api.rundownDefaultDir();
     const back = el('div', { class: 'modal rd-browser' });
     const box = el('div', { class: 'modal-box rd-box' });
     back.append(box); document.body.append(back);
-    const close = () => back.remove();
+    const close = () => { back.remove(); document.removeEventListener('keydown', onKey, true); };
+    const onKey = (e) => { if (e.key === 'Escape') { e.stopPropagation(); close(); } };
+    document.addEventListener('keydown', onKey, true);
     back.addEventListener('mousedown', (e) => { if (e.target === back) close(); });
+    let curLib = LS.get('rdBrLib', ''), showArc = LS.get('rdBrArc', '') === '1', q0 = '';
     const draw = async () => {
       const res = await window.api.listRundowns({ dir: lib.rundownDir });
       const linked = new Map(); for (const q of lib.sequences) if (q.rundown) linked.set(q.rundown.id, q);
-      const search = el('input', { class: 'rd-search', placeholder: 'Hľadať scenár…', oninput: () => filter() });
+      if (curLib && !res.libs.some((l) => l.name === curLib)) curLib = '';
       const list = el('div', { class: 'rd-list' });
+      const fmt = (t) => new Date(t).toLocaleString('sk-SK', { day: 'numeric', month: 'numeric', hour: '2-digit', minute: '2-digit' });
+      const openIt = async (it) => { const r = await window.api.readRundown(it.path); if (r && r.ok) { close(); await openRundown(r); if (lib.rundownAuto) watch(true); } else status('Scenár sa nedá otvoriť: ' + ((r && r.error) || '')); };
       const rows = res.items.map((it) => {
         const q = linked.get(it.id);
-        const row = el('button', { class: 'rd-row' + (q ? ' linked' : ''), onclick: async () => { const r = await window.api.readRundown(it.path); if (r && r.ok) { close(); await openRundown(r); if (lib.rundownAuto) watch(true); } else status('Scenár sa nedá otvoriť: ' + ((r && r.error) || '')); } },
-          el('div', { class: 'rd-t' }, [it.show, it.title].filter(Boolean).join(' – ')),
-          el('div', { class: 'rd-s' }, `${it.days.join(' · ') || 'bez dní'} · ${it.scenes} scén · upravené ${new Date(it.mtime).toLocaleString('sk-SK', { day: 'numeric', month: 'numeric', hour: '2-digit', minute: '2-digit' })}`),
-          el('div', { class: 'rd-p' }, it.rel),
-          q ? el('span', { class: 'rd-badge' }, `sekvencia ${q.name}`) : null);
-        row.dataset.k = (it.show + ' ' + it.title + ' ' + it.rel).toLowerCase();
+        const row = el('button', { class: 'rd-row' + (q ? ' linked' : '') + (it.archived ? ' arc' : ''), onclick: () => openIt(it) },
+          el('div', { class: 'rd-t' }, [it.ep, it.title].filter(Boolean).join('  ')),
+          el('div', { class: 'rd-s' }, [`${it.days.join(' · ') || 'bez dní'}`, `${it.scenes} scén`, it.logs ? 'má logy' : '', fmt(it.mtime)].filter(Boolean).join(' · ')),
+          el('div', { class: 'rd-badges' }, it.archived ? el('span', { class: 'rd-badge arc' }, 'archív') : null, q ? el('span', { class: 'rd-badge' }, `sekvencia ${q.name}`) : null));
+        row.dataset.k = (it.show + ' ' + it.title + ' ' + it.rel + ' ' + it.ep).toLowerCase(); row.dataset.l = it.lib; row.dataset.a = it.archived ? '1' : '';
         return row;
       });
-      const filter = () => { const t = search.value.toLowerCase().trim(); rows.forEach((r) => { r.style.display = !t || r.dataset.k.includes(t) ? '' : 'none'; }); };
-      if (rows.length) {         // zoskupené podľa knižnice (relácie)
-        const groups = []; res.items.forEach((it, i) => { const g = it.lib || 'Bez knižnice'; let x = groups.find((y) => y.g === g); if (!x) groups.push(x = { g, rows: [] }); x.rows.push(rows[i]); });
-        groups.sort((a, b) => a.g.localeCompare(b.g, 'sk'));
-        for (const x of groups) list.append(el('div', { class: 'rd-lib', style: 'font-weight:700;margin:10px 0 4px;font-size:12px;letter-spacing:.04em;opacity:.7' }, x.g.toUpperCase()), ...x.rows);
-      } else list.append(el('div', { class: 'rd-empty' }, 'V priečinku nie sú žiadne scenáre (.rundown).'));
+      const filter = () => {
+        const t = q0.toLowerCase().trim(); let n = 0;
+        rows.forEach((r) => { const ok = (!curLib || r.dataset.l === curLib) && (showArc || !r.dataset.a) && (!t || r.dataset.k.includes(t)); r.style.display = ok ? '' : 'none'; if (ok) n++; });
+        empty.style.display = n ? 'none' : '';
+      };
+      const empty = el('div', { class: 'rd-empty' }, res.items.length ? 'Nič nezodpovedá výberu.' : 'V priečinku zatiaľ nie sú žiadne scenáre (.rundown).');
+      list.append(...rows, empty);
+      const chip = (name, color, n, on, fn) => el('button', { class: 'rd-chip' + (on ? ' on' : ''), onclick: fn }, color ? el('i', { style: 'background:' + color }) : null, name, el('small', {}, String(n)));
+      const chips = el('div', { class: 'rd-chips' }, chip('Všetky', '', res.items.filter((x) => showArc || !x.archived).length, !curLib, () => { curLib = ''; LS.set('rdBrLib', ''); draw(); }),
+        res.libs.map((l) => chip(l.name, l.color, l.count, curLib === l.name, () => { curLib = l.name; LS.set('rdBrLib', l.name); draw(); })));
+      const search = el('input', { class: 'rd-search', placeholder: 'Hľadať scenár…', value: q0, oninput: (e) => { q0 = e.target.value; filter(); } });
+      const arcB = el('label', { class: 'rd-arcsw' }, el('input', { type: 'checkbox', checked: showArc, onchange: (e) => { showArc = e.target.checked; LS.set('rdBrArc', showArc ? '1' : ''); draw(); } }), 'Archív');
       const auto = el('input', { type: 'checkbox', checked: !!lib.rundownAuto, onchange: (e) => { lib.rundownAuto = e.target.checked; setDirty(true); watch(true); if (lib.rundownAuto) autoSaveAll(); } });
       box.innerHTML = '';
-      box.append(el('h3', {}, 'Scenáre (Rundown Companion)'),
-        el('div', { class: 'rd-dir' }, el('span', {}, 'Priečinok: '), el('b', {}, res.dir), el('button', { class: 'small', title: 'Priečinok 01 LIBRARY v RUNDOWN APPS (knižnice, scenáre, EXPORT)', onclick: async () => { lib.rundownDir = await window.api.rundownDefaultDir(); setDirty(true); draw(); } }, 'RUNDOWN APPS'), el('button', { class: 'small', onclick: async () => { const d = await window.api.pickRundownDir({ dir: lib.rundownDir }); if (d) { lib.rundownDir = d; setDirty(true); draw(); } } }, 'Zmeniť…')),
-        el('label', { class: 'set-check rd-auto' }, auto, el('span', {}, 'Prepojiť knižnicu so scenármi automaticky – logy, NATOČENÉ a zmeny scén sa priebežne zapisujú do scenárov a úpravy z Rundown Companion sa hneď načítajú')),
-        search, list,
+      box.append(el('h3', {}, 'Prehliadač projektov'),
+        el('div', { class: 'rd-dir' }, el('span', {}, res.icloud ? 'iCloud: ' : 'Priečinok: '), el('b', {}, res.dir.replace(/^.*\/Library\/Mobile Documents\/com~apple~CloudDocs\//, '')),
+          el('button', { class: 'small', title: 'Vybrať iný priečinok projektov', onclick: async () => { const d = await window.api.pickRundownDir({ dir: lib.rundownDir }); if (d) { lib.rundownDir = d; setDirty(true); draw(); } } }, 'Zmeniť…')),
+        chips, el('div', { class: 'rd-bar' }, search, arcB), list,
+        el('label', { class: 'set-check rd-auto', title: 'Logy, NATOČENÉ, klapky a zmeny scén sa priebežne zapisujú do scenárov a úpravy z Rundown Companion sa hneď načítajú' }, auto, el('span', {}, 'Prepojiť knižnicu so scenármi automaticky')),
         el('div', { class: 'modal-btns' }, el('button', { onclick: async () => { close(); await openRundown(); } }, 'Importovať iný scenár…'), el('button', { class: 'primary', onclick: close }, 'Hotovo')));
-      search.focus();
+      filter(); search.focus();
     };
     await draw();
   }

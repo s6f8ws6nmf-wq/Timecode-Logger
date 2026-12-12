@@ -257,6 +257,7 @@ ${lines}`;
   return {
     transcribe,
     suggest,
+    seal: enc, open: dec,   // other secrets (Nextcloud password) use the same own key
     status: () => ({ hasOpenAI: !!openaiKey(), hasGroq: !!groqKey(), hasAnthropic: !!anthropicKey(), canSuggest: !!(groqKey() || anthropicKey()), suggestBy: groqKey() ? 'groq' : (anthropicKey() ? 'claude' : ''), keyErr, usage, model, secure: true }),
     setKeys({ openai, anthropic, groq }) {
       if (typeof openai === 'string') { cfg.openai = enc(openai.trim()); keyErr = false; }

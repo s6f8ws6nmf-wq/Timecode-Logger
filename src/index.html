@@ -204,7 +204,7 @@
     <h2 id="setTitle" data-i="sliders">Nastavenia</h2>
     <div id="setTabs" class="set-tabs">
       <button data-tab="gen">Všeobecné</button><button data-tab="quick">Rýchle tlačidlá</button><button data-tab="ai">Živý prepis</button>
-      <button data-tab="tc">Timecode</button><button data-tab="slate">Klapka</button><button data-tab="scripts">Scenáre</button><button data-tab="phone">Telefón</button><button data-tab="help">Pomoc</button>
+      <button data-tab="tc">Timecode</button><button data-tab="slate">Klapka</button><button data-tab="scripts">Scenáre</button><button data-tab="cloud">Nextcloud</button><button data-tab="phone">Telefón</button><button data-tab="help">Pomoc</button>
     </div>
     <div class="set-pages">
       <section class="set-page" data-page="gen">
@@ -282,7 +282,24 @@
         <p class="hint">Scenár sa dá <b>importovať</b> do sekvencie (Súbor › Natiahnuť scenár, dvojklik na súbor .rundown, Otvoriť… alebo pretiahnutím do okna),
         alebo môžete <b>prepojiť celú knižnicu</b> s priečinkom scenárov – logy, NATOČENÉ a zmeny scén sa potom zapisujú do scenárov priebežne
         a úpravy z Rundown Companion sa hneď načítajú. Scenáre v priečinku nájdete v prehliadači.</p>
-        <div class="set-row"><button id="setRdBrowse" class="small" data-i="folder">Prehliadač scenárov… (⇧⌘B)</button></div>
+        <div class="set-row"><button id="setRdBrowse" class="small" data-i="folder">Prehliadač projektov… (⇧⌘B)</button></div>
+      </section>
+      <section class="set-page" data-page="cloud">
+        <h3>Nextcloud</h3>
+        <p class="hint">Projekty (scenáre, logy, exporty) sa synchronizujú s priečinkom <b>RUNDOWN APPS</b> v Nextcloude – rovnako ako v Rundown Companion. Zmeny z oboch strán sa zlúčia, nič sa nestratí.
+        Prihláste sa <b>heslom aplikácie</b> (Nextcloud › Nastavenia › Zabezpečenie › Vytvoriť nové heslo aplikácie).</p>
+        <div id="ncForm">
+          <div class="set-row"><label class="nc-l">Server</label><input id="ncServer" type="text" placeholder="https://cloud.firma.sk" autocomplete="off" spellcheck="false"></div>
+          <div class="set-row"><label class="nc-l">Meno</label><input id="ncUser" type="text" autocomplete="off" spellcheck="false"></div>
+          <div class="set-row"><label class="nc-l">Heslo aplikácie</label><input id="ncPass" type="password" autocomplete="off" placeholder=""></div>
+          <div class="set-row"><button id="ncLogin" class="small primary" data-i="check">Prihlásiť</button><button id="ncLogout" class="small danger hidden">Odhlásiť</button></div>
+        </div>
+        <div id="ncOn" class="hidden">
+          <label class="set-check"><input type="checkbox" id="ncSyncOn"><span>Synchronizovať projekty s Nextcloudom</span></label>
+          <div class="set-row"><button id="ncNow" class="small" data-i="sync">Synchronizovať teraz</button></div>
+          <p class="hint">Miestny priečinok: <b id="ncRoot">–</b></p>
+        </div>
+        <p id="ncStatus" class="hint"></p>
       </section>
       <section class="set-page" data-page="phone">
         <p class="hint">iPhone aplikácia TC Logger alebo web v telefóne – zápisy, úpravy a knižnica.</p>
