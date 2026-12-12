@@ -66,13 +66,9 @@ jobs:
           GH_TOKEN: ${{ github.token }}
         run: |
           # the repository is private and over its Git LFS budget → the .ipa goes to the pre-release "ios"
-          git config user.name "Claude"
-          git config user.email "noreply@anthropic.com"
           git checkout -- ios/Sources/BuildInfo.swift
           gh release view ios >/dev/null 2>&1 || gh release create ios --title "iPhone – TC Logger" --notes "Najnovšia iPhone appka (.ipa) pre Sideloadly." --prerelease
           gh release upload ios ios/TCLogger.ipa --clobber
+          # zdroj pre appku ide ako príloha vydania "ios" (nič sa necommituje → žiadne commity z workflowu)
           python3 scripts/ios-source.py ios/TCLogger.ipa > sidestore.json
-          git add sidestore.json
-          git commit -m "iOS: TC Logger .ipa (build ${GITHUB_SHA::7})" || exit 0
-          git pull --rebase origin main
-          git push origin HEAD:main
+          gh release upload ios sidestore.json --clobber

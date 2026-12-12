@@ -9,7 +9,7 @@ import UIKit
 struct AppUpdate: Equatable { var version: String; var url: String; var notes: String }
 
 enum Updater {
-    static let sourceURL = "https://raw.githubusercontent.com/s6f8ws6nmf-wq/Timecode-Logger/main/sidestore.json"
+    static let sourceURL = "https://github.com/s6f8ws6nmf-wq/Timecode-Logger/releases/download/ios/sidestore.json"
     static var current: String { (Bundle.main.infoDictionary?["CFBundleShortVersionString"] as? String) ?? "0" }
     static var build: String { (Bundle.main.infoDictionary?["CFBundleVersion"] as? String) ?? "0" }
 

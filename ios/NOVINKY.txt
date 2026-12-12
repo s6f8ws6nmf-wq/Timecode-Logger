@@ -1,1 +1,1 @@
-• Jazyky: okrem slovenčiny a angličtiny aj maďarčina, poľština, nemčina a čeština (Nastavenia › Jazyk)
+• Oznámenie o novej verzii sa číta z vydania na GitHube (opravené hlásenie aktualizácie)

@@ -8,7 +8,7 @@ Cieľový Mac používateľa: 12" MacBook (Intel Core M, macOS 11.7 Big Sur) –
   knižnica, exporty, živý prepis), `index.html`/`style.css`, `transcript.*` (okno prepisu), `preload.js`.
 - **Web pre telefón** (`src/mobile/`), servuje ho `phone-server.js` (LAN HTTP + SSE, token / shareToken).
 - **iPhone app** (`ios/`, SwiftUI, iOS 16+, XcodeGen) – stavia GitHub Actions `.github/workflows/ios.yml`,
-  .ipa ide do pre-release `ios` (GitHub Release, `gh release upload --clobber`), commitne sa iba `sidestore.json`. Sideload cez SideStore/Sideloadly (7 dní).
+  .ipa ide do pre-release `ios` (GitHub Release, `gh release upload --clobber`), `sidestore.json` ide ako príloha toho istého vydania (nič sa necommituje; appka ho číta z `releases/download/ios/`, verzie ≤ 1.43 čítali raw z repozitára). Sideload cez SideStore/Sideloadly (7 dní).
 - **Relay** (`relay.js`): ntfy.sh, AES-256-GCM, request/response po častiach < 4 KB (projekty cez internet).
 - **Apple prepis** (`tools/speech/main.swift` → `vendor/speech/tcl-speech`, workflow `speech.yml`),
   whisper.cpp (`vendor/whisper`, workflow `whisper.yml`), cloudflared (`vendor/cloudflared`).
