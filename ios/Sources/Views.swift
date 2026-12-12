@@ -172,6 +172,8 @@ struct MainView: View {
     @State private var showSlateSetup = false
     @State private var showSlateRun = false
     @State private var showAbout = false
+    @State private var showRundownPick = false
+    @ObservedObject private var rdStore = RundownStore.shared
     @State private var slateLogged: SlateLogged?
 
     private let cols = Array(repeating: GridItem(.flexible(), spacing: 6), count: 4)
@@ -207,6 +209,7 @@ struct MainView: View {
             quickGrid
 
             SceneBar()
+            LocalSceneBar()
 
             list
         }
@@ -218,6 +221,12 @@ struct MainView: View {
         .sheet(isPresented: $showProjects) { ProjectsView().environmentObject(store) }
         .sheet(isPresented: $showSettings) { SettingsView().environmentObject(store) }
         .sheet(isPresented: $showAbout) { AboutView() }
+        .sheet(isPresented: $showRundownPick) {
+            RundownPickerView { url in
+                showRundownPick = false
+                if let c = store.curIdx() { _ = rdStore.attach(url: url, seqId: store.libs[c.0].sequences[c.1].id) }
+            }
+        }
         .fullScreenCover(isPresented: $showCamTC) { CameraTCView().environmentObject(store) }
         .sheet(isPresented: $showSlateSetup) { SlateSetupView { showSlateRun = true }.environmentObject(store) }
         .sheet(item: $slateLogged) { l in SlateSetupView(logged: l).environmentObject(store) }
@@ -299,6 +308,7 @@ struct MainView: View {
                     Button(LK("DaVinci Resolve (EDL)")) { share("resolve") }
                 } label: { Label(LK("Exportovať…"), systemImage: "square.and.arrow.up") }
                 Button { showProjects = true } label: { Label(LK("Knižnica (sekvencie a dni)…"), systemImage: "books.vertical") }
+                if store.isLocal { Button { showRundownPick = true } label: { Label(LK("Scenár (.rundown)…"), systemImage: "doc.text") } }
                 Button { showConnections = true } label: { Label(LK("Pripojenia…"), systemImage: "link") }
                 Button { showCamTC = true } label: { Label(LK("TC z kamery (pre celý projekt)…"), systemImage: "camera.viewfinder") }
                 Button { showSettings = true } label: { Label(LK("Nastavenia (meno, jazyk)…"), systemImage: "gearshape") }
