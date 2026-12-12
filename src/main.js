@@ -16,13 +16,14 @@ const log = createLogger(app.getPath('logs'));
 process.on('uncaughtException', (e) => { log.error('main', 'uncaughtException: ' + (e && e.stack || e)); });
 process.on('unhandledRejection', (e) => { log.error('main', 'unhandledRejection: ' + (e && e.stack || e)); });
 const I18N = require('./i18n-dict');
+for (const l of ['hu', 'pl', 'de', 'cs']) { try { require('./i18n-' + l + '.js'); } catch (_) {} }
 // ---- app language (sk / en): saved in userData, menus and native dialogs follow it ----
 const prefsFile = () => path.join(app.getPath('userData'), 'prefs.json');
 let prefs = {};
 try { prefs = JSON.parse(fs.readFileSync(prefsFile(), 'utf8')) || {}; } catch (_) {}
 const savePrefs = () => { try { fs.writeFileSync(prefsFile(), JSON.stringify(prefs)); } catch (_) {} };
-const L = () => (prefs.lang === 'en' ? 'en' : 'sk');
-const tr = (s) => (L() === 'en' ? I18N.tr(s) : s);
+const L = () => I18N.valid(prefs.lang);
+const tr = (s) => (L() === 'sk' ? s : I18N.tr(s, L()));
 function trOpts(o) {
   if (!o || typeof o !== 'object') return o;
   const c = { ...o };
@@ -50,14 +51,14 @@ function setAboutPanel() {   // menu Timecode Logger › O aplikácii
     applicationVersion: app.getVersion(),
     version: '',
     copyright: `© ${new Date().getFullYear()} CREATIVISION s. r. o.`,
-    credits: (L() === 'en' ? 'Developer' : 'Vývojár') + ': CREATIVISION s. r. o.\ninfo@creativision.sk',
+    credits: (({ sk: 'Vývojár', hu: 'Fejlesztő', pl: 'Twórca', de: 'Entwickler', cs: 'Vývojář' })[L()] || 'Developer') + ': CREATIVISION s. r. o.\ninfo@creativision.sk',
     authors: ['CREATIVISION s. r. o.'],
     website: 'mailto:info@creativision.sk'
   });
 }
 ipcMain.on('get-lang', (e) => { e.returnValue = L(); });
 ipcMain.handle('set-lang', (_e, l) => {
-  prefs.lang = l === 'en' ? 'en' : 'sk'; savePrefs();
+  prefs.lang = I18N.valid(l); savePrefs();
   buildMenu(); setAboutPanel();
   for (const w of BrowserWindow.getAllWindows()) w.webContents.send('lang', L());
   return L();

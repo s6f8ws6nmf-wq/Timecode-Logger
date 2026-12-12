@@ -525,7 +525,7 @@ const mapTranscript = (list) => (list || []).filter((t) => parseTcLoose(t.tc) !=
 const mapSuggestions = (list) => (list || []).filter((x) => parseTcLoose(x.tc) !== null).map((x) => ({ id: aiNextId++, f: parseTcLoose(x.tc), tc: framesToTc(parseTcLoose(x.tc)), kind: x.kind || 'iné', note: x.note || '', state: x.state || 'new' }));
 function nextDayLabel(q) {
   const nums = (q ? q.days : []).map((d) => { const m = /(\d+)\s*$/.exec(d.label || ''); return m ? Number(m[1]) : -1; });
-  return (window.I18N && I18N.lang === 'en' ? 'Day ' : 'Deň ') + (nums.length ? Math.max(...nums) + 1 : 0);
+  return (({ en: 'Day', hu: 'Nap', pl: 'Dzień', de: 'Tag', cs: 'Den' })[window.I18N && I18N.lang] || 'Deň') + ' ' + (nums.length ? Math.max(...nums) + 1 : 0);
 }
 function newDayObj(q, label, date) { return { id: rid(), label: label || nextDayLabel(q), date: date || todayIso(), created: new Date().toISOString(), entries: [], transcript: [], suggestions: [] }; }
 function newSeqObj(name) { const q = { id: rid(), name: name || 'Sekvencia', created: new Date().toISOString(), days: [] }; q.days.push(newDayObj(q)); return q; }
@@ -2026,7 +2026,7 @@ const TR_TAGS = [/\s*\((AI )?LIVE PREPIS – nemusí byť presné\)/g, /\s*\((AI
 function trTag(text, ai) {
   let t = String(text || '');
   for (const r of TR_TAGS) t = t.replace(r, '');
-  const en = window.I18N && I18N.lang === 'en';
+  const en = window.I18N && I18N.lang !== 'sk';
   const tag = en ? `(${ai ? 'AI ' : ''}LIVE TRANSCRIPT – may be inaccurate)` : `(${ai ? 'AI ' : ''}LIVE PREPIS – nemusí byť presné)`;
   return (t ? t + ' ' : '') + tag;
 }

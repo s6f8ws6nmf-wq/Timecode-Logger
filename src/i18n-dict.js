@@ -778,17 +778,25 @@
     [/^Export zlyhal:\n([\s\S]*)$/, 'Export failed:\n$1']
   ];
 
-  function tr(s) {
+  // other languages (hu, pl, de, cs): files i18n-<lang>.js register { Slovak original: translation }; what is missing falls back to English
+  const LANGS = {};
+  const NAMES = { sk: 'Slovenčina', en: 'English', hu: 'Magyar', pl: 'Polski', de: 'Deutsch', cs: 'Čeština' };
+  const add = (lang, map) => { LANGS[lang] = Object.assign(LANGS[lang] || {}, map); };
+  const valid = (l) => (Object.prototype.hasOwnProperty.call(NAMES, l) ? l : 'sk');
+
+  function tr(s, lang) {
     if (typeof s !== 'string' || !s) return s;
     const m = /^(\s*)([\s\S]*?)(\s*)$/.exec(s);
     const core = m[2].replace(/\s+/g, ' ');     // texts wrapped over several lines in the HTML
     if (!core) return s;
+    const L = lang && lang !== 'en' ? LANGS[lang] : null;
+    if (L && Object.prototype.hasOwnProperty.call(L, core)) return m[1] + L[core] + m[3];
     let en = Object.prototype.hasOwnProperty.call(DICT, core) ? DICT[core] : null;
     if (en == null) for (const [re, rep] of RULES) { if (re.test(core)) { en = core.replace(re, rep); break; } }
     return en == null ? s : m[1] + en + m[3];
   }
 
-  const api = { DICT, RULES, tr };
+  const api = { DICT, RULES, tr, add, LANGS, NAMES, valid };
   if (typeof module !== 'undefined' && module.exports) module.exports = api;
   else root.I18N_DICT = api;
 })(typeof window !== 'undefined' ? window : globalThis);
