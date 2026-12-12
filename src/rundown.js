@@ -22,6 +22,13 @@
     for (const d of q.rundown.days) for (const b of d.blocks) if (b.id === id) return b;
     return null;
   }
+  // for the iPhone app: the scenes of the open day + the current one; switching from the phone
+  window.rdSceneList = () => {
+    const rd = rdDay(), d = curDay(); if (!rd || !d) return { has: false, scene: '', scenes: [] };
+    return { has: true, scene: d.scene || '', scenes: scenesFor(rd).map((b) => ({ id: b.id, time: b.time || '', title: b.title || '', cut: b.status === 'cut' })) };
+  };
+  window.rdSceneTitle = () => { const d = curDay(), b = d && d.scene && rdDay() ? sceneById(d.scene) : null; return b ? b.title || '' : ''; };
+  window.rdSceneSet = (id) => { if (id && !sceneById(id)) return false; setScene(id || ''); return true; };
   window.rdCurrentScene = () => { const d = curDay(); return d && d.scene && rdDay() ? d.scene : ''; };
 
   function el(tag, attrs, ...kids) {

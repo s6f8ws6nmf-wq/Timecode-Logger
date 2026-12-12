@@ -13,6 +13,9 @@ func Ltail(_ s: String) -> String {
 }
 
 let EN: [String: String] = [
+    "SCÉNA": "SCENE",
+    "Scéna": "Scene",
+    "Zápisy bez scény": "Entries without a scene",
     "Snímková frekvencia": "Frame rate",
     "film": "film",
     "Neznáma snímková frekvencia.": "Unknown frame rate.",

@@ -206,6 +206,8 @@ struct MainView: View {
 
             quickGrid
 
+            SceneBar()
+
             list
         }
         .padding(.horizontal, 12)
