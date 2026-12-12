@@ -1,8 +1,8 @@
 {
-  "version": "2.0.7",
-  "notes": "• Knižnice a scenáre z nového priečinka RUNDOWN APPS, exporty a logy idú do zložky scenára › EXPORT",
+  "version": "2.0.8",
+  "notes": "• Prehliadač projektov: knižnice, archív, hľadanie\n• Nextcloud: prihlásenie a synchronizácia projektov (Nastavenia › Nextcloud)",
   "zip": {
-    "x64": "https://github.com/s6f8ws6nmf-wq/Timecode-Logger/releases/download/v2.0.7/Timecode-Logger-Intel.zip",
-    "arm64": "https://github.com/s6f8ws6nmf-wq/Timecode-Logger/releases/download/v2.0.7/Timecode-Logger-AppleSilicon.zip"
+    "x64": "https://github.com/s6f8ws6nmf-wq/Timecode-Logger/releases/download/v2.0.8/Timecode-Logger-Intel.zip",
+    "arm64": "https://github.com/s6f8ws6nmf-wq/Timecode-Logger/releases/download/v2.0.8/Timecode-Logger-AppleSilicon.zip"
   }
 }
