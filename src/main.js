@@ -1293,7 +1293,11 @@ async function checkForUpdates(manual) {
     }
   } catch (err) {
     log.warn('update', 'kontrola zlyhala: ' + err.message);
-    if (manual) dialog.showMessageBox(win, { type: 'warning', message: 'Aktualizácie sa nepodarilo skontrolovať.', detail: 'Skontrolujte pripojenie na internet a skúste to znova.' });
+    if (manual) {
+      const r = await dialog.showMessageBox(win, { type: 'warning', buttons: ['Otvoriť stránku s vydaniami', 'Zavrieť'], defaultId: 0, cancelId: 1, message: 'Aktualizácie sa nepodarilo skontrolovať.',
+        detail: `Chyba: ${err.message}\n\nAk ste pripojený na internet, repozitár je súkromný a prístup appky (token) nestačí. Najnovšiu verziu si stiahnete na stránke vydaní (musíte byť prihlásený na GitHube).` });
+      if (r.response === 0) shell.openExternal('https://github.com/s6f8ws6nmf-wq/Timecode-Logger/releases/latest');
+    }
     return;
   }
   const current = app.getVersion();
