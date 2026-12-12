@@ -2,6 +2,10 @@ import Foundation
 // Preklady pre iPhone (hu, pl, de, cs). Kľúč = slovenský text. Chýbajúce → angličtina (EN) → slovenčina.
 let TR: [String: [String: String]] = [
   "hu": [
+    "Vzhľad": "Megjelenés",
+    "Automaticky (podľa systému)": "Automatikus (rendszer szerint)",
+    "Svetlý": "Világos",
+    "Tmavý": "Sötét",
     "Export": "Exportálás",
     "Prepojenie": "Összekapcsolás",
     "SCÉNA": "JELENET",
@@ -276,6 +280,10 @@ let TR: [String: [String: String]] = [
     "Poradie sa nepodarilo uložiť na Macu.": "A sorrendet nem sikerült elmenteni a Macen.",
   ],
   "pl": [
+    "Vzhľad": "Wygląd",
+    "Automaticky (podľa systému)": "Automatyczny (wg systemu)",
+    "Svetlý": "Jasny",
+    "Tmavý": "Ciemny",
     "Export": "Eksport",
     "Prepojenie": "Powiązanie",
     "SCÉNA": "SCENA",
@@ -550,6 +558,10 @@ let TR: [String: [String: String]] = [
     "Poradie sa nepodarilo uložiť na Macu.": "Nie udało się zapisać kolejności na Macu.",
   ],
   "de": [
+    "Vzhľad": "Darstellung",
+    "Automaticky (podľa systému)": "Automatisch (nach System)",
+    "Svetlý": "Hell",
+    "Tmavý": "Dunkel",
     "Prepojenie": "Verknüpfung",
     "SCÉNA": "SZENE",
     "výrobné dni": "Drehtage",
@@ -823,6 +835,10 @@ let TR: [String: [String: String]] = [
     "Poradie sa nepodarilo uložiť na Macu.": "Die Reihenfolge konnte auf dem Mac nicht gespeichert werden.",
   ],
   "cs": [
+    "Vzhľad": "Vzhled",
+    "Automaticky (podľa systému)": "Automaticky (podle systému)",
+    "Svetlý": "Světlý",
+    "Tmavý": "Tmavý",
     "Prepojenie": "Propojení",
     "SCÉNA": "SCÉNA",
     "výrobné dni": "natáčecí dny",

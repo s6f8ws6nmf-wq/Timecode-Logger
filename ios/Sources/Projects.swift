@@ -287,7 +287,7 @@ struct ProjectsView: View {
             if !loaded, !store.isLocal, let cur = tree?.current.seq { path = [.sequence(cur)] }
             loaded = true
         }
-        .preferredColorScheme(.dark)
+        .themed()
     }
 
     @ViewBuilder private var errorSection: some View {
@@ -415,7 +415,7 @@ struct Row2: View {
     var body: some View {
         HStack {
             VStack(alignment: .leading, spacing: 3) {
-                Text(title).font(.body.bold()).foregroundColor(.white).lineLimit(2)
+                Text(title).font(.body.bold()).foregroundColor(.primary).lineLimit(2)
                 Text(subtitle).font(.caption).foregroundColor(.secondary)
             }
             Spacer()
@@ -563,7 +563,7 @@ struct NewItemView: View {
             }
             .onAppear { if case .day(let q) = item, label.isEmpty { label = Fmt.nextDayLabel(q) } }
         }
-        .preferredColorScheme(.dark)
+        .themed()
     }
 
     private func create() async {

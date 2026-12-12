@@ -2,6 +2,11 @@
 (function (root) {
   const api = root.I18N_DICT || require("./i18n-dict");
   api.add("de", {
+  "Vzhľad": "Darstellung",
+  "Automaticky (podľa systému)": "Automatisch (nach System)",
+  "Svetlý": "Hell",
+  "Tmavý": "Dunkel",
+
  "Knižnica – kliknutím premenujete": "Bibliothek – zum Umbenennen klicken",
  "Sekvencia": "Sequenz",
  "Výrobný deň": "Drehtag",

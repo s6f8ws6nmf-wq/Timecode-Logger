@@ -586,6 +586,11 @@ function setLibrary(data, path) {
 // ---------- header: library name, sequence and day pickers ----------
 function renderLibUi() {
   $('libName').textContent = lib ? lib.name : '—';
+  { // title like in the iPhone app: sequence over the day
+    const q0 = lib && curSeq(), d0 = q0 && q0.days.find((x) => x.id === curDayId);
+    $('ttlSeq').textContent = q0 ? q0.name : '';
+    $('ttlDay').textContent = d0 ? d0.label + (d0.date ? ' · ' + fmtDate(d0.date) : '') : (lib ? lib.name : '—');
+  }
   const ss = $('seqSel'), ds = $('daySel');
   ss.innerHTML = ''; ds.innerHTML = '';
   if (!lib) return;
@@ -596,6 +601,11 @@ function renderLibUi() {
   ds.add(new Option('＋ Nový výrobný deň…', '__new'));
   ds.add(new Option('⤓ Importovať TXT do tohto dňa…', '__import'));
 }
+// popover with library / sequence / day (opened by the title)
+function projPop(open) { $('projPop').classList.toggle('hidden', !open); }
+$('titleBtn').addEventListener('click', (e) => { e.stopPropagation(); projPop($('projPop').classList.contains('hidden')); });
+document.addEventListener('click', (e) => { if (!e.target.closest('#projPop, #titleBtn')) projPop(false); });
+document.addEventListener('keydown', (e) => { if (e.key === 'Escape') projPop(false); });
 $('seqSel').addEventListener('change', (e) => {
   const v = e.target.value;
   if (v === '__new') { renderLibUi(); newSequence(); return; }
@@ -606,7 +616,7 @@ $('daySel').addEventListener('change', (e) => {
   const v = e.target.value;
   if (v === '__new') { renderLibUi(); newDay(); return; }
   if (v === '__import') { renderLibUi(); importTxt(); return; }
-  switchDay(curSeqId, v);
+  switchDay(curSeqId, v); projPop(false);
 });
 
 // small form dialog (Electron has no prompt())
@@ -830,9 +840,11 @@ function showSlateMode(m) {
   document.querySelectorAll('.slate-mode').forEach((b) => b.classList.toggle('on', b.dataset.sm === m));
 }
 document.querySelectorAll('.slate-mode').forEach((b) => b.addEventListener('click', () => showSlateMode(b.dataset.sm)));
+let curTheme = (window.api && window.api.theme) || 'auto';   // auto / light / dark (nativeTheme in main.js, CSS follows prefers-color-scheme)
 async function openSettings(tab, only) {
   setDraft = labels.slice(); setRenderLabels();
   $('setLang').value = (window.I18N && I18N.lang) || 'sk';
+  $('setTheme').value = curTheme;
   $('setCompact').checked = document.body.classList.contains('compact');
   if (window.Slate) showSlateMode(Slate.mode());
   try { $('setTwTop').checked = (await window.api.twCfg()).onTop !== false; } catch (_) {}
@@ -947,6 +959,7 @@ $('setOk').addEventListener('click', async () => {
   if (Object.keys(keys).length) { await window.api.aiSetKeys(keys); await aiRefreshStatus(); }
   const restart = aiS.running && before !== JSON.stringify([aiPrefs.source, aiPrefs.engine, aiPrefs.deviceId, aiPrefs.channel, aiPrefs.model, aiPrefs.danteHost, aiPrefs.dantePort, aiPrefs.danteChannel]);
   if (window.I18N && $('setLang').value !== I18N.lang) window.api.setLang($('setLang').value);
+  if ($('setTheme').value !== curTheme) { curTheme = $('setTheme').value; window.api.setTheme(curTheme); }
   closeSettings(); twPush();
   status('Nastavenia uložené.' + (Object.keys(keys).length ? ' Kľúče uložené.' : ''));
   if (restart) aiStart();

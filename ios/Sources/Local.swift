@@ -646,7 +646,7 @@ struct NewLocalView: View {
                 if case .library = item, seqName.isEmpty { seqName = L("Sekvencia 1") }
             }
         }
-        .preferredColorScheme(.dark)
+        .themed()
     }
 
     private func create() {
@@ -706,7 +706,7 @@ struct EditDayView: View {
                 date = Fmt.date(target.date) ?? Date()
             }
         }
-        .preferredColorScheme(.dark)
+        .themed()
     }
 
     private func save() async {

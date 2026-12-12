@@ -39,6 +39,12 @@ Cieľový Mac používateľa: 12" MacBook (Intel Core M, macOS 11.7 Big Sur) –
 - iOS: `Lang.swift` (`L()`, `LK()`, slovník `EN`). Nové texty pridávaj do slovníkov.
 - Ikony: `icons.js` (monochromatické SVG, `data-i="..."`, `setIcoText`), v iOS SF Symbols. Žiadne emoji na tlačidlách.
 
+- **Vzhľad (svetlý/tmavý/automaticky)**: Mac `prefs.theme` → `nativeTheme.themeSource` (main.js `applyTheme`, IPC `get-theme`/`set-theme`, Nastavenia › Vzhľad); CSS ide podľa `prefers-color-scheme`,
+  svetlé premenné a záplaty sú na konci `style.css`, `mobile/style.css` a v `transcript.html` (blok „Svetlý režim“, aj pre `html[data-theme=light|dark]` = web, `localStorage tcl_theme`). Čierny panel TC ostáva tmavý v oboch režimoch.
+  iOS: `@AppStorage("tcl.theme")` + `.themed()` (Views.swift), farby `Color.bg/panel/panel2/tag/tcGreen` sú dynamické; na čiernom (TC panel, kamera, klapka) `tcBright`, žlté výplne `tagFill`.
+  Pri novom CSS používaj premenné (`--bg`, `--panel`, `--text`…), nie pevné tmavé farby; inak pridaj záplatu do bloku svetlého režimu.
+- **Horná lišta** (Mac 2.0.14, iOS 1.45, web): sekvencia (modrý nadpis) nad dňom + ▾; Mac: panel `#projPop` (knižnica, sekvencia, deň) sa otvorí tlačidlom `#titleBtn`; iOS/web: ikony Knižnica / Export / Nastavenia, zriedkavé veci sú v Nastaveniach.
+
 ## Vydanie
 - Mac: `scripts/release-mac.sh 2.x.y "• novinky"` zvýši verziu (package.json, version.json) a pushne. **Repozitár je súkromný
   a prekročil Git LFS limit** → DMG/ZIP sa necommitujú: `.github/workflows/mac.yml` (ubuntu, pri zmene version.json) ich zostaví

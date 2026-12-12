@@ -19,6 +19,10 @@ func Ltail(_ s: String) -> String {
 }
 
 let EN: [String: String] = [
+    "Vzhľad": "Appearance",
+    "Automaticky (podľa systému)": "Automatic (follow system)",
+    "Svetlý": "Light",
+    "Tmavý": "Dark",
     "Prepojenie": "Linking",
     "Scenár (.rundown)…": "Script (.rundown)…",
     "Uložiť logy do scenára": "Save logs into the script",

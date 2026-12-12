@@ -32,6 +32,8 @@ contextBridge.exposeInMainWorld('api', {
   onRemoteOps: (cb) => ipcRenderer.on('remote-ops', (_e, ops) => cb(ops)),
   onRemoteProject: (cb) => ipcRenderer.on('remote-project', (_e, m) => cb(m)),
   remoteProjectDone: (r) => ipcRenderer.send('remote-project-done', r),
+  theme: ipcRenderer.sendSync('get-theme'),
+  setTheme: (t) => ipcRenderer.invoke('set-theme', t),
   lang: ipcRenderer.sendSync('get-lang'),
   setLang: (l) => ipcRenderer.invoke('set-lang', l),
   onLang: (cb) => ipcRenderer.on('lang', (_e, l) => cb(l)),

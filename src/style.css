@@ -736,3 +736,90 @@ tr.scene-sep td{height:24px;background:#1d1f33;color:#a5a6fb;font-size:11px;font
 .nc-l{width:110px;flex:none;font-size:12px;color:var(--muted)}
 #ncForm input[type=text],#ncForm input[type=password]{flex:1;min-width:0}
 #ncForm input[type=text],#ncForm input[type=password]{background:var(--panel2);color:var(--fg,inherit);border:1px solid var(--line);border-radius:6px;padding:5px 8px}
+/* ===== Horná lišta ako v iPhone appke: sekvencia nad dňom, výber v rozbaľovacom paneli ===== */
+.project{position:relative;align-items:center}
+.ttl{display:flex;align-items:center;gap:8px;background:transparent;border:1px solid transparent;padding:4px 8px;border-radius:9px;text-align:left;max-width:min(46vw,460px)}
+.ttl:hover{background:var(--panel2);border-color:var(--line)}
+.ttl-t{display:flex;flex-direction:column;min-width:0;line-height:1.2}
+.ttl small{font-size:10.5px;letter-spacing:.08em;text-transform:uppercase;font-weight:700;color:var(--blue,#0a84ff);overflow:hidden;text-overflow:ellipsis;white-space:nowrap;min-height:13px}
+.ttl b{font-size:17px;font-weight:650;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.ttl-chev{flex:none;color:var(--muted);display:inline-flex;width:14px;height:14px}
+.ttl-chev svg{width:14px;height:14px}
+.projpop{position:absolute;left:0;top:calc(100% + 8px);z-index:30;background:var(--panel);border:1px solid var(--line);border-radius:12px;box-shadow:0 12px 36px rgba(0,0,0,.35);padding:12px;display:flex;align-items:flex-end;gap:10px;flex-wrap:wrap;width:max-content;max-width:calc(100vw - 24px)}
+.projpop.hidden{display:none}
+.projpop .libbtn{max-width:none}
+.projpop .fld select{max-width:none;min-width:150px}
+
+/* ===== Svetlý režim: automaticky podľa systému, alebo vynútene cez <html data-theme="light|dark"> ===== */
+@media (prefers-color-scheme:light){
+:root:not([data-theme="dark"]){--bg:#f5f6f8;--panel:#ffffff;--panel2:#eef0f4;--line:#d5d9e1;--text:#0f172a;--muted:#5d6a7e;--sel:#dbe6fa;--warn:#b45309;--tc:#0a8f4a;--blue:#0a6fd8;color-scheme:light}
+:root:not([data-theme="dark"]) button:hover{background:#e2e6ed}
+:root:not([data-theme="dark"]) button:active{background:#d3d8e1}
+:root:not([data-theme="dark"]) button.primary{color:#fff}
+:root:not([data-theme="dark"]) .tc{color:#3dff8a}
+:root:not([data-theme="dark"]) .tc-input,:root:not([data-theme="dark"]) .ltc-read span,:root:not([data-theme="dark"]) .cam-read span{color:#3dff8a}
+:root:not([data-theme="dark"]) .nudge button,:root:not([data-theme="dark"]) .compact-btn{background:#e9ecf1;border-color:#d5d9e1}
+:root:not([data-theme="dark"]) .qbtn{background:#e4e8ef;border-color:#c5ccd9;color:#0f172a}
+:root:not([data-theme="dark"]) .qbtn:hover{background:#d6dde9}
+:root:not([data-theme="dark"]) .qedit{background:#e4e8ef;border-color:#9aa6bb}
+:root:not([data-theme="dark"]) .fld input::placeholder{color:#94a3b8}
+:root:not([data-theme="dark"]) td input.labin,:root:not([data-theme="dark"]) .col-lab{color:#9a6700}
+:root:not([data-theme="dark"]) #rows tr.slate-row .c-lab,:root:not([data-theme="dark"]) #rows tr.slate-row .c-lab *{color:#8a5a00}
+:root:not([data-theme="dark"]) #rows tr.slate-row .c-note,:root:not([data-theme="dark"]) #rows tr.slate-row .c-note input,:root:not([data-theme="dark"]) #rows tr.slate-row .c-note textarea{color:#0f172a}
+:root:not([data-theme="dark"]) #rows tr.slate-row td{background:rgba(245,196,0,.2);border-top-color:#c99700;border-bottom-color:#c99700}
+:root:not([data-theme="dark"]) .welcome{background:rgba(245,246,248,.97)}
+:root:not([data-theme="dark"]) .welcome-box p{color:#475569}
+:root:not([data-theme="dark"]) button.danger{color:#d92d20}
+:root:not([data-theme="dark"]) #btnShare.on,:root:not([data-theme="dark"]) .col-sug-h,:root:not([data-theme="dark"]) .sug-kind,:root:not([data-theme="dark"]) .sp-text a,:root:not([data-theme="dark"]) .sp-notes a,:root:not([data-theme="dark"]) .sp-links a,:root:not([data-theme="dark"]) .ai-list .sug-in .sug-kind,:root:not([data-theme="dark"]) .col-sug-list .sug-kind{color:#0a6fd8}
+:root:not([data-theme="dark"]) #btnAi.on{color:#8a35c9}
+:root:not([data-theme="dark"]) #btnPhone.connected,:root:not([data-theme="dark"]) #phoneCount,:root:not([data-theme="dark"]) .phone-status.online,:root:not([data-theme="dark"]) .share-state.online,:root:not([data-theme="dark"]) .tr.logged .t::after,:root:not([data-theme="dark"]) .ai-box .ltc-row small,:root:not([data-theme="dark"]) .key-s{color:#15803d}
+:root:not([data-theme="dark"]) .sp-notes,:root:not([data-theme="dark"]) .sp-tech span{color:#334155}
+:root:not([data-theme="dark"]) .sp-split-info{background:#e9ecf2}
+:root:not([data-theme="dark"]) .sp-split-info b{color:#0f172a}
+:root:not([data-theme="dark"]) .sp-new{background:#eceefb}
+:root:not([data-theme="dark"]) tr.scene-sep td{background:#e8e9fb;color:#4b4bb8}
+:root:not([data-theme="dark"]) .sp-open,:root:not([data-theme="dark"]) .sc-lab,:root:not([data-theme="dark"]) .sp-plus,:root:not([data-theme="dark"]) .sp-added{color:#5b52d6}
+:root:not([data-theme="dark"]) .sp-goal,:root:not([data-theme="dark"]) .sp-del,:root:not([data-theme="dark"]) .sp-text .red,:root:not([data-theme="dark"]) .sp-notes .red,:root:not([data-theme="dark"]) .sp-text [style*="color"]{color:#c2271d!important}
+:root:not([data-theme="dark"]) .sp-chg{background:rgba(245,196,0,.14);border-color:rgba(180,130,0,.45)}
+:root:not([data-theme="dark"]) .undo-toast small,:root:not([data-theme="dark"]) .undo-toast .ut-x{color:#9aa3b2}
+:root:not([data-theme="dark"]) .slate-mode{background:rgba(15,23,42,.03)}
+:root:not([data-theme="dark"]) .pair-code{color:#0a8f4a}
+:root:not([data-theme="dark"]) .dot{background:#9aa3b2}
+:root:not([data-theme="dark"]) .sp-lb-cap{color:#ddd}
+:root:not([data-theme="dark"]) .sp-tech span,:root:not([data-theme="dark"]) .sp-shift-pop{background:var(--panel)}
+}
+:root[data-theme="light"]{--bg:#f5f6f8;--panel:#ffffff;--panel2:#eef0f4;--line:#d5d9e1;--text:#0f172a;--muted:#5d6a7e;--sel:#dbe6fa;--warn:#b45309;--tc:#0a8f4a;--blue:#0a6fd8;color-scheme:light}
+:root[data-theme="light"] button:hover{background:#e2e6ed}
+:root[data-theme="light"] button:active{background:#d3d8e1}
+:root[data-theme="light"] button.primary{color:#fff}
+:root[data-theme="light"] .tc{color:#3dff8a}
+:root[data-theme="light"] .tc-input,:root[data-theme="light"] .ltc-read span,:root[data-theme="light"] .cam-read span{color:#3dff8a}
+:root[data-theme="light"] .nudge button,:root[data-theme="light"] .compact-btn{background:#e9ecf1;border-color:#d5d9e1}
+:root[data-theme="light"] .qbtn{background:#e4e8ef;border-color:#c5ccd9;color:#0f172a}
+:root[data-theme="light"] .qbtn:hover{background:#d6dde9}
+:root[data-theme="light"] .qedit{background:#e4e8ef;border-color:#9aa6bb}
+:root[data-theme="light"] .fld input::placeholder{color:#94a3b8}
+:root[data-theme="light"] td input.labin,:root[data-theme="light"] .col-lab{color:#9a6700}
+:root[data-theme="light"] #rows tr.slate-row .c-lab,:root[data-theme="light"] #rows tr.slate-row .c-lab *{color:#8a5a00}
+:root[data-theme="light"] #rows tr.slate-row .c-note,:root[data-theme="light"] #rows tr.slate-row .c-note input,:root[data-theme="light"] #rows tr.slate-row .c-note textarea{color:#0f172a}
+:root[data-theme="light"] #rows tr.slate-row td{background:rgba(245,196,0,.2);border-top-color:#c99700;border-bottom-color:#c99700}
+:root[data-theme="light"] .welcome{background:rgba(245,246,248,.97)}
+:root[data-theme="light"] .welcome-box p{color:#475569}
+:root[data-theme="light"] button.danger{color:#d92d20}
+:root[data-theme="light"] #btnShare.on,:root[data-theme="light"] .col-sug-h,:root[data-theme="light"] .sug-kind,:root[data-theme="light"] .sp-text a,:root[data-theme="light"] .sp-notes a,:root[data-theme="light"] .sp-links a,:root[data-theme="light"] .ai-list .sug-in .sug-kind,:root[data-theme="light"] .col-sug-list .sug-kind{color:#0a6fd8}
+:root[data-theme="light"] #btnAi.on{color:#8a35c9}
+:root[data-theme="light"] #btnPhone.connected,:root[data-theme="light"] #phoneCount,:root[data-theme="light"] .phone-status.online,:root[data-theme="light"] .share-state.online,:root[data-theme="light"] .tr.logged .t::after,:root[data-theme="light"] .ai-box .ltc-row small,:root[data-theme="light"] .key-s{color:#15803d}
+:root[data-theme="light"] .sp-notes,:root[data-theme="light"] .sp-tech span{color:#334155}
+:root[data-theme="light"] .sp-split-info{background:#e9ecf2}
+:root[data-theme="light"] .sp-split-info b{color:#0f172a}
+:root[data-theme="light"] .sp-new{background:#eceefb}
+:root[data-theme="light"] tr.scene-sep td{background:#e8e9fb;color:#4b4bb8}
+:root[data-theme="light"] .sp-open,:root[data-theme="light"] .sc-lab,:root[data-theme="light"] .sp-plus,:root[data-theme="light"] .sp-added{color:#5b52d6}
+:root[data-theme="light"] .sp-goal,:root[data-theme="light"] .sp-del,:root[data-theme="light"] .sp-text .red,:root[data-theme="light"] .sp-notes .red,:root[data-theme="light"] .sp-text [style*="color"]{color:#c2271d!important}
+:root[data-theme="light"] .sp-chg{background:rgba(245,196,0,.14);border-color:rgba(180,130,0,.45)}
+:root[data-theme="light"] .undo-toast small,:root[data-theme="light"] .undo-toast .ut-x{color:#9aa3b2}
+:root[data-theme="light"] .slate-mode{background:rgba(15,23,42,.03)}
+:root[data-theme="light"] .pair-code{color:#0a8f4a}
+:root[data-theme="light"] .dot{background:#9aa3b2}
+:root[data-theme="light"] .sp-lb-cap{color:#ddd}
+:root[data-theme="light"] .sp-tech span,:root[data-theme="light"] .sp-shift-pop{background:var(--panel)}

@@ -226,7 +226,7 @@ struct LocalSceneBar: View {
                         Spacer(minLength: 4)
                         Image(systemName: "chevron.up.chevron.down").font(.caption.bold()).foregroundColor(.secondary)
                     }
-                    .foregroundColor(.white)
+                    .foregroundColor(.primary)
                     .padding(.horizontal, 12).padding(.vertical, 8)
                     .background(Color.panel2).clipShape(RoundedRectangle(cornerRadius: 12))
                 }

@@ -9,11 +9,14 @@
 <body>
 <header class="top">
   <div class="project">
-    <button id="libBtn" class="libbtn" title="Knižnica – kliknutím premenujete"><span class="libicon" data-i="library"></span><span id="libName">—</span></button>
-    <label class="fld fld-seq"><span>Sekvencia</span><select id="seqSel"></select></label>
-    <label class="fld fld-day"><span>Výrobný deň</span><select id="daySel"></select></label>
-    <button id="btnRename" class="small" title="Premenovať knižnicu, sekvenciu, deň · zmeniť dátum · vymazať" data-i="pencil"></button>
+    <button id="titleBtn" class="ttl" title="Knižnica, sekvencia a výrobný deň"><span class="ttl-t"><small id="ttlSeq"></small><b id="ttlDay">—</b></span><span class="ttl-chev" data-i="chevron"></span></button>
     <span id="dirtyMark" class="dirty" title="Ukladá sa…">●</span>
+    <div id="projPop" class="projpop hidden">
+      <button id="libBtn" class="libbtn" title="Knižnica – kliknutím premenujete"><span class="libicon" data-i="library"></span><span id="libName">—</span></button>
+      <label class="fld fld-seq"><span>Sekvencia</span><select id="seqSel"></select></label>
+      <label class="fld fld-day"><span>Výrobný deň</span><select id="daySel"></select></label>
+      <button id="btnRename" class="small" title="Premenovať knižnicu, sekvenciu, deň · zmeniť dátum · vymazať" data-i="pencil"></button>
+    </div>
   </div>
   <div class="toolbar">
     <button id="btnAi" class="icon-only-narrow" data-i="wave" title="Zobraziť / skryť panel Živý prepis – beta verzia">Živý prepis <span class="beta">BETA</span></button>
@@ -209,6 +212,7 @@
     <div class="set-pages">
       <section class="set-page" data-page="gen">
         <label class="set-field"><span>Jazyk aplikácie</span><select id="setLang"><option value="sk">Slovenčina</option><option value="en">English</option><option value="hu">Magyar</option><option value="pl">Polski</option><option value="de">Deutsch</option><option value="cs">Čeština</option></select></label>
+        <label class="set-field"><span>Vzhľad</span><select id="setTheme"><option value="auto">Automaticky (podľa systému)</option><option value="light">Svetlý</option><option value="dark">Tmavý</option></select></label>
         <label class="set-check"><input type="checkbox" id="setCompact"><span>Kompaktné zobrazenie timecodu</span></label>
         <label class="set-check"><input type="checkbox" id="setTwTop"><span>Samostatné okno prepisu vždy navrchu</span></label>
         <div class="set-row"><button id="setUpd" class="small" data-i="download">Skontrolovať aktualizácie</button><span id="setVer" class="hint"></span></div>

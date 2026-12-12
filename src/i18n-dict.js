@@ -4,6 +4,11 @@
 (function (root) {
   'use strict';
   const DICT = {
+  "Vzhľad": "Appearance",
+  "Automaticky (podľa systému)": "Automatic (follow system)",
+  "Svetlý": "Light",
+  "Tmavý": "Dark",
+
     // ---- main window ----
     'Knižnica – kliknutím premenujete': 'Library – click to rename',
     'Sekvencia': 'Sequence',

@@ -7,9 +7,10 @@
 <meta name="mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
 <meta name="apple-mobile-web-app-title" content="TC Logger">
-<meta name="theme-color" content="#111317">
+<meta name="theme-color" content="#111317" media="(prefers-color-scheme: dark)"><meta name="theme-color" content="#f5f6f8" media="(prefers-color-scheme: light)">
 <link rel="apple-touch-icon" href="/m/icon.png">
 <link rel="manifest" href="/m/manifest.json">
+<script>try{var t=localStorage.getItem("tcl_theme");if(t==="light"||t==="dark")document.documentElement.setAttribute("data-theme",t)}catch(e){}</script>
 <link rel="stylesheet" href="/m/style.css">
 <title>TC Logger</title>
 </head>
@@ -61,6 +62,7 @@
     <div class="sheet-head"><b data-i="gear">Nastavenia</b></div>
     <label class="pl">Vaše meno (uvidia ho ostatní pri vašich zápisoch)<input id="setName" maxlength="30" autocomplete="name"></label>
     <label class="pl">Jazyk<select id="setLang"><option value="sk">Slovenčina</option><option value="en">English</option><option value="hu">Magyar</option><option value="pl">Polski</option><option value="de">Deutsch</option><option value="cs">Čeština</option></select></label>
+    <label class="pl">Vzhľad<select id="setTheme"><option value="auto">Automaticky (podľa systému)</option><option value="light">Svetlý</option><option value="dark">Tmavý</option></select></label>
     <label class="pl">Tlačidlo klapky<select id="setSlate"><option value="slate">Digitálna klapka – so SYNC (pípne 3× a blikne)</option><option value="log">Hneď zapísať KLAPKA do logu</option></select></label>
     <div class="sheet-btns"><button id="setCancel">Zrušiť</button><button id="setSave" class="primary">Uložiť</button></div>
   </div>

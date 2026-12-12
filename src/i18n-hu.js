@@ -2,6 +2,11 @@
 (function (root) {
   const api = root.I18N_DICT || require("./i18n-dict");
   api.add("hu", {
+  "Vzhľad": "Megjelenés",
+  "Automaticky (podľa systému)": "Automatikus (rendszer szerint)",
+  "Svetlý": "Világos",
+  "Tmavý": "Sötét",
+
  "Knižnica – kliknutím premenujete": "Könyvtár – kattintson az átnevezéshez",
  "Sekvencia": "Sorozat",
  "Výrobný deň": "Forgatási nap",

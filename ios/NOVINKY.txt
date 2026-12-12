@@ -1,1 +1,1 @@
-• Nová horná lišta: sekvencia nad dňom a tri ikony (knižnica, export, nastavenia) namiesto veľkého menu „…“; zriedkavé veci (pripojenia, TC z kamery, scenár, O aplikácii) sú v Nastaveniach
+• Svetlý / tmavý režim s automatickým prepínaním podľa systému (Nastavenia › Vzhľad)

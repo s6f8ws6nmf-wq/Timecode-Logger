@@ -133,6 +133,7 @@ const T = (s) => (window.I18N ? I18N.t(s) : s);
 function openSettings() {
   $('setName').value = myName || '';
   $('setLang').value = (window.I18N && I18N.lang) || 'sk';
+  $('setTheme').value = store.get('tcl_theme', 'auto');
   if (window.Slate) $('setSlate').value = Slate.mode();
   $('setSheet').classList.remove('hidden');
 }
@@ -140,6 +141,7 @@ $('setCancel').addEventListener('click', () => $('setSheet').classList.add('hidd
 $('setSave').addEventListener('click', () => {
   myName = $('setName').value.trim().slice(0, 30); store.set('tcl_name', myName);
   if (window.I18N) I18N.setLang($('setLang').value);
+  { const t = $('setTheme').value; store.set('tcl_theme', t); if (t === 'light' || t === 'dark') document.documentElement.setAttribute('data-theme', t); else document.documentElement.removeAttribute('data-theme'); }
   if (window.Slate) Slate.setMode($('setSlate').value);
   $('setSheet').classList.add('hidden'); renderWho(); renderList(); renderNames(); updateConn();
 });

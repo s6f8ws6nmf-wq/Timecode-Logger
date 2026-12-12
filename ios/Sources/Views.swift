@@ -16,7 +16,7 @@ struct TCLoggerApp: App {
             }
             .id(store.lang)            // rebuild all texts when the language changes
             .environmentObject(store)
-            .preferredColorScheme(.dark)
+            .themed()
         }
         .onChange(of: phase) { p in if p == .active { store.appBecameActive() } }
     }
@@ -25,13 +25,31 @@ struct TCLoggerApp: App {
 // MARK: - Colours
 
 extension Color {
-    static let tcGreen = Color(red: 0.24, green: 1.0, blue: 0.54)
+    /// colour that follows the light / dark appearance (Nastavenia › Vzhľad: automaticky / svetlý / tmavý)
+    static func dyn(light: (Double, Double, Double), dark: (Double, Double, Double)) -> Color {
+        Color(UIColor { t in
+            let c = t.userInterfaceStyle == .dark ? dark : light
+            return UIColor(red: c.0, green: c.1, blue: c.2, alpha: 1)
+        })
+    }
+    static let tcBright = Color(red: 0.24, green: 1.0, blue: 0.54)                 // on black displays (always bright)
+    static let tcGreen = dyn(light: (0.04, 0.56, 0.29), dark: (0.24, 1.0, 0.54))    // as text on the background
     static let rec = Color(red: 1.0, green: 0.23, blue: 0.19)
-    static let panel = Color(red: 0.10, green: 0.11, blue: 0.14)
-    static let panel2 = Color(red: 0.16, green: 0.19, blue: 0.25)
-    static let tag = Color(red: 1.0, green: 0.84, blue: 0.04)
-    static let bg = Color(red: 0.07, green: 0.075, blue: 0.09)
+    static let panel = dyn(light: (1, 1, 1), dark: (0.10, 0.11, 0.14))
+    static let panel2 = dyn(light: (0.89, 0.91, 0.94), dark: (0.16, 0.19, 0.25))
+    static let tagFill = Color(red: 1.0, green: 0.84, blue: 0.04)                   // yellow fill (selected label, slate border)
+    static let tag = dyn(light: (0.60, 0.40, 0.0), dark: (1.0, 0.84, 0.04))         // as text on the background
+    static let bg = dyn(light: (0.96, 0.965, 0.973), dark: (0.07, 0.075, 0.09))
 }
+
+/// Applies the chosen appearance (auto = follow the system)
+struct ThemedModifier: ViewModifier {
+    @AppStorage("tcl.theme") private var theme = "auto"
+    func body(content: Content) -> some View {
+        content.preferredColorScheme(theme == "light" ? .light : theme == "dark" ? .dark : nil)
+    }
+}
+extension View { func themed() -> some View { modifier(ThemedModifier()) } }
 
 // MARK: - Pairing
 
@@ -97,7 +115,7 @@ struct ScannerSheet: View {
                     Text(LK("Povoľte fotoaparát v Nastaveniach → TC Logger.")).padding()
                 } else {
                     QRScanner(onCode: onCode).ignoresSafeArea()
-                    RoundedRectangle(cornerRadius: 20).stroke(Color.tcGreen, lineWidth: 3).frame(width: 250, height: 250)
+                    RoundedRectangle(cornerRadius: 20).stroke(Color.tcBright, lineWidth: 3).frame(width: 250, height: 250)
                 }
             }
             .navigationTitle(LK("Naskenujte QR z Macu")).navigationBarTitleDisplayMode(.inline)
@@ -230,7 +248,7 @@ struct MainView: View {
         .fullScreenCover(isPresented: $showCamTC) { CameraTCView().environmentObject(store) }
         .sheet(isPresented: $showSlateSetup) { SlateSetupView { showSlateRun = true }.environmentObject(store) }
         .sheet(item: $slateLogged) { l in SlateSetupView(logged: l).environmentObject(store) }
-        .fullScreenCover(isPresented: $showSlateRun) { SlateRunView().environmentObject(store) }
+        .fullScreenCover(isPresented: $showSlateRun) { SlateRunView().environmentObject(store).preferredColorScheme(.dark) }
         .sheet(item: $shareURL) { item in ShareSheet(items: [item.url]) }
         .alert(LK("Nastaviť TC"), isPresented: $askSetTc) {
             TextField("HH:MM:SS:FF", text: $setTcText).keyboardType(.numbersAndPunctuation)
@@ -292,7 +310,7 @@ struct MainView: View {
                                 .font(.system(size: 16, weight: .semibold)).lineLimit(1)
                         }
                         Image(systemName: "chevron.down").font(.caption2.bold()).foregroundColor(.secondary)
-                    }.foregroundColor(.white)
+                    }.foregroundColor(.primary)
                 }
                 Spacer(minLength: 4)
                 iconButton("books.vertical", label: L("Knižnica (sekvencie a dni)…")) { showProjects = true }
@@ -325,11 +343,11 @@ struct MainView: View {
     }
 
     private func iconShape(_ name: String) -> some View {
-        Image(systemName: name).font(.system(size: 15, weight: .medium)).foregroundColor(.white)
+        Image(systemName: name).font(.system(size: 15, weight: .medium)).foregroundColor(.primary)
             .frame(width: 36, height: 36)
             .background(Color.panel)
             .clipShape(RoundedRectangle(cornerRadius: 10))
-            .overlay(RoundedRectangle(cornerRadius: 10).stroke(Color.white.opacity(0.1)))
+            .overlay(RoundedRectangle(cornerRadius: 10).stroke(Color.primary.opacity(0.12)))
     }
     private func iconButton(_ name: String, label: String, action: @escaping () -> Void) -> some View {
         Button(action: action) { iconShape(name) }.accessibilityLabel(label)
@@ -362,7 +380,7 @@ struct MainView: View {
             .background((on ? Color.green : Color.gray).opacity(0.18))
             .foregroundColor(on ? .green : .gray)
             .clipShape(Capsule())
-            .overlay(Capsule().stroke(Color.white.opacity(0.08)))
+            .overlay(Capsule().stroke(Color.primary.opacity(0.1)))
     }
 
     // quick buttons: tap = log with the label; hold and drag = change the order (sent to the Mac → everywhere)
@@ -417,8 +435,8 @@ struct MainView: View {
                 Text(TC.string(store.currentFrames()))
                     .font(.system(size: 40, weight: .bold, design: .monospaced))
                     .minimumScaleFactor(0.4).lineLimit(1)
-                    .foregroundColor(.tcGreen)
-                    .shadow(color: .tcGreen.opacity(0.35), radius: 10)
+                    .foregroundColor(.tcBright)
+                    .shadow(color: .tcBright.opacity(0.35), radius: 10)
             }
         }
         .padding(.vertical, 8).padding(.horizontal, 10)
@@ -480,7 +498,7 @@ struct Row: View {
         .padding(.horizontal, 12).padding(.vertical, 9)
         .background(e.isSlate ? Color.tag.opacity(0.16) : Color.panel)
         .clipShape(RoundedRectangle(cornerRadius: 12))
-        .overlay(RoundedRectangle(cornerRadius: 12).stroke(e.isSlate ? Color.tag : .clear, lineWidth: 2))
+        .overlay(RoundedRectangle(cornerRadius: 12).stroke(e.isSlate ? Color.tagFill : .clear, lineWidth: 2))
         .overlay(RoundedRectangle(cornerRadius: 12).stroke(e.delivery == "pending" ? Color.orange : .clear, style: StrokeStyle(lineWidth: 1, dash: [4])))
     }
     private var status: (String, String)? {
@@ -495,9 +513,10 @@ struct Row: View {
 
 struct BigButton: ButtonStyle {
     var color: Color
+    var textColor: Color = .white
     func makeBody(configuration: Configuration) -> some View {
         configuration.label
-            .foregroundColor(.white)
+            .foregroundColor(textColor)
             .background(color.brightness(configuration.isPressed ? 0.15 : 0))
             .clipShape(RoundedRectangle(cornerRadius: 14))
             .scaleEffect(configuration.isPressed ? 0.97 : 1)
@@ -526,7 +545,7 @@ struct EditSheet: View {
                 VStack(spacing: 6) {
                     TextField(LK("HH:MM:SS:FF"), text: $tcText)
                         .font(.system(size: 30, weight: .bold, design: .monospaced))
-                        .foregroundColor(TC.parse(tcText) == nil ? .rec : .tcGreen)
+                        .foregroundColor(TC.parse(tcText) == nil ? .rec : .tcBright)
                         .multilineTextAlignment(.center)
                         .keyboardType(.numbersAndPunctuation)
                         .autocorrectionDisabled()
@@ -537,7 +556,7 @@ struct EditSheet: View {
                         ForEach(EditSheet.nudges, id: \.title) { item in
                             Button(item.title) { nudge(item) }
                                 .font(.subheadline.bold()).frame(maxWidth: .infinity, minHeight: 36)
-                                .background(Color.panel2).foregroundColor(.white)
+                                .background(Color.panel2).foregroundColor(.primary)
                                 .clipShape(RoundedRectangle(cornerRadius: 9))
                         }
                     }
@@ -545,7 +564,7 @@ struct EditSheet: View {
                         ForEach(EditSheet.nudges2, id: \.title) { item in
                             Button(item.title) { nudge(item) }
                                 .font(.subheadline.bold()).frame(maxWidth: .infinity, minHeight: 32)
-                                .background(Color.panel2.opacity(0.7)).foregroundColor(.white)
+                                .background(Color.panel2.opacity(0.7)).foregroundColor(.primary)
                                 .clipShape(RoundedRectangle(cornerRadius: 9))
                         }
                     }
@@ -556,8 +575,8 @@ struct EditSheet: View {
                             Button(l.isEmpty ? L("bez štítka") : l) { label = l }
                                 .font(.subheadline.bold())
                                 .padding(.horizontal, 12).padding(.vertical, 8)
-                                .background(label == l ? Color.tag : Color.panel2)
-                                .foregroundColor(label == l ? .black : .white)
+                                .background(label == l ? Color.tagFill : Color.panel2)
+                                .foregroundColor(label == l ? .black : .primary)
                                 .clipShape(RoundedRectangle(cornerRadius: 10))
                         }
                     }
@@ -566,7 +585,7 @@ struct EditSheet: View {
                     .lineLimit(3...8)
                     .font(.title3)
                     .padding(12)
-                    .background(Color.black.opacity(0.4))
+                    .background(Color.primary.opacity(0.06))
                     .clipShape(RoundedRectangle(cornerRadius: 12))
                     .focused($focused)
                     .submitLabel(.done)
@@ -644,7 +663,7 @@ struct ConnectionsView: View {
                         } label: {
                             HStack {
                                 VStack(alignment: .leading, spacing: 3) {
-                                    Text(c.project.isEmpty ? c.name : c.project).font(.body.bold()).foregroundColor(.white)
+                                    Text(c.project.isEmpty ? c.name : c.project).font(.body.bold()).foregroundColor(.primary)
                                     Label(L(c.isLink ? "odkaz · funguje odkiaľkoľvek" : "Mac · Wi‑Fi aj internet"), systemImage: c.isLink ? "globe" : "laptopcomputer").font(.caption).foregroundColor(.secondary)
                                 }
                                 Spacer()
@@ -663,7 +682,7 @@ struct ConnectionsView: View {
             .toolbar { ToolbarItem(placement: .confirmationAction) { Button(LK("Hotovo")) { dismiss() } } }
             .sheet(isPresented: $adding) { PairView(onDone: { adding = false; dismiss() }).environmentObject(store) }
         }
-        .preferredColorScheme(.dark)
+        .themed()
     }
 }
 
@@ -675,6 +694,7 @@ struct SettingsView: View {
     @Environment(\.dismiss) private var dismiss
     @State private var name = ""
     @State private var lang = "sk"
+    @AppStorage("tcl.theme") private var theme = "auto"
     @State private var slateMode = SlateSettings.load().mode ?? "slate"
     @State private var fps = "25"
     @State private var fpsError: String?
@@ -694,6 +714,11 @@ struct SettingsView: View {
                         Text("Polski").tag("pl")
                         Text("Deutsch").tag("de")
                         Text("Čeština").tag("cs")
+                    }
+                    Picker(LK("Vzhľad"), selection: $theme) {
+                        Text(LK("Automaticky (podľa systému)")).tag("auto")
+                        Text(LK("Svetlý")).tag("light")
+                        Text(LK("Tmavý")).tag("dark")
                     }
                     Toggle(LK("Obrazovka nezhasína"), isOn: $store.keepAwake)
                 }
@@ -744,7 +769,7 @@ struct SettingsView: View {
             }
             .onAppear { name = store.myName; lang = store.lang; fps = store.fpsId.isEmpty ? "25" : store.fpsId }
         }
-        .preferredColorScheme(.dark)
+        .themed()
     }
 
     private func save() async {
@@ -800,7 +825,7 @@ struct QuickButton: View {
             Text(label).font(.system(size: 14, weight: .bold)).lineLimit(1).minimumScaleFactor(0.6)
                 .frame(maxWidth: .infinity, minHeight: 38)
         }
-        .buttonStyle(BigButton(color: .panel2))
+        .buttonStyle(BigButton(color: .panel2, textColor: .primary))
         .opacity(dimmed ? 0.35 : 1)
     }
 }

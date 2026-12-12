@@ -117,6 +117,23 @@ h3 > svg.ico, h4 > svg.ico{width:1em;height:1em;margin-right:.35em}
 .top .beta{order:2}
 .top .grow{order:3}
 .top > button:not(.log){order:4}
+/* ===== Svetlý režim: automaticky podľa systému, alebo vynútene cez <html data-theme="light|dark"> ===== */
+@media (prefers-color-scheme:light){
+:root:not([data-theme="dark"]){--bg:#f5f6f8;--panel:#ffffff;--panel2:#eef0f4;--line:#d5d9e1;--text:#0f172a;--muted:#5d6a7e;--tc:#0a8f4a;--tag:#9a6700;--blue:#0a6fd8;--ai:#8a35c9;--green:#15803d;color-scheme:light}
+:root:not([data-theme="dark"]) .tc{color:#3dff8a}
+:root:not([data-theme="dark"]) button.on{color:#0a6fd8}
+:root:not([data-theme="dark"]) .side h4,:root:not([data-theme="dark"]) .sug .k{color:#8a35c9}
+:root:not([data-theme="dark"]) .conn{background:#eef0f4}
+:root:not([data-theme="dark"]) .csteps li.warn .i{color:#9a6700}
+:root:not([data-theme="dark"]) .dot{background:#9aa3b2}
+}
+:root[data-theme="light"]{--bg:#f5f6f8;--panel:#ffffff;--panel2:#eef0f4;--line:#d5d9e1;--text:#0f172a;--muted:#5d6a7e;--tc:#0a8f4a;--tag:#9a6700;--blue:#0a6fd8;--ai:#8a35c9;--green:#15803d;color-scheme:light}
+:root[data-theme="light"] .tc{color:#3dff8a}
+:root[data-theme="light"] button.on{color:#0a6fd8}
+:root[data-theme="light"] .side h4,:root[data-theme="light"] .sug .k{color:#8a35c9}
+:root[data-theme="light"] .conn{background:#eef0f4}
+:root[data-theme="light"] .csteps li.warn .i{color:#9a6700}
+:root[data-theme="light"] .dot{background:#9aa3b2}
 </style>
 </head>
 <body>

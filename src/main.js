@@ -1,4 +1,4 @@
-const { app, BrowserWindow, ipcMain, dialog, Menu, shell, net, systemPreferences, screen } = require('electron');
+const { app, BrowserWindow, ipcMain, dialog, Menu, shell, net, systemPreferences, screen, nativeTheme } = require('electron');
 const path = require('path');
 const fs = require('fs');
 const crypto = require('crypto');
@@ -56,6 +56,14 @@ function setAboutPanel() {   // menu Timecode Logger › O aplikácii
     website: 'mailto:info@creativision.sk'
   });
 }
+const THEMES = ['auto', 'light', 'dark'];
+const themeOf = () => (THEMES.includes(prefs.theme) ? prefs.theme : 'auto');
+function applyTheme() { nativeTheme.themeSource = themeOf() === 'auto' ? 'system' : themeOf(); }
+ipcMain.on('get-theme', (e) => { e.returnValue = themeOf(); });
+ipcMain.handle('set-theme', (_e, t) => {
+  prefs.theme = THEMES.includes(t) ? t : 'auto'; savePrefs(); applyTheme();
+  return themeOf();
+});
 ipcMain.on('get-lang', (e) => { e.returnValue = L(); });
 ipcMain.handle('set-lang', (_e, l) => {
   prefs.lang = I18N.valid(l); savePrefs();
@@ -207,7 +215,7 @@ function createWindow() {
     minWidth: 560,
     minHeight: 480,
     title: 'Timecode Logger',
-    backgroundColor: '#111317',
+    backgroundColor: nativeTheme.shouldUseDarkColors ? '#111317' : '#f5f6f8',
     webPreferences: {
       preload: path.join(__dirname, 'preload.js'),
       contextIsolation: true,
@@ -850,7 +858,7 @@ function openTranscriptWindow() {
   const b = c.bounds || {};
   tw = new BrowserWindow({
     x: b.x, y: b.y, width: b.width || 820, height: b.height || 820, minWidth: 420, minHeight: 380,
-    title: 'Živý prepis – Timecode Logger', backgroundColor: '#0d0f13',
+    title: 'Živý prepis – Timecode Logger', backgroundColor: nativeTheme.shouldUseDarkColors ? '#0d0f13' : '#f5f6f8',
     alwaysOnTop: c.onTop !== false,
     webPreferences: { preload: path.join(__dirname, 'preload.js'), contextIsolation: true, nodeIntegration: false }
   });
@@ -1126,6 +1134,7 @@ async function saveDiagnostics() {
 }
 
 app.whenReady().then(async () => {
+  applyTheme();
   setAboutPanel();
   log.info('app', `štart ${app.getVersion()} · macOS ${process.getSystemVersion ? process.getSystemVersion() : os.release()} · ${process.arch} · ${os.cpus()[0] ? os.cpus()[0].model : ''}`);
   app.setName('Timecode Logger');
