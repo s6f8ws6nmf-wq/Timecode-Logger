@@ -1201,27 +1201,28 @@ const GH_RE = /^https:\/\/(?:raw\.githubusercontent\.com|media\.githubuserconten
 const GH_REL = /^https:\/\/github\.com\/([^/]+)\/([^/]+)\/releases\/(?:latest\/download|download\/([^/]+))\/([^?#]+)/;
 // token entered in Settings (encrypted by ai.js) wins over the built-in one – the built-in token can expire
 const ghToken = () => { try { const t = prefs.ghToken && ai ? ai.open(prefs.ghToken) : ''; return t || GH_TOKEN_BUILTIN; } catch (_) { return GH_TOKEN_BUILTIN; } };
-const ghHeaders = (accept) => ({ Authorization: 'Bearer ' + ghToken(), Accept: accept || 'application/vnd.github+json', 'User-Agent': 'TimecodeLogger' });
+// repositories are public: every call goes first WITHOUT Authorization (an expired token makes GitHub answer 401 even for public repos), the token is only the fallback
+const ghHeaders = (accept, auth) => Object.assign({ Accept: accept || 'application/vnd.github+json', 'User-Agent': 'TimecodeLogger' }, auth ? { Authorization: 'Bearer ' + ghToken() } : {});
 ipcMain.handle('gh-token-get', () => ({ custom: !!prefs.ghToken }));
 ipcMain.handle('gh-token-set', (_e, t) => { t = String(t || '').trim(); if (t) prefs.ghToken = ai.seal(t); else delete prefs.ghToken; savePrefs(); return { custom: !!prefs.ghToken }; });
 async function ghApi(pathname) {
-  const r = await net.fetch('https://api.github.com' + pathname, { headers: ghHeaders(), cache: 'no-store' });
+  let r = await net.fetch('https://api.github.com' + pathname, { headers: ghHeaders(), cache: 'no-store' });
+  if (!r.ok && ghToken()) r = await net.fetch('https://api.github.com' + pathname, { headers: ghHeaders('', true), cache: 'no-store' });
   if (!r.ok) throw new Error('GitHub HTTP ' + r.status);
   return r.json();
 }
 // a release asset → its short-lived signed download URL (the API answers with a redirect; it needs no token)
-function ghAssetUrl(apiUrl) {
+function ghAssetUrl(apiUrl, auth) {
   return new Promise((resolve, reject) => {
     const req = net.request({ url: apiUrl, redirect: 'manual' });
-    for (const [k, v] of Object.entries(ghHeaders('application/octet-stream'))) req.setHeader(k, v);
+    for (const [k, v] of Object.entries(ghHeaders('application/octet-stream', auth))) req.setHeader(k, v);
     req.on('redirect', (_code, _method, url) => { resolve(url); try { req.abort(); } catch (_) {} });
     req.on('response', (res) => reject(new Error('GitHub HTTP ' + res.statusCode)));
     req.on('error', reject);
     req.end();
-  });
+  }).catch((err) => { if (!auth && ghToken()) return ghAssetUrl(apiUrl, true); throw err; });
 }
 async function ghUrl(url) {        // → a URL that downloads without further auth (or the original one)
-  if (!ghToken()) return url;
   let m = GH_REL.exec(String(url));
   if (m) {
     const rel = await ghApi(`/repos/${m[1]}/${m[2]}/releases/${m[3] ? 'tags/' + m[3] : 'latest'}`);
