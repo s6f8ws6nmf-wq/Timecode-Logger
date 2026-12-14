@@ -1,8 +1,8 @@
 {
-  "version": "2.0.28",
-  "notes": "• Oprava: vlajočko a značka štábu sa pri ukladaní už nestrácajú; iPhone: vlajočko a prepínač štábu",
+  "version": "2.0.29",
+  "notes": "• Tlačidlo Nastavenia má ikonu troch posuvníkov",
   "zip": {
-    "x64": "https://github.com/s6f8ws6nmf-wq/Timecode-Logger/releases/download/v2.0.28/Timecode-Logger-Intel.zip",
-    "arm64": "https://github.com/s6f8ws6nmf-wq/Timecode-Logger/releases/download/v2.0.28/Timecode-Logger-AppleSilicon.zip"
+    "x64": "https://github.com/s6f8ws6nmf-wq/Timecode-Logger/releases/download/v2.0.29/Timecode-Logger-Intel.zip",
+    "arm64": "https://github.com/s6f8ws6nmf-wq/Timecode-Logger/releases/download/v2.0.29/Timecode-Logger-AppleSilicon.zip"
   }
 }

@@ -349,8 +349,8 @@ struct MainView: View {
             .clipShape(RoundedRectangle(cornerRadius: 10))
             .overlay(RoundedRectangle(cornerRadius: 10).stroke(Color.primary.opacity(0.12)))
     }
-    /// ikona prepínačov (ako ovládacie centrum); `switch.2` je až od iOS 17
-    private static var settingsSymbol: String { if #available(iOS 17.0, *) { return "switch.2" } else { return "slider.horizontal.3" } }
+    /// ikona Nastavení – tri posuvníky (ako v paneli Živý prepis na Macu)
+    private static var settingsSymbol: String { "slider.horizontal.3" }
     private func iconButton(_ name: String, label: String, action: @escaping () -> Void) -> some View {
         Button(action: action) { iconShape(name) }.accessibilityLabel(label)
     }

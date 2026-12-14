@@ -127,7 +127,7 @@ function askName(force) {
   if (n !== null) { myName = n.trim().slice(0, 30); store.set('tcl_name', myName); renderWho(); }
   return myName;
 }
-function renderWho() { $('who').innerHTML = ico('toggles'); $('who').title = (myName ? myName + ' · ' : '') + T('Nastavenia'); }
+function renderWho() { $('who').innerHTML = ico('sliders'); $('who').title = (myName ? myName + ' · ' : '') + T('Nastavenia'); }
 const T = (s) => (window.I18N ? I18N.t(s) : s);
 // settings: name + language
 function openSettings() {
