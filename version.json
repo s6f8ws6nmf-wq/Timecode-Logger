@@ -1,8 +1,8 @@
 {
-  "version": "2.0.26",
-  "notes": "• Log: stĺpec Poznámka vždy vyplní voľné miesto (aj keď skryjete Štítok); vlajka a ✕ vedľa seba",
+  "version": "2.0.27",
+  "notes": "• Poznámka v logu sa zalamuje a vypĺňa celú šírku; tlačidlá panela scény späť malé a bez lámania",
   "zip": {
-    "x64": "https://github.com/s6f8ws6nmf-wq/Timecode-Logger/releases/download/v2.0.26/Timecode-Logger-Intel.zip",
-    "arm64": "https://github.com/s6f8ws6nmf-wq/Timecode-Logger/releases/download/v2.0.26/Timecode-Logger-AppleSilicon.zip"
+    "x64": "https://github.com/s6f8ws6nmf-wq/Timecode-Logger/releases/download/v2.0.27/Timecode-Logger-Intel.zip",
+    "arm64": "https://github.com/s6f8ws6nmf-wq/Timecode-Logger/releases/download/v2.0.27/Timecode-Logger-AppleSilicon.zip"
   }
 }

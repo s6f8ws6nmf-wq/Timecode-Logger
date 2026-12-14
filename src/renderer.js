@@ -226,13 +226,13 @@ function exportBase() {
 function render(newId) {
   const a = document.activeElement;
   let keep = null;
-  if (a && a.tagName === 'INPUT') {
+  if (a && (a.tagName === 'INPUT' || a.tagName === 'TEXTAREA')) {
     const tr = a.closest('tr[data-id]');
     if (tr) keep = { id: tr.dataset.id, cls: a.className.split(' ')[0], value: a.value, s: a.selectionStart, e: a.selectionEnd };
   }
   renderTable(newId);
   if (keep) {
-    const el = document.querySelector(`tr[data-id="${keep.id}"] input.${keep.cls}`);
+    const el = document.querySelector(`tr[data-id="${keep.id}"] .${keep.cls}`);
     if (el) {
       if (keep.cls === 'tcin') el.value = keep.value;   // note/label are saved on every keystroke – data is current
       el.focus();
@@ -282,13 +282,13 @@ function renderTable(newId) {
     tdLab.appendChild(labIn);
 
     const tdNote = document.createElement('td'); tdNote.className = 'c-note';
-    const noteIn = document.createElement('input');
+    const noteIn = document.createElement('textarea'); noteIn.rows = 1; noteIn.spellcheck = true;
     noteIn.className = 'note'; noteIn.value = e.note; noteIn.placeholder = 'Poznámka…';
-    noteIn.addEventListener('input', () => { e.note = noteIn.value; setDirty(true); });
+    noteIn.addEventListener('input', () => { e.note = noteIn.value.replace(/\n/g, ' '); setDirty(true); fitNote(noteIn); });
     noteIn.addEventListener('keydown', (ev) => {
       if (ev.key === 'Enter' || ev.key === 'Escape') noteIn.blur();
     });
-    tdNote.appendChild(noteIn);
+    tdNote.appendChild(noteIn); noteIn._fit = true;
 
     const tdAct = document.createElement('td'); tdAct.className = 'c-act';
     const del = document.createElement('button');
@@ -311,6 +311,7 @@ function renderTable(newId) {
     tr.append(tdN, tdTc, tdLab, tdNote, tdAct);
     tbody.appendChild(tr);
   });
+  fitNotes();
   $('empty').style.display = entries.length ? 'none' : 'block';
   $('addZone').style.display = entries.length ? 'block' : 'none';
   $('count').textContent = `${entries.length} ${entries.length === 1 ? 'záznam' : (entries.length >= 2 && entries.length <= 4 ? 'záznamy' : 'záznamov')}`;
@@ -332,7 +333,7 @@ function logTc(label, srcBtn, fromOtherWindow) {
   const row = document.querySelector(`tr[data-id="${e.id}"]`);
   if (row) {
     row.scrollIntoView({ block: 'nearest' });
-    if (!fromOtherWindow) row.querySelector('input.note').focus();
+    if (!fromOtherWindow) row.querySelector('.note').focus();
   }
   status(`Zapísaný timecode ${tc}` + (label ? ` · ${label}` : ''));
 }
@@ -599,6 +600,9 @@ function setLibrary(data, path) {
 const COL_DEF = { w: { n: 48, tc: 150, lab: 130 }, vis: { n: true, tc: true, lab: true } };
 const COL_NAMES = { n: '#', tc: 'Timecode', lab: 'Štítok' };
 let colCfg = (() => { try { const c = JSON.parse(localStorage.getItem('tcCols') || '{}'); return { w: { ...COL_DEF.w, ...(c.w || {}) }, vis: { ...COL_DEF.vis, ...(c.vis || {}) } }; } catch (_) { return JSON.parse(JSON.stringify(COL_DEF)); } })();
+function fitNote(t) { if (!t) return; t.style.height = 'auto'; t.style.height = Math.max(26, t.scrollHeight) + 'px'; }
+function fitNotes() { document.querySelectorAll('#rows textarea.note').forEach(fitNote); }
+window.addEventListener('resize', () => requestAnimationFrame(fitNotes));
 function applyCols() {
   let css = 'table.log{table-layout:auto}table.log th.c-note,table.log td.c-note{width:100%}';   // Poznámka vyplní všetko voľné miesto
   for (const k of Object.keys(COL_DEF.w)) {
@@ -607,6 +611,7 @@ function applyCols() {
   let st = document.getElementById('colStyle');
   if (!st) { st = document.createElement('style'); st.id = 'colStyle'; document.head.appendChild(st); }
   st.textContent = css;
+  requestAnimationFrame(fitNotes);
   try { localStorage.setItem('tcCols', JSON.stringify(colCfg)); } catch (_) {}
 }
 function initColResize() {
@@ -2163,7 +2168,7 @@ function acceptSuggestion(s, edit) {
   insertEntry(e); s.state = 'accepted'; activeUid = e.uid;
   setDirty(true); render(e.id); renderSuggestions();
   const row = document.querySelector(`tr[data-id="${e.id}"]`);
-  if (row) { row.scrollIntoView({ block: 'nearest' }); if (edit) { const n = row.querySelector('input.note'); n.focus(); n.select(); } }
+  if (row) { row.scrollIntoView({ block: 'nearest' }); if (edit) { const n = row.querySelector('.note'); n.focus(); n.select(); } }
   status(`✨ Zapísaný návrh ${s.tc} – ${s.note}`);
 }
 function renderSuggestions() {

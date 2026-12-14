@@ -750,21 +750,6 @@ tr.scene-sep td{height:24px;background:#1d1f33;color:#a5a6fb;font-size:11px;font
 .projpop .libbtn{max-width:none}
 .projpop .fld select{max-width:none;min-width:150px}
 
-/* ===== Panel scény: väčšie tlačidlá (ľahko trafiteľné) ===== */
-.sp-head{gap:10px;padding:10px 12px}
-.sp-head .sc-row{flex-wrap:wrap;gap:8px;row-gap:8px}
-.sp-head .sc-lab{font-size:12px}
-.sp-head .sc-pos{font-size:14px;font-weight:600}
-.sp-head .sc-nav{min-height:36px;padding:6px 13px;font-size:14px;font-weight:600;border-radius:10px}
-.sp-head .sp-auto{padding:6px 13px;font-size:14px;gap:6px}
-.sp-head .sp-auto .ico{width:17px;height:17px}
-.sp-head .sc-crew{height:36px;max-width:none;font-size:14px;padding:0 10px;border-radius:10px}
-.sp-head .sp-hide{min-width:40px;padding:0 10px;font-size:20px}
-.sp-head .sc-row:last-child{flex-wrap:nowrap}
-.sp-head .sc-row:last-child .sc-nav{flex:none;min-width:46px;min-height:46px;padding:0;font-size:24px;font-weight:500}
-.sp-head .sc-sel{height:46px;font-size:15px;padding:0 14px;border-radius:10px}
-.sp-next,.sp-first{min-height:38px;font-size:14px;padding:8px 14px;border-radius:10px}
-
 /* ===== Stĺpce logu: výber a zmena šírky ===== */
 thead th{position:sticky}
 th .col-rs{position:absolute;top:0;right:0;width:8px;height:100%;cursor:col-resize;z-index:2}
@@ -895,3 +880,16 @@ button.icon-only svg.ico{font-size:15px;width:16px;height:16px;margin:0}
 .sc-crewseg button.on{background:var(--crew,#0a84ff);color:#1b1d24;border-color:var(--crew,#0a84ff)}
 .sc-crewseg button:not([style]).on{color:#fff}
 #rows tr.has-crew td.c-n{box-shadow:inset 5px 0 0 var(--crew)}
+
+/* Poznámka v logu: zalamuje sa a rastie na celú dĺžku textu */
+td textarea.note{display:block;width:100%;box-sizing:border-box;background:transparent;border:1px solid transparent;color:var(--text);font:inherit;padding:6px;border-radius:4px;resize:none;overflow:hidden;line-height:1.3;min-height:26px;vertical-align:middle}
+td textarea.note:hover{border-color:var(--line)}
+td textarea.note:focus{outline:none;border-color:#0a84ff;background:var(--bg)}
+#rows tr.flagged textarea.note{color:#ff453a;font-weight:700}
+#rows td{height:auto;min-height:38px}
+#rows td.c-note{padding-top:3px;padding-bottom:3px}
+/* Panel scény: malé tlačidlá, nič sa nelámerie pri úzkom paneli */
+.sp-head .sc-row{flex-wrap:nowrap;overflow:hidden}
+.sp-head .sc-nav,.sp-head .sc-lab,.sp-head .sc-pos,.sp-head .sp-auto{white-space:nowrap;flex:none}
+.sp-head .sc-sel{min-width:0}
+.sc-crewseg button{min-width:28px;height:26px;padding:0 8px;font-size:12px;border-radius:7px}
