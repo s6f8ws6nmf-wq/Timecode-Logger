@@ -13,6 +13,8 @@ struct SceneList: Decodable {
     var has: Bool?
     var scene: String?
     var scenes: [SceneItem]?
+    var crews: [String]?
+    var crew: String?
     var error: String?
 }
 
@@ -20,6 +22,9 @@ extension Store {
     func fetchScenes() async -> SceneList? {
         guard !isLocal, active != nil else { return nil }
         do { let r: SceneList = try await macAPI("GET", "/api/scenes"); return r } catch { return nil }
+    }
+    func chooseCrew(_ c: String) async -> Bool {
+        do { let r: ActionResult = try await macAPI("POST", "/api/scene", body: ["crew": c, "by": myName]); return r.ok } catch { return false }
     }
     func chooseScene(_ id: String) async -> Bool {
         do { let r: ActionResult = try await macAPI("POST", "/api/scene", body: ["scene": id, "by": myName]); return r.ok } catch { return false }
@@ -30,12 +35,28 @@ struct SceneBar: View {
     @EnvironmentObject var store: Store
     @State private var scenes: [SceneItem] = []
     @State private var current = ""
+    @State private var crews: [String] = []
+    @State private var crew = ""
     @State private var showPicker = false
 
     private var currentItem: SceneItem? { scenes.first { $0.id == current } }
 
     var body: some View {
-        Group {
+        VStack(spacing: 6) {
+            if !store.isLocal && !crews.isEmpty {
+                HStack(spacing: 6) {
+                    Text(LK("ŠTÁB")).font(.caption2.weight(.bold)).foregroundColor(.secondary)
+                    ForEach([""] + crews, id: \.self) { c in
+                        Button { pickCrew(c) } label: {
+                            Text(c.isEmpty ? L("Všetky") : c).font(.subheadline.weight(.bold)).frame(minWidth: 40).padding(.vertical, 6).padding(.horizontal, 10)
+                                .background(crew == c ? (c.isEmpty ? Color.blue : Color.crew(c)) : Color.panel2)
+                                .foregroundColor(crew == c ? (c.isEmpty ? .white : .black) : .primary)
+                                .clipShape(RoundedRectangle(cornerRadius: 9))
+                        }
+                    }
+                    Spacer()
+                }
+            }
             if !store.isLocal && !scenes.isEmpty {
                 Button { showPicker = true } label: {
                     HStack(spacing: 8) {
@@ -66,6 +87,13 @@ struct SceneBar: View {
         guard let r = await store.fetchScenes(), r.ok else { return }
         scenes = r.has == true ? (r.scenes ?? []) : []
         current = r.scene ?? ""
+        crews = r.has == true ? (r.crews ?? []) : []
+        crew = r.crew ?? ""
+    }
+
+    private func pickCrew(_ c: String) {
+        crew = c
+        Task { _ = await store.chooseCrew(c); await reload() }
     }
 
     private var picker: some View {

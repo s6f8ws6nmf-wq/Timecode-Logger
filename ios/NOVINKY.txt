@@ -1,1 +1,4 @@
-• Svetlý / tmavý režim s automatickým prepínaním podľa systému (Nastavenia › Vzhľad)
+• Vlajočko: zápis sa dá označiť vlajkou (úprava zápisu) – v PDF scenára je červený a zvýraznený
+• Delený štáb: prepínač štábu A/B nad logom, zápisy dostanú značku štábu
+• Nastavenia majú ikonu prepínačov
+• Oprava: vlajka a štáb sa už pri uložení na Macu nestratia

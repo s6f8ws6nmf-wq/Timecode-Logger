@@ -324,7 +324,7 @@ struct MainView: View {
                     Button(LK("Adobe Premiere Pro (XML)")) { share("premiere") }
                     Button(LK("DaVinci Resolve (EDL)")) { share("resolve") }
                 } label: { iconShape("square.and.arrow.up") }
-                iconButton("gearshape", label: L("Nastavenia (meno, jazyk)…")) { showSettings = true }
+                iconButton(Self.settingsSymbol, label: L("Nastavenia (meno, jazyk)…")) { showSettings = true }
             }
             HStack(spacing: 6) {
                 if store.isLocal {
@@ -349,6 +349,8 @@ struct MainView: View {
             .clipShape(RoundedRectangle(cornerRadius: 10))
             .overlay(RoundedRectangle(cornerRadius: 10).stroke(Color.primary.opacity(0.12)))
     }
+    /// ikona prepínačov (ako ovládacie centrum); `switch.2` je až od iOS 17
+    private static var settingsSymbol: String { if #available(iOS 17.0, *) { return "switch.2" } else { return "slider.horizontal.3" } }
     private func iconButton(_ name: String, label: String, action: @escaping () -> Void) -> some View {
         Button(action: action) { iconShape(name) }.accessibilityLabel(label)
     }
@@ -486,17 +488,19 @@ struct Row: View {
             HStack {
                 Text(e.tc).font(.system(size: 17, weight: .semibold, design: .monospaced)).foregroundColor(.tcGreen)
                 Image(systemName: "pencil").font(.caption).foregroundColor(.secondary)
+                if e.flag == true { Image(systemName: "flag.fill").font(.caption).foregroundColor(.red) }
+                if let c = e.crew, !c.isEmpty { Text(c).font(.caption.bold()).padding(.horizontal, 7).padding(.vertical, 1).background(Color.crew(c)).foregroundColor(.black).clipShape(Capsule()) }
                 Spacer()
                 if e.isSlate { Image(systemName: "movieclapper.fill").foregroundColor(.tag) }
                 Text(e.label).font(e.isSlate ? .headline.weight(.black) : .subheadline.bold()).foregroundColor(.tag)
             }
             Text(e.note.isEmpty ? L("ťuknite pre poznámku") : (e.isSlate ? e.note.uppercased() : e.note))
-                .font(e.isSlate ? .body.weight(.heavy) : .body).foregroundColor(e.note.isEmpty ? .secondary : .primary).italic(e.note.isEmpty)
+                .font(e.isSlate ? .body.weight(.heavy) : (e.flag == true ? .body.bold() : .body)).foregroundColor(e.note.isEmpty ? .secondary : (e.flag == true ? .red : .primary)).italic(e.note.isEmpty)
                 .frame(maxWidth: .infinity, alignment: .leading)
             if let s = status { Label(L(s.1), systemImage: s.0).font(.caption2).foregroundColor(e.delivery == "pending" ? .orange : .secondary) }
         }
         .padding(.horizontal, 12).padding(.vertical, 9)
-        .background(e.isSlate ? Color.tag.opacity(0.16) : Color.panel)
+        .background(e.isSlate ? Color.tag.opacity(0.16) : (e.flag == true ? Color.red.opacity(0.14) : Color.panel))
         .clipShape(RoundedRectangle(cornerRadius: 12))
         .overlay(RoundedRectangle(cornerRadius: 12).stroke(e.isSlate ? Color.tagFill : .clear, lineWidth: 2))
         .overlay(RoundedRectangle(cornerRadius: 12).stroke(e.delivery == "pending" ? Color.orange : .clear, style: StrokeStyle(lineWidth: 1, dash: [4])))
@@ -531,6 +535,7 @@ struct EditSheet: View {
     let target: EditTarget
     @State private var note = ""
     @State private var label = ""
+    @State private var flagOn = false
     @State private var tcText = ""
     @State private var loaded = false
     @State private var askDelete = false
@@ -581,6 +586,8 @@ struct EditSheet: View {
                         }
                     }
                 }
+                Toggle(isOn: $flagOn) { Label(LK("Vlajočko – červená poznámka v PDF"), systemImage: "flag.fill").foregroundColor(flagOn ? .red : .primary) }
+                    .tint(.red)
                 TextField(LK("Poznámka…"), text: $note, axis: .vertical)
                     .lineLimit(3...8)
                     .font(.title3)
@@ -609,7 +616,7 @@ struct EditSheet: View {
             }
         }
         .onAppear {
-            if !loaded, let e = store.entry(target.id) { note = e.note; label = e.label; tcText = e.tc; loaded = true }
+            if !loaded, let e = store.entry(target.id) { note = e.note; label = e.label; tcText = e.tc; flagOn = e.flag == true; loaded = true }
             DispatchQueue.main.asyncAfter(deadline: .now() + 0.35) { focused = true }
         }
     }
@@ -623,8 +630,8 @@ struct EditSheet: View {
         let n = note.trimmingCharacters(in: .whitespacesAndNewlines)
         guard let f = TC.parse(tcText) else { return }            // invalid timecode – stay open (field is red)
         let tc = TC.string(f)
-        if let e = store.entry(target.id), n != e.note || label != e.label || tc != e.tc {
-            store.edit(uid: target.id, note: n, label: label, tc: tc != e.tc ? tc : nil)
+        if let e = store.entry(target.id), n != e.note || label != e.label || tc != e.tc || flagOn != (e.flag == true) {
+            store.edit(uid: target.id, note: n, label: label, tc: tc != e.tc ? tc : nil, flag: flagOn != (e.flag == true) ? flagOn : nil)
         }
         dismiss()
     }
@@ -858,5 +865,18 @@ struct TCNudge {
          TCNudge(title: "+1 s", frames: TC.fps), TCNudge(title: "−1 s", frames: -TC.fps),
          TCNudge(title: "+1 min", frames: 60 * TC.fps), TCNudge(title: "−1 min", frames: -60 * TC.fps),
          TCNudge(title: "+1 h", frames: 3600 * TC.fps), TCNudge(title: "−1 h", frames: -3600 * TC.fps)]
+    }
+}
+
+
+extension Color {
+    /// farba štábu A–D (rovnaká ako v Rundown Companion)
+    static func crew(_ id: String) -> Color {
+        switch id {
+        case "A": return Color(red: 0.647, green: 0.831, blue: 0.890)
+        case "B": return Color(red: 0.976, green: 0.788, blue: 0.643)
+        case "C": return Color(red: 0.776, green: 0.886, blue: 0.690)
+        default: return Color(red: 0.890, green: 0.788, blue: 0.941)
+        }
     }
 }

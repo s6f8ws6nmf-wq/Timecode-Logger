@@ -16,6 +16,10 @@ struct Entry: Codable, Identifiable, Equatable {
     var delivery: String?
     /// phone side only: connection id + project name this entry belongs to
     var ctx: String?
+    /// Vlajočko – zápis je v PDF červený a zvýraznený
+    var flag: Bool?
+    /// štáb (pri deleni štábu)
+    var crew: String?
     var id: String { uid }
     var isSlate: Bool { ["KLAPKA", "SLATE"].contains(label.trimmingCharacters(in: .whitespaces).uppercased()) }
 }
@@ -28,6 +32,7 @@ struct Op: Codable, Equatable {
     var note: String?
     var by: String?
     var cid: String?          // connection the op belongs to (ignored by the Mac)
+    var flag: Bool?
 }
 
 struct MacState: Decodable {
@@ -376,24 +381,27 @@ final class Store: ObservableObject {
         return uid
     }
 
-    func edit(uid: String, note: String, label: String, tc: String? = nil) {
-        if isLocal { localEdit(uid: uid, note: note, label: label, tc: tc); return }
+    func edit(uid: String, note: String, label: String, tc: String? = nil, flag: Bool? = nil) {
+        if isLocal { localEdit(uid: uid, note: note, label: label, tc: tc, flag: flag); return }
         if let i = queue.firstIndex(where: { $0.type == "log" && $0.uid == uid }) {
             queue[i].note = note; queue[i].label = label          // not delivered yet → amend
+            if let f = flag { queue[i].flag = f }
             if let t = tc { queue[i].tc = t }
         } else {
             let prevTc = queue.last(where: { $0.type == "update" && $0.uid == uid })?.tc
             queue.removeAll { $0.type == "update" && $0.uid == uid }
-            queue.append(Op(type: "update", uid: uid, tc: tc ?? prevTc, label: label, note: note, by: myName, cid: activeId))
+            queue.append(Op(type: "update", uid: uid, tc: tc ?? prevTc, label: label, note: note, by: myName, cid: activeId, flag: flag))
         }
         if let i = myEntries.firstIndex(where: { $0.uid == uid }) {
             myEntries[i].note = note; myEntries[i].label = label; myEntries[i].delivery = "pending"
+            if let f = flag { myEntries[i].flag = f ? true : nil }
             if let t = tc { myEntries[i].tc = t }
         } else if let e = macEntries.first(where: { $0.uid == uid }) {
-            myEntries.append(Entry(uid: uid, tc: tc ?? e.tc, label: label, note: note, src: e.src, by: e.by, delivery: "pending", ctx: currentCtx))
+            myEntries.append(Entry(uid: uid, tc: tc ?? e.tc, label: label, note: note, src: e.src, by: e.by, delivery: "pending", ctx: currentCtx, flag: flag == true ? true : nil, crew: e.crew))
         }
         if let i = macEntries.firstIndex(where: { $0.uid == uid }) {
             macEntries[i].note = note; macEntries[i].label = label
+            if let f = flag { macEntries[i].flag = f ? true : nil }
             if let t = tc { macEntries[i].tc = t }
         }
         persistLocal()

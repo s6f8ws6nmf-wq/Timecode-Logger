@@ -13,7 +13,7 @@
 })(typeof self !== 'undefined' ? self : this, function () {
   const now = () => Date.now();
   const H = (a) => JSON.stringify(a);
-  const entryHash = (e) => H([e.tc, e.label || '', e.note || '', e.src || '', e.by || '', e.scene || '']);
+  const entryHash = (e) => H([e.tc, e.label || '', e.note || '', e.src || '', e.by || '', e.scene || '', e.flag ? 'F' : '', e.crew || '']);
 
   // Give `m` to everything that changed since the last call (cache = Map kept by the caller).
   // initOnly: just remember the current state (library opened) – nothing is stamped.
@@ -115,9 +115,11 @@
       if (x.src) e.src = str(x.src, 20);
       if (x.by) e.by = str(x.by, 40);
       if (x.scene) e.scene = str(x.scene, 64);          // Rundown Companion scene id
+      if (x.flag === true) e.flag = true;
+      if (typeof x.crew === 'string' && /^[A-D]$/.test(x.crew)) e.crew = x.crew;
       const i = d.entries.findIndex((y) => y.uid === x.uid);
       if (i < 0) { d.entries.push(e); touched.add(d.id); }
-      else if ((d.entries[i].m || 0) < m) { d.entries[i] = { ...d.entries[i], ...e }; touched.add(d.id); }
+      else if ((d.entries[i].m || 0) < m) { d.entries[i] = { ...d.entries[i], ...e }; if (x.flag === false || x.flag === undefined && false) delete d.entries[i].flag; touched.add(d.id); }
     }
     for (const q of lib.sequences) for (const d of q.days) if (touched.has(d.id)) d.entries.sort((a, b) => (a.tc < b.tc ? -1 : a.tc > b.tc ? 1 : 0));
     return touched;

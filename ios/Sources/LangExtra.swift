@@ -3,6 +3,9 @@ import Foundation
 let TR: [String: [String: String]] = [
   "hu": [
     "Vzhľad": "Megjelenés",
+    "Vlajočko – červená poznámka v PDF": "Zászló – piros megjegyzés a PDF-ben",
+    "ŠTÁB": "STÁB",
+    "Všetky": "Mind",
     "Automaticky (podľa systému)": "Automatikus (rendszer szerint)",
     "Svetlý": "Világos",
     "Tmavý": "Sötét",
@@ -281,6 +284,9 @@ let TR: [String: [String: String]] = [
   ],
   "pl": [
     "Vzhľad": "Wygląd",
+    "Vlajočko – červená poznámka v PDF": "Flaga – czerwona notatka w PDF",
+    "ŠTÁB": "EKIPA",
+    "Všetky": "Wszystkie",
     "Automaticky (podľa systému)": "Automatyczny (wg systemu)",
     "Svetlý": "Jasny",
     "Tmavý": "Ciemny",
@@ -559,6 +565,9 @@ let TR: [String: [String: String]] = [
   ],
   "de": [
     "Vzhľad": "Darstellung",
+    "Vlajočko – červená poznámka v PDF": "Markieren – rote Notiz im PDF",
+    "ŠTÁB": "TEAM",
+    "Všetky": "Alle",
     "Automaticky (podľa systému)": "Automatisch (nach System)",
     "Svetlý": "Hell",
     "Tmavý": "Dunkel",
@@ -836,6 +845,9 @@ let TR: [String: [String: String]] = [
   ],
   "cs": [
     "Vzhľad": "Vzhled",
+    "Vlajočko – červená poznámka v PDF": "Vlajka – červená poznámka v PDF",
+    "ŠTÁB": "ŠTÁB",
+    "Všetky": "Všechny",
     "Automaticky (podľa systému)": "Automaticky (podle systému)",
     "Svetlý": "Světlý",
     "Tmavý": "Tmavý",

@@ -135,6 +135,7 @@ function createPhoneServer({ tokenFile, onOps, onClients, library, onPairRequest
           tc: typeof o.tc === 'string' ? o.tc.slice(0, 11) : undefined,
           label: typeof o.label === 'string' ? o.label.slice(0, 40) : undefined,
           note: typeof o.note === 'string' ? o.note.slice(0, 2000) : undefined,
+          flag: typeof o.flag === 'boolean' ? o.flag : undefined,
           by: typeof o.by === 'string' ? o.by.slice(0, 40) : undefined
         }));
         onOps(clean);
@@ -177,7 +178,7 @@ function createPhoneServer({ tokenFile, onOps, onClients, library, onPairRequest
       if (p === '/api/scenes' && method === 'GET') return { code: 200, obj: await library.act('getScenes', { by: '' }, scope) };
       if (p === '/api/sync' && method === 'POST' && library.sync) return { code: 200, obj: await library.sync(b, scope) };
       if (p === '/api/iosupdate' && method === 'POST' && library.iosUpdate) return { code: 200, obj: await library.iosUpdate({ by: str(b.by, 40) }, scope) };
-      const body = { seq: str(b.seq, 40), day: str(b.day, 40), name: str(b.name, 120), label: str(b.label, 60), date: str(b.date, 10), by: str(b.by, 40), frames: Number(b.frames), at: Number(b.at), mode: str(b.mode, 10), fps: str(b.fps, 10), scene: str(b.scene, 60),
+      const body = { seq: str(b.seq, 40), day: str(b.day, 40), name: str(b.name, 120), label: str(b.label, 60), date: str(b.date, 10), by: str(b.by, 40), frames: Number(b.frames), at: Number(b.at), mode: str(b.mode, 10), fps: str(b.fps, 10), scene: typeof b.scene === 'string' ? str(b.scene, 60) : undefined, crew: typeof b.crew === 'string' ? str(b.crew, 2) : undefined,
         labels: (Array.isArray(b.labels) ? b.labels : typeof b.labels === 'string' ? b.labels.split('\u001f') : null)?.filter((x) => typeof x === 'string').map((x) => x.slice(0, 30)).slice(0, 30) || null };
       if (method === 'POST') {
         const action = { '/api/open': 'open', '/api/sequence/new': 'newSeq', '/api/day/new': 'newDay', '/api/day/edit': 'editDay', '/api/fps': 'setFps', '/api/settc': 'setTc', '/api/scene': 'setScene', '/api/labels': 'setLabels' }[p];

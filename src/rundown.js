@@ -25,8 +25,10 @@
   // for the iPhone app: the scenes of the open day + the current one; switching from the phone
   window.rdSceneList = () => {
     const rd = rdDay(), d = curDay(); if (!rd || !d) return { has: false, scene: '', scenes: [] };
-    return { has: true, scene: d.scene || '', scenes: scenesFor(rd).map((b) => ({ id: b.id, time: b.time || '', title: b.title || '', cut: b.status === 'cut' })) };
+    const crews = hasSplit(rd) ? ['A', 'B', 'C', 'D'].filter((c) => rd.blocks.some((b) => b.crew === c)) : [];
+    return { has: true, crews, crew: crews.length ? LS.get('rdCrew', '') : '', scene: d.scene || '', scenes: scenesFor(rd).map((b) => ({ id: b.id, time: b.time || '', title: b.title || '', cut: b.status === 'cut' })) };
   };
+  window.rdCrewSet = (c) => { c = String(c || ''); if (c && !RDM.CREW_COLORS[c]) return false; LS.set('rdCrew', c); crewChanged(); return true; };
   window.rdSceneTitle = () => { const d = curDay(), b = d && d.scene && rdDay() ? sceneById(d.scene) : null; return b ? b.title || '' : ''; };
   window.rdSceneSet = (id) => { if (id && !sceneById(id)) return false; setScene(id || ''); return true; };
   const hasSplit = (rd) => !!rd && rd.blocks.some((b) => b.type === 'split');

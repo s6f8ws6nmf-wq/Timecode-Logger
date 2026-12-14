@@ -6,7 +6,7 @@ import UIKit
 // A library can be linked to a paired Mac; then both sides exchange what changed (last change wins):
 // every sequence, day and entry carries `m` = time of its last change, deleted entries leave a tombstone.
 
-struct LEntry: Codable, Equatable { var uid: String; var tc: String; var label: String; var note: String; var src: String?; var by: String?; var m: Double }
+struct LEntry: Codable, Equatable { var uid: String; var tc: String; var label: String; var note: String; var src: String?; var by: String?; var m: Double; var flag: Bool?; var crew: String? }
 struct LDay: Codable, Identifiable, Equatable { var id: String; var label: String; var date: String; var m: Double; var entries: [LEntry]; var tomb: [String: Double] }
 struct LSeq: Codable, Identifiable, Equatable { var id: String; var name: String; var m: Double; var days: [LDay] }
 struct LLib: Codable, Identifiable, Equatable {
@@ -29,7 +29,7 @@ struct LLib: Codable, Identifiable, Equatable {
 struct WLib: Codable { var id: String; var name: String; var fps: String; var m: Double }
 struct WSeq: Codable { var id: String; var name: String; var m: Double }
 struct WDay: Codable { var seq: String; var id: String; var label: String; var date: String?; var m: Double }
-struct WEntry: Codable { var seq: String; var day: String; var uid: String; var tc: String; var label: String?; var note: String?; var src: String?; var by: String?; var m: Double }
+struct WEntry: Codable { var seq: String; var day: String; var uid: String; var tc: String; var label: String?; var note: String?; var src: String?; var by: String?; var m: Double; var flag: Bool?; var crew: String? }
 struct WDel: Codable { var seq: String; var day: String; var uid: String; var m: Double }
 struct WChanges: Codable { var lib: WLib?; var seqs: [WSeq]; var days: [WDay]; var entries: [WEntry]; var dels: [WDel] }
 struct WRequest: Encodable { var lib: WLib; var since: Double; var changes: WChanges; var by: String }
@@ -48,7 +48,7 @@ extension LLib {
             for d in q.days {
                 var dayNeeded = newer(d.m)
                 for e in d.entries where newer(e.m) {
-                    ch.entries.append(WEntry(seq: q.id, day: d.id, uid: e.uid, tc: e.tc, label: e.label, note: e.note, src: e.src, by: e.by, m: e.m))
+                    ch.entries.append(WEntry(seq: q.id, day: d.id, uid: e.uid, tc: e.tc, label: e.label, note: e.note, src: e.src, by: e.by, m: e.m, flag: e.flag, crew: e.crew))
                     dayNeeded = true
                 }
                 for (uid, t) in d.tomb where newer(t) { ch.dels.append(WDel(seq: q.id, day: d.id, uid: uid, m: t)); dayNeeded = true }
@@ -120,7 +120,7 @@ extension LLib {
             if let t = seqs[qi].days[di].tomb[x.uid], t >= x.m { continue }
             let src = (x.src ?? "").isEmpty ? nil : x.src
             let by = (x.by ?? "").isEmpty ? nil : x.by
-            let e = LEntry(uid: x.uid, tc: x.tc, label: x.label ?? "", note: x.note ?? "", src: src, by: by, m: x.m)
+            let e = LEntry(uid: x.uid, tc: x.tc, label: x.label ?? "", note: x.note ?? "", src: src, by: by, m: x.m, flag: x.flag == true ? true : nil, crew: x.crew)
             if let i = seqs[qi].days[di].entries.firstIndex(where: { $0.uid == x.uid }) {
                 if seqs[qi].days[di].entries[i].m < x.m { seqs[qi].days[di].entries[i] = e }
             } else {
@@ -195,7 +195,7 @@ extension Store {
         let l = libs[li]
         let after = l.link == nil ? Double.infinity : (l.lastSync ?? -1)
         return l.sequences[qi].days[di].entries.map { e in
-            Entry(uid: e.uid, tc: e.tc, label: e.label, note: e.note, src: e.src, by: e.by, delivery: e.m > after ? "pending" : nil, ctx: "local")
+            Entry(uid: e.uid, tc: e.tc, label: e.label, note: e.note, src: e.src, by: e.by, delivery: e.m > after ? "pending" : nil, ctx: "local", flag: e.flag == true ? true : nil, crew: e.crew)
         }.sorted { TC.frames($0.tc) > TC.frames($1.tc) }
     }
 
@@ -213,13 +213,14 @@ extension Store {
         return uid
     }
 
-    func localEdit(uid: String, note: String, label: String, tc: String?) {
+    func localEdit(uid: String, note: String, label: String, tc: String?, flag: Bool? = nil) {
         guard let li = localLibIndex else { return }
         for qi in libs[li].sequences.indices {
             for di in libs[li].sequences[qi].days.indices {
                 if let i = libs[li].sequences[qi].days[di].entries.firstIndex(where: { $0.uid == uid }) {
                     libs[li].sequences[qi].days[di].entries[i].note = note
                     libs[li].sequences[qi].days[di].entries[i].label = label
+                    if let f = flag { libs[li].sequences[qi].days[di].entries[i].flag = f }   // false se pošle Macu, ktorý vlajku zruší
                     if let t = tc { libs[li].sequences[qi].days[di].entries[i].tc = t }
                     libs[li].sequences[qi].days[di].entries[i].m = nowMs
                     libs[li].sequences[qi].days[di].entries.sort { $0.tc < $1.tc }
@@ -590,7 +591,7 @@ struct LocalSeqView: View {
     private func export(_ l: LLib, _ q: LSeq, _ kind: String) {
         var urls: [URL] = []
         for d in q.days where !d.entries.isEmpty {
-            let list = d.entries.map { Entry(uid: $0.uid, tc: $0.tc, label: $0.label, note: $0.note, src: $0.src, by: $0.by, delivery: nil, ctx: nil) }
+            let list = d.entries.map { Entry(uid: $0.uid, tc: $0.tc, label: $0.label, note: $0.note, src: $0.src, by: $0.by, delivery: nil, ctx: nil, flag: $0.flag == true ? true : nil, crew: $0.crew) }
             if let u = store.exportFile(kind, entries: list, project: l.name, sequence: q.name, day: d.label, date: d.date) { urls.append(u) }
         }
         if urls.isEmpty { error = L("Žiadne zápisy na export.") } else { shareItems = ShareItems(urls: urls) }

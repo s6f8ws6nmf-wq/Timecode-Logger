@@ -20,6 +20,9 @@ func Ltail(_ s: String) -> String {
 
 let EN: [String: String] = [
     "Vzhľad": "Appearance",
+    "Vlajočko – červená poznámka v PDF": "Flag – note shown in red in the PDF",
+    "ŠTÁB": "CREW",
+    "Všetky": "All",
     "Automaticky (podľa systému)": "Automatic (follow system)",
     "Svetlý": "Light",
     "Tmavý": "Dark",

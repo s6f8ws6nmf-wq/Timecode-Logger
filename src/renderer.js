@@ -339,7 +339,7 @@ function logTc(label, srcBtn, fromOtherWindow) {
 }
 
 // ---------- Project I/O ----------
-const serEntries = (list) => list.map(({ uid, tc, label, note, src, by, m, scene }) => ({ uid, tc, label: label || '', note: note || '', ...(src ? { src } : {}), ...(by ? { by } : {}), ...(scene ? { scene } : {}), ...(m ? { m } : {}) }));
+const serEntries = (list) => list.map(({ uid, tc, label, note, src, by, m, scene, flag, crew }) => ({ uid, tc, label: label || '', note: note || '', ...(src ? { src } : {}), ...(by ? { by } : {}), ...(scene ? { scene } : {}), ...(flag ? { flag: true } : {}), ...(crew ? { crew } : {}), ...(m ? { m } : {}) }));
 // write the working copy of the current day back into the library
 function stashDay() {
   const d = curDay(); if (!d) return;
@@ -1211,7 +1211,8 @@ async function handleRemoteProject(m) {
       switchDay(q.id, d.id);
       status(`📱 ${m.by || 'Telefón'} otvoril: ${libPath()}`);
     } else if (m.action === 'setScene') {            // scene chosen on the iPhone → new entries (also from the phone) get it
-      if (!window.rdSceneSet || !window.rdSceneSet(String(m.scene || ''))) return done({ ok: false, error: 'Scéna sa nenašla.' });
+      if (typeof m.crew === 'string' && window.rdCrewSet) window.rdCrewSet(m.crew);
+      if (typeof m.scene === 'string' && (!window.rdSceneSet || !window.rdSceneSet(m.scene))) return done({ ok: false, error: 'Scéna sa nenašla.' });
     } else if (m.action === 'newSeq') {
       if (!m.name) return done({ ok: false, error: 'Zadajte názov sekvencie.' });
       await newSequence(m.name, m.by || 'Telefón', m.date || undefined);
@@ -1494,7 +1495,7 @@ function applyRemoteOps(ops) {
       // while the video player drives the timecode, the phone cannot know it → use the player position now
       const f = pl.on ? currentFrames() : parseTc(op.tc);
       if (f === null) continue;
-      const e = { id: nextId++, uid: op.uid, src: 'phone', by: op.by || '', tc: framesToTc(f), label: op.label || '', note: op.note || '' };
+      const e = { id: nextId++, uid: op.uid, src: 'phone', by: op.by || '', tc: framesToTc(f), label: op.label || '', note: op.note || '', ...(op.flag ? { flag: true } : {}) };
       const sc = window.rdCurrentScene && window.rdCurrentScene(); if (sc) e.scene = sc;
       { const cr = window.rdCurrentCrew && window.rdCurrentCrew(); if (cr) e.crew = cr; }
       // keep table in timecode order around the insertion point (offline notes may arrive late)
@@ -1504,6 +1505,7 @@ function applyRemoteOps(ops) {
       if (early) {
         if (typeof early.note === 'string') e.note = early.note;
         if (typeof early.label === 'string') e.label = early.label;
+        if (typeof early.flag === 'boolean') { if (early.flag) e.flag = true; else delete e.flag; }
         if (typeof early.tc === 'string' && parseTc(early.tc) !== null) e.tc = framesToTc(parseTc(early.tc));
         earlyUpdates.delete(op.uid);
       }
@@ -1514,6 +1516,7 @@ function applyRemoteOps(ops) {
     } else if (op.type === 'update' && existing) {
       if (typeof op.note === 'string') existing.note = op.note;
       if (typeof op.label === 'string') existing.label = op.label;
+      if (typeof op.flag === 'boolean') { if (op.flag) existing.flag = true; else delete existing.flag; existing.m = Date.now(); }
       if (typeof op.tc === 'string' && parseTc(op.tc) !== null) existing.tc = framesToTc(parseTc(op.tc));
       changed = true;
     }

@@ -145,3 +145,4 @@ Cieľový Mac používateľa: 12" MacBook (Intel Core M, macOS 11.7 Big Sur) –
 - Nastavenia: `.set-check`/`.ltc-check` zaškrtávačky sú posuvníky (iOS prepínače) – CSS na konci `style.css`.
 - **Delený štáb** (2.0.25): ak má deň blok `split`, v paneli scény je prepínač ŠTÁB [Všetky][A][B] (`.sc-crewseg`, `LS rdCrew`); nové zápisy dostanú `entry.crew` (farebný pásik v logu, v PDF „A ·“ pred zápisom). Prepnutie štábu nevypne automatiku scén (`crewChanged`).
 - Log: poznámka = `textarea.note` (zalamuje sa, `fitNote`), stĺpec Poznámka vyplní voľné miesto (table-layout:auto). Panel scény má malé tlačidlá bez zalamovania (používateľ chcel malé; väčšie ich v úzkom paneli lámali).
+- iOS 1.47 / Mac 2.0.28: vlajočko (`Entry.flag`, `Op.flag`, `LEntry/WEntry.flag|crew`, EditSheet Toggle) a štáb (`SceneBar` ŠTÁB, `/api/scene {crew}`, `rdCrewSet`); `serEntries` musí niesť `flag`/`crew` (inak sa pri ukladaní stratia).
