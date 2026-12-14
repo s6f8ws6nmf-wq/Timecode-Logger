@@ -4,6 +4,9 @@
 (function (root) {
   'use strict';
   const DICT = {
+  "Oddeľovače scén": "Scene dividers",
+  "Vypnuté = všetky logy v jednom súvislom zozname podľa času, bez rozdelenia po scénach": "Off = all logs in one continuous list by time, not split by scenes",
+
   "Automaticky (Groq, OpenAI, offline)": "Automatic (Groq, OpenAI, offline)",
 
   "Jazyk reči": "Speech language",

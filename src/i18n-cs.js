@@ -2,6 +2,9 @@
 (function (root) {
   const api = root.I18N_DICT || require("./i18n-dict");
   api.add("cs", {
+  "Oddeľovače scén": "Oddělovače scén",
+  "Vypnuté = všetky logy v jednom súvislom zozname podľa času, bez rozdelenia po scénach": "Vypnuto = všechny logy v jednom souvislém seznamu podle času, bez dělení po scénách",
+
   "Automaticky (Groq, OpenAI, offline)": "Automaticky (Groq, OpenAI, offline)",
 
   "Jazyk reči": "Jazyk řeči",

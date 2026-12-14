@@ -642,6 +642,14 @@ function toggleColPop() {
     lab.append(cb, document.createTextNode(' ' + COL_NAMES[k])); pop.appendChild(lab);
   }
   const fixed = document.createElement('div'); fixed.className = 'colpop-s'; fixed.textContent = 'Poznámka je vždy zobrazená.'; pop.appendChild(fixed);
+  { // všetky logy v jednom zozname podľa času, bez oddeľovačov scén
+    const lab = document.createElement('label'); const cb = document.createElement('input'); cb.type = 'checkbox';
+    let on = true; try { on = localStorage.getItem('tcSceneSep') !== '0'; } catch (_) {}
+    cb.checked = on;
+    cb.addEventListener('change', () => { try { localStorage.setItem('tcSceneSep', cb.checked ? '1' : '0'); } catch (_) {} renderTable(); });
+    lab.append(cb, document.createTextNode(' Oddeľovače scén')); lab.title = 'Vypnuté = všetky logy v jednom súvislom zozname podľa času, bez rozdelenia po scénach';
+    pop.appendChild(lab);
+  }
   const r = document.createElement('button'); r.className = 'small'; r.textContent = 'Pôvodné šírky';
   r.addEventListener('click', () => { colCfg = JSON.parse(JSON.stringify(COL_DEF)); applyCols(); pop.remove(); });
   pop.appendChild(r);
@@ -1469,7 +1477,7 @@ function pushState(now) {
       project: lib ? lib.name : '', sequence: sequenceName(), day: shootDay(), date: dayDate(), filePath: filePath || null,
       scene: (window.rdCurrentScene && window.rdCurrentScene()) || '', sceneTitle: (window.rdSceneTitle && window.rdSceneTitle()) || '',
       projectId: lib && curDayId ? lib.id + ':' + curDayId : '', seqId: curSeqId || '', tree: libraryTree(), fps: RATE_ID,
-      entries: entries.map(({ uid, tc, label, note, src, by }) => ({ uid, tc, label: label || '', note: note || '', src: src || 'mac', by: by || '' }))
+      entries: entries.map(({ uid, tc, label, note, src, by, flag, crew }) => ({ uid, tc, label: label || '', note: note || '', src: src || 'mac', by: by || '', ...(flag ? { flag: true } : {}), ...(crew ? { crew } : {}) }))
     });
   }, now ? 0 : 80);
 }

@@ -314,6 +314,7 @@
     origRenderTable.apply(this, arguments);
     updateCount();
     if (!rdDay() && !(curSeq() && curSeq().rundown)) return;
+    try { if (localStorage.getItem('tcSceneSep') === '0') return; } catch (_) {}      // „Oddeľovače scén“ vypnuté v Stĺpcoch
     const tbody = document.getElementById('rows');
     let last = null;
     for (const e of entries) {

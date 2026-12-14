@@ -147,3 +147,4 @@ Cieľový Mac používateľa: 12" MacBook (Intel Core M, macOS 11.7 Big Sur) –
 - Log: poznámka = `textarea.note` (zalamuje sa, `fitNote`), stĺpec Poznámka vyplní voľné miesto (table-layout:auto). Panel scény má malé tlačidlá bez zalamovania (používateľ chcel malé; väčšie ich v úzkom paneli lámali).
 - iOS 1.47 / Mac 2.0.28: vlajočko (`Entry.flag`, `Op.flag`, `LEntry/WEntry.flag|crew`, EditSheet Toggle) a štáb (`SceneBar` ŠTÁB, `/api/scene {crew}`, `rdCrewSet`); `serEntries` musí niesť `flag`/`crew` (inak sa pri ukladaní stratia).
 - **Jazyk živého prepisu** (2.0.32): `#aiLang` v paneli Živý prepis, `aiPrefs.speechLang` (locale `sk-SK`…), `speechLocale()`; Apple: `apple-prepare`/`ai-transcribe` nesú locale (rozpoznávač sa pri zmene reštartuje), Groq/OpenAI/offline dostanú `language` = prvé 2 znaky.
+- Log: Stĺpce › „Oddeľovače scén“ (localStorage `tcSceneSep`=0 → všetky logy v jednom zozname podľa času). `pushState` nesie `flag`/`crew` aj pre iPhone.

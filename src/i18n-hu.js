@@ -2,6 +2,9 @@
 (function (root) {
   const api = root.I18N_DICT || require("./i18n-dict");
   api.add("hu", {
+  "Oddeľovače scén": "Jelenetelválasztók",
+  "Vypnuté = všetky logy v jednom súvislom zozname podľa času, bez rozdelenia po scénach": "Kikapcsolva = minden napló egy összefüggő listában idő szerint, jelenetek szerinti bontás nélkül",
+
   "Automaticky (Groq, OpenAI, offline)": "Automatikus (Groq, OpenAI, offline)",
 
   "Jazyk reči": "Beszéd nyelve",
