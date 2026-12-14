@@ -249,6 +249,7 @@ function renderTable(newId) {
     if (e.id === newId) tr.classList.add('new');
     if (/^(KLAPKA|SLATE)$/.test(e.label || '')) tr.classList.add('slate-row');
     if (e.flag) tr.classList.add('flagged');
+    if (e.crew && window.rdCrewColor) { tr.classList.add('has-crew'); tr.style.setProperty('--crew', window.rdCrewColor(e.crew)); tr.dataset.crew = e.crew; }
 
     const tdN = document.createElement('td'); tdN.className = 'c-n'; tdN.textContent = i + 1;
     if (e.src === 'phone') { tdN.classList.add('from-phone'); tdN.title = e.by ? `Zapísal(a): ${e.by}` : 'Zapísané z iPhonu'; if (e.by) tdN.dataset.by = e.by; }
@@ -321,6 +322,7 @@ function logTc(label, srcBtn, fromOtherWindow) {
   if (typeof label !== 'string') label = '';
   const e = { id: nextId++, uid: newUid(), tc, label, note: '' };
   const sc = window.rdCurrentScene && window.rdCurrentScene(); if (sc) e.scene = sc;   // Rundown Companion scene
+  { const cr = window.rdCurrentCrew && window.rdCurrentCrew(); if (cr) e.crew = cr; }
   entries.push(e);
   activeUid = e.uid;
   setDirty(true);
@@ -529,7 +531,7 @@ const exportPremiere = () => exportMarkers('premiere');
 const exportResolve = () => exportMarkers('resolve');
 
 // ---------- Library: create / open / switch ----------
-const mapEntries = (list) => (list || []).map((e) => ({ id: nextId++, uid: e.uid || newUid(), src: e.src, by: e.by || '', tc: framesToTc(parseTcLoose(e.tc) ?? 0), label: e.label || '', note: e.note || '', ...(e.scene ? { scene: e.scene } : {}), ...(e.flag ? { flag: true } : {}), ...(e.m ? { m: e.m } : {}) }));
+const mapEntries = (list) => (list || []).map((e) => ({ id: nextId++, uid: e.uid || newUid(), src: e.src, by: e.by || '', tc: framesToTc(parseTcLoose(e.tc) ?? 0), label: e.label || '', note: e.note || '', ...(e.scene ? { scene: e.scene } : {}), ...(e.flag ? { flag: true } : {}), ...(e.crew ? { crew: e.crew } : {}), ...(e.m ? { m: e.m } : {}) }));
 const mapTranscript = (list) => (list || []).filter((t) => parseTcLoose(t.tc) !== null).map((t) => ({ id: aiNextId++, f: parseTcLoose(t.tc), tc: framesToTc(parseTcLoose(t.tc)), text: t.text || '' }));
 const mapSuggestions = (list) => (list || []).filter((x) => parseTcLoose(x.tc) !== null).map((x) => ({ id: aiNextId++, f: parseTcLoose(x.tc), tc: framesToTc(parseTcLoose(x.tc)), kind: x.kind || 'iné', note: x.note || '', state: x.state || 'new' }));
 function nextDayLabel(q) {
@@ -1489,6 +1491,7 @@ function applyRemoteOps(ops) {
       if (f === null) continue;
       const e = { id: nextId++, uid: op.uid, src: 'phone', by: op.by || '', tc: framesToTc(f), label: op.label || '', note: op.note || '' };
       const sc = window.rdCurrentScene && window.rdCurrentScene(); if (sc) e.scene = sc;
+      { const cr = window.rdCurrentCrew && window.rdCurrentCrew(); if (cr) e.crew = cr; }
       // keep table in timecode order around the insertion point (offline notes may arrive late)
       let idx = entries.length;
       while (idx > 0 && (parseTc(entries[idx - 1].tc) ?? 0) > f) idx--;
@@ -2027,6 +2030,7 @@ setInterval(async () => {
 function insertEntry(e) {
   // live entries (slate, transcript / AI) belong to the scene being shot, like ZAPÍSAŤ TC; imports do not (no src)
   if (e.src && !e.scene) { const sc = window.rdCurrentScene && window.rdCurrentScene(); if (sc) e.scene = sc; }
+  if (e.src && !e.crew) { const cr = window.rdCurrentCrew && window.rdCurrentCrew(); if (cr) e.crew = cr; }
   const f = parseTc(e.tc) ?? 0;
   let idx = entries.length;
   while (idx > 0 && (parseTc(entries[idx - 1].tc) ?? 0) > f) idx--;

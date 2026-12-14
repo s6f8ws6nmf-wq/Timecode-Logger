@@ -887,3 +887,11 @@ button.icon-only svg.ico{font-size:15px;width:16px;height:16px;margin:0}
 .set-check input[type=checkbox]:checked::after,.ltc-check input[type=checkbox]:checked::after{transform:translateX(16px)}
 .set-check input[type=checkbox]:focus-visible,.ltc-check input[type=checkbox]:focus-visible{outline:2px solid #0a84ff;outline-offset:2px}
 .set-check input[type=checkbox]:disabled,.ltc-check input[type=checkbox]:disabled{opacity:.45}
+
+/* Delený štáb: prepínač štábu a značka štábu v logu */
+.sc-crewseg{display:inline-flex;gap:3px}
+.sc-crewseg button{min-width:34px;height:36px;padding:0 10px;border-radius:10px;border:1px solid var(--line);background:var(--bg);color:var(--muted);font:inherit;font-weight:700;font-size:14px;cursor:pointer}
+.sc-crewseg button[style*="--crew"]{border-color:var(--crew);color:var(--text)}
+.sc-crewseg button.on{background:var(--crew,#0a84ff);color:#1b1d24;border-color:var(--crew,#0a84ff)}
+.sc-crewseg button:not([style]).on{color:#fff}
+#rows tr.has-crew td.c-n{box-shadow:inset 5px 0 0 var(--crew)}

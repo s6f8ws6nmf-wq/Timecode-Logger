@@ -143,3 +143,4 @@ Cieľový Mac používateľa: 12" MacBook (Intel Core M, macOS 11.7 Big Sur) –
 - **Vlajočko** (Mac 2.0.19): `entry.flag` (tlačidlo vlajky v riadku logu) → riadok červený/zvýraznený; `rundown.js` ho prenáša do `block.log[].flag`, `rundown-print.js` ho v stĺpci LOG vykreslí červeno so svetločerveným pozadím.
 - **Aktualizácia** (2.0.20): priebeh sťahovania = malý panel v rohu `#updModal.upd-toast` (nič neblokuje, `pointer-events:none`); otázka na uloženie a „Reštartovať teraz / Neskôr“ až po stiahnutí (`installUpdate`).
 - Nastavenia: `.set-check`/`.ltc-check` zaškrtávačky sú posuvníky (iOS prepínače) – CSS na konci `style.css`.
+- **Delený štáb** (2.0.25): ak má deň blok `split`, v paneli scény je prepínač ŠTÁB [Všetky][A][B] (`.sc-crewseg`, `LS rdCrew`); nové zápisy dostanú `entry.crew` (farebný pásik v logu, v PDF „A ·“ pred zápisom). Prepnutie štábu nevypne automatiku scén (`crewChanged`).

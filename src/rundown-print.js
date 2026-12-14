@@ -279,7 +279,7 @@
     if (opts.logs) {
       if (b.status === 'shot') G += '<div class="shot">✓ NATOČENÉ</div>';
       if (b.prod) G += `<div class="prod"><b>Z VÝROBY</b><div>${b.prod}</div></div>`;
-      if (b.log && b.log.length) G += `<table class="lg">${b.log.map((e) => `<tr${e.flag ? ' class="flag"' : ''}><td class="tc">${esc(e.tc)}</td><td>${e.label ? `<b>${esc(e.label)}</b> ` : ''}${esc(e.note)}</td></tr>`).join('')}</table>`;
+      if (b.log && b.log.length) G += `<table class="lg">${b.log.map((e) => `<tr${e.flag ? ' class="flag"' : ''}><td class="tc">${esc(e.tc)}</td><td>${e.crew ? `<b>${esc(e.crew)}</b> · ` : ''}${e.label ? `<b>${esc(e.label)}</b> ` : ''}${esc(e.note)}</td></tr>`).join('')}</table>`;
       if (!G) G = '<div class="nolog">—</div>';
     }
     return pre + `<tr class="blk${b.type === 'tmz' ? ' tmz' : b.type === 'band' ? ' bandx' : b.type === 'note' ? ' notex' : ''}${b.status === 'cut' ? ' cut' : ''}${opts.logs ? ' w3' : ''}"><td class="L"${crewBg ? ` style="background:${crewBg}"` : b.type === 'band' && RD.BAND_KINDS[b.color] ? ` style="background:${rgb(RD.tint(RD.bandColor(b), 0.9))}"` : ''}>${L}</td><td class="R">${R}</td>${opts.logs ? `<td class="G">${G}</td>` : ''}</tr>`;

@@ -1,8 +1,8 @@
 {
-  "version": "2.0.24",
-  "notes": "• Delený štáb: prepnutie štábu A/B už nevypne automatické prepínanie scén podľa času",
+  "version": "2.0.25",
+  "notes": "• Delený štáb: prepínač štábu A/B nad scénou, zápisy dostanú značku štábu (farba v logu, A/B v PDF)",
   "zip": {
-    "x64": "https://github.com/s6f8ws6nmf-wq/Timecode-Logger/releases/download/v2.0.24/Timecode-Logger-Intel.zip",
-    "arm64": "https://github.com/s6f8ws6nmf-wq/Timecode-Logger/releases/download/v2.0.24/Timecode-Logger-AppleSilicon.zip"
+    "x64": "https://github.com/s6f8ws6nmf-wq/Timecode-Logger/releases/download/v2.0.25/Timecode-Logger-Intel.zip",
+    "arm64": "https://github.com/s6f8ws6nmf-wq/Timecode-Logger/releases/download/v2.0.25/Timecode-Logger-AppleSilicon.zip"
   }
 }
