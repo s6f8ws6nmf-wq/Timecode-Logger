@@ -2,6 +2,9 @@
 (function (root) {
   const api = root.I18N_DICT || require("./i18n-dict");
   api.add("cs", {
+  "Archivovať scenár s logmi (archív Rundown Companion)…": "Archivovat scénář s logy (archiv Rundown Companion)…",
+  "Archivovať scenár s logmi – archív Rundown Companion…": "Archivovat scénář s logy – archiv Rundown Companion…",
+
   "Oddeľovače scén": "Oddělovače scén",
   "Vypnuté = všetky logy v jednom súvislom zozname podľa času, bez rozdelenia po scénach": "Vypnuto = všechny logy v jednom souvislém seznamu podle času, bez dělení po scénách",
 

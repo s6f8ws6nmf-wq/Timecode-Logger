@@ -2,6 +2,9 @@
 (function (root) {
   const api = root.I18N_DICT || require("./i18n-dict");
   api.add("hu", {
+  "Archivovať scenár s logmi (archív Rundown Companion)…": "Forgatókönyv archiválása naplókkal (Rundown Companion archívum)…",
+  "Archivovať scenár s logmi – archív Rundown Companion…": "Forgatókönyv archiválása naplókkal – Rundown Companion archívum…",
+
   "Oddeľovače scén": "Jelenetelválasztók",
   "Vypnuté = všetky logy v jednom súvislom zozname podľa času, bez rozdelenia po scénach": "Kikapcsolva = minden napló egy összefüggő listában idő szerint, jelenetek szerinti bontás nélkül",
 

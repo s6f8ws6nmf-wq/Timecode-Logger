@@ -4,6 +4,9 @@
 (function (root) {
   'use strict';
   const DICT = {
+  "Archivovať scenár s logmi (archív Rundown Companion)…": "Archive script with logs (Rundown Companion archive)…",
+  "Archivovať scenár s logmi – archív Rundown Companion…": "Archive script with logs – Rundown Companion archive…",
+
   "Oddeľovače scén": "Scene dividers",
   "Vypnuté = všetky logy v jednom súvislom zozname podľa času, bez rozdelenia po scénach": "Off = all logs in one continuous list by time, not split by scenes",
 

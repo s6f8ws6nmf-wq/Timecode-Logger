@@ -1435,6 +1435,7 @@ function runExport(choice) {
   if (!choice) return;
   if (choice === 'rd:pdf') return window.rdPdf && window.rdPdf();
   if (choice === 'rd:save') return window.rdSave && window.rdSave();
+  if (choice === 'rd:archive') return window.rdArchive && window.rdArchive();
   const [scope, kind] = choice.includes(':') ? choice.split(':') : ['day', choice];
   if (scope !== 'day') return exportMany(scope, kind);
   ({ txt: exportTxt, transcript: exportTranscript, avid: exportAvid, premiere: exportPremiere, resolve: exportResolve }[kind] || (() => {}))();

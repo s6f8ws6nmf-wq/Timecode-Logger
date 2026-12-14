@@ -69,6 +69,7 @@ contextBridge.exposeInMainWorld('api', {
   watchRundown: (a) => ipcRenderer.invoke('rundown-watch', a),
   onRundownChanged: (cb) => ipcRenderer.on('rundown-changed', (_e, d) => cb(d)),
   rundownPdf: (a) => ipcRenderer.invoke('rundown-pdf', a),
+  rundownArchive: (a) => ipcRenderer.invoke('rundown-archive', a),
   rundownPdfBytes: (a) => ipcRenderer.invoke('rundown-pdf-bytes', a),
   openRundownUrl: (a) => ipcRenderer.invoke('rundown-url', a),
   onPhoneClients: (cb) => ipcRenderer.on('phone-clients', (_e, n) => cb(n)),

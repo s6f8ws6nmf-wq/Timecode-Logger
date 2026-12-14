@@ -132,6 +132,7 @@ function buildMenu() {
         { label: 'Nová scéna…', accelerator: 'CmdOrCtrl+Alt+N', click: () => send('rundownNewScene') },
         { label: 'Exportovať scenár s logmi do PDF…', click: () => send('rundownPdf') },
         { label: 'Uložiť scenár s logmi z výroby (.rundown)…', click: () => send('rundownSave') },
+        { label: 'Archivovať scenár s logmi (archív Rundown Companion)…', click: () => send('rundownArchive') },
         { type: 'separator' },
         { label: 'Uložiť teraz (ukladá sa aj samo)', accelerator: 'CmdOrCtrl+S', click: () => send('save') },
         { type: 'separator' },
@@ -680,6 +681,29 @@ ipcMain.handle('rundown-pdf', async (_e, { html, name, watermark, dir }) => {
     return { ok: true, path: r.filePath };
   } catch (err) { return { ok: false, error: err.message }; }
 });
+// Export do archívu Rundown Companion: <RUNDOWN APPS>/01 LIBRARY/<knižnica>/ARCHIVE/<scenár>/<scenár>.rundown (+ EXPORT/<scenár>.pdf)
+ipcMain.handle('rundown-archive', async (_e, { text, html, name, show, watermark }) => {
+  try {
+    const root = appsRoot();
+    if (!root) return { ok: false, error: 'Nenašiel som priečinok RUNDOWN APPS – nastavte ho v Nastaveniach › Scenáre.' };
+    const safe = (s) => String(s || '').replace(/[\/\\:*?"<>|]/g, '-').replace(/^\.+/, '_').trim();
+    const clean = safe(name) || 'Scenar';
+    const dir = path.join(root, '01 LIBRARY', safe(show) || 'Bez relácie', 'ARCHIVE', clean);
+    fs.mkdirSync(dir, { recursive: true });
+    const file = path.join(dir, clean + '.rundown');
+    writeAtomic(file, text);
+    let pdf = '';
+    if (html) {
+      fs.mkdirSync(path.join(dir, 'EXPORT'), { recursive: true });
+      pdf = path.join(dir, 'EXPORT', clean + '.pdf');
+      fs.writeFileSync(pdf, await makeRundownPdf(html, watermark));
+    }
+    ncSoon();
+    log.info('rundown', `archív: ${file}`);
+    if (!process.env.TCL_RUNDOWN_ARCHIVE_TEST) shell.showItemInFolder(file);
+    return { ok: true, path: file, pdf, dir };
+  } catch (err) { return { ok: false, error: err.message }; }
+});
 ipcMain.handle('rundown-url', (_e, { url: u }) => { if (/^(https?|mailto):/i.test(String(u))) shell.openExternal(String(u)); });
 ipcMain.handle('export-many', async (_e, { files, title }) => {
   const r = await dialog.showOpenDialog(win, { title: title || 'Vyberte priečinok', properties: ['openDirectory', 'createDirectory'], buttonLabel: 'Exportovať sem' });
@@ -728,7 +752,8 @@ ipcMain.handle('marker-menu', (_e, { x, y, day, seq, filter, hasRundown }) => ne
     { label: 'Celá knižnica – priečinok za každú sekvenciu', submenu: exportItems('lib', pick) },
     { type: 'separator' },
     { label: hasRundown ? 'Scenár s logmi – PDF…' : 'Log ako scenár – PDF…', click: () => pick('rd:pdf') },
-    { label: hasRundown ? 'Scenár s logmi – súbor pre Rundown Companion (.rundown)…' : 'Log ako scenár – súbor pre Rundown Companion (.rundown)…', click: () => pick('rd:save') }
+    { label: hasRundown ? 'Scenár s logmi – súbor pre Rundown Companion (.rundown)…' : 'Log ako scenár – súbor pre Rundown Companion (.rundown)…', click: () => pick('rd:save') },
+    { label: 'Archivovať scenár s logmi – archív Rundown Companion…', click: () => pick('rd:archive') }
   ]));
   m.popup({ window: win, x: Math.round(x), y: Math.round(y), callback: () => setTimeout(() => resolve(picked), 0) });
 }));

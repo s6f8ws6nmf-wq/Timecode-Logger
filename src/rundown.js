@@ -589,6 +589,19 @@
     if (r && r.ok) { q.rundownFile = r.path; watched = ''; watch(); setDirty(true); status(`Scenár s ${n} zápismi uložený – otvorí ho aj Rundown Companion.`); }
     else if (r && r.error) status('Uloženie zlyhalo: ' + r.error);
   }
+  // archív Rundown Companion: kópia scenára s logmi + PDF v <knižnica>/ARCHIVE/<scenár>/ (pôvodný súbor ostáva)
+  async function archiveRundown() {
+    const real = curSeq(); if (!real) return;
+    const q = real.rundown ? real : logOnlySeq(real);
+    const { doc, n } = makePatch(q);
+    const name = RDM.fileBase(doc).replace(/_\d{8}_\d{4}$/, '');
+    status('Ukladám do archívu Rundown Companion…');
+    let html = '';
+    try { if (window.RDPrint) html = window.RDPrint.html(buildDoc(q, true).doc, { logs: true }); } catch (_) {}
+    const r = await window.api.rundownArchive({ text: JSON.stringify(doc, null, 1), html, name, show: doc.show || '', watermark: doc.watermark || '' });
+    if (r && r.ok) status(`Archivované (${n} zápisov): ${r.path}`);
+    else status('Archivácia zlyhala: ' + ((r && r.error) || 'neznáma chyba'));
+  }
   async function exportPdf() {
     const real = curSeq(); if (!real) return;
     const q = real.rundown ? real : logOnlySeq(real);
@@ -706,8 +719,8 @@
     const d = curDay(); d.scene = ''; renderBar(); render(); status(`Scéna „${b.title}“ odstránená.`);
   }
 
-  window.api.onMenu((cmd) => { if (cmd === 'rundownBrowse') browse(); if (cmd === 'rundownOpen') openRundown(); if (cmd === 'rundownSave') saveRundown(); if (cmd === 'rundownPdf') exportPdf(); if (cmd === 'rundownNewScene') newScene(); });
-  window.rdOpen = openRundown; window.rdSave = saveRundown; window.rdPdf = exportPdf; window.rdPdfPreview = pdfPreview; window.rdNewScene = newScene;
+  window.api.onMenu((cmd) => { if (cmd === 'rundownBrowse') browse(); if (cmd === 'rundownOpen') openRundown(); if (cmd === 'rundownSave') saveRundown(); if (cmd === 'rundownPdf') exportPdf(); if (cmd === 'rundownArchive') archiveRundown(); if (cmd === 'rundownNewScene') newScene(); });
+  window.rdOpen = openRundown; window.rdSave = saveRundown; window.rdPdf = exportPdf; window.rdArchive = archiveRundown; window.rdPdfPreview = pdfPreview; window.rdNewScene = newScene;
   // a .rundown from the Finder (double-click / Open With / Dock) or the command line
   if (window.api.onRundownFile) window.api.onRundownFile((r) => openRundown(r));
   // dropped onto the window
