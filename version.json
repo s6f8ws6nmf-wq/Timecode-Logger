@@ -1,8 +1,8 @@
 {
-  "version": "2.0.20",
-  "notes": "• Priebeh aktualizácie v rohu okna – počas sťahovania sa dá ďalej logovať; reštart až keď sa vám hodí",
+  "version": "2.0.21",
+  "notes": "• Nastavenia: prepínače ako posuvníky",
   "zip": {
-    "x64": "https://github.com/s6f8ws6nmf-wq/Timecode-Logger/releases/download/v2.0.20/Timecode-Logger-Intel.zip",
-    "arm64": "https://github.com/s6f8ws6nmf-wq/Timecode-Logger/releases/download/v2.0.20/Timecode-Logger-AppleSilicon.zip"
+    "x64": "https://github.com/s6f8ws6nmf-wq/Timecode-Logger/releases/download/v2.0.21/Timecode-Logger-Intel.zip",
+    "arm64": "https://github.com/s6f8ws6nmf-wq/Timecode-Logger/releases/download/v2.0.21/Timecode-Logger-AppleSilicon.zip"
   }
 }
