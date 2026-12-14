@@ -1,8 +1,8 @@
 {
-  "version": "2.0.21",
-  "notes": "• Nastavenia: prepínače ako posuvníky",
+  "version": "2.0.22",
+  "notes": "• Tlačidlo Nastavenia má ikonu prepínačov (ako ovládací centrum macOS)",
   "zip": {
-    "x64": "https://github.com/s6f8ws6nmf-wq/Timecode-Logger/releases/download/v2.0.21/Timecode-Logger-Intel.zip",
-    "arm64": "https://github.com/s6f8ws6nmf-wq/Timecode-Logger/releases/download/v2.0.21/Timecode-Logger-AppleSilicon.zip"
+    "x64": "https://github.com/s6f8ws6nmf-wq/Timecode-Logger/releases/download/v2.0.22/Timecode-Logger-Intel.zip",
+    "arm64": "https://github.com/s6f8ws6nmf-wq/Timecode-Logger/releases/download/v2.0.22/Timecode-Logger-AppleSilicon.zip"
   }
 }

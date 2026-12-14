@@ -33,6 +33,7 @@ const ICONS = {
   person: '<circle cx="12" cy="8" r="3.8"/><path d="M4.5 20.5c.8-3.8 3.8-6 7.5-6s6.7 2.2 7.5 6"/>',
   laptop: '<rect x="4.5" y="5" width="15" height="10.5" rx="1.5"/><path d="M2.5 19h19"/>',
   flag: '<path d="M5 21V4M5 4h11l-2 4 2 4H5"/>',
+  toggles: '<rect x="3" y="4" width="18" height="7" rx="3.5"/><circle cx="7" cy="7.5" r="1.6" fill="currentColor"/><rect x="3" y="13" width="18" height="7" rx="3.5"/><circle cx="17" cy="16.5" r="1.6" fill="currentColor"/>',
   gear: '<circle cx="12" cy="12" r="3"/><path d="M12 2.8v2.4M12 18.8v2.4M2.8 12h2.4M18.8 12h2.4M5.5 5.5l1.7 1.7M16.8 16.8l1.7 1.7M5.5 18.5l1.7-1.7M16.8 7.2l1.7-1.7"/>',
   trash: '<path d="M4.5 6.5h15"/><path d="M9.5 6.5V4.8a.8.8 0 0 1 .8-.8h3.4a.8.8 0 0 1 .8.8v1.7"/><path d="M6.5 6.5l.9 12.6a1.5 1.5 0 0 0 1.5 1.4h6.2a1.5 1.5 0 0 0 1.5-1.4l.9-12.6"/><path d="M10 10.5v6"/><path d="M14 10.5v6"/>',
   clapper: '<rect x="3.5" y="10" width="17" height="10.5" rx="1.5"/><path d="M3.5 13.5h17"/><path d="M3.3 9.6 19.3 5.2l-.7-2.4-16 4.4Z"/><path d="m7.4 6.1 1.6 2.4"/><path d="m11.7 4.9 1.6 2.4"/><path d="m16 3.7 1.6 2.4"/>',
