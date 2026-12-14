@@ -918,3 +918,12 @@ td textarea.note:focus{outline:none;border-color:#0a84ff;background:var(--bg)}
 /* Štítok: text nie je orezaný, bez zbytočných okrajov */
 #rows td.c-lab input.labin{padding:4px 3px;text-overflow:clip}
 th .col-rs{width:6px}
+
+/* Import | Export = jedna zrastená skupina; akcent 44 196 185 */
+.btn-seg{display:flex}
+.btn-seg button{border-radius:0}
+.btn-seg button:first-child{border-radius:8px 0 0 8px}
+.btn-seg button:last-child{border-radius:0 8px 8px 0;margin-left:-1px}
+.btn-seg button.primary{background:rgb(44,196,185);border-color:rgb(44,196,185);color:#06322f;font-weight:600}
+.btn-seg button.primary:hover{filter:brightness(1.08)}
+:root:not([data-theme="dark"]) .btn-seg button.primary,:root[data-theme="light"] .btn-seg button.primary{color:#06322f}
