@@ -893,3 +893,13 @@ td textarea.note:focus{outline:none;border-color:#0a84ff;background:var(--bg)}
 .sp-head .sc-nav,.sp-head .sc-lab,.sp-head .sc-pos,.sp-head .sp-auto{white-space:nowrap;flex:none}
 .sp-head .sc-sel{min-width:0}
 .sc-crewseg button{min-width:28px;height:26px;padding:0 8px;font-size:12px;border-radius:7px}
+
+/* Log: menšie okraje stĺpcov – žiadne zbytočné čierne miesto, nič sa neprekrýva */
+#rows td,table.log thead th{padding-left:6px;padding-right:6px}
+#rows td.c-n,table.log thead th.c-n{padding-left:8px;padding-right:4px}
+#rows td input,#rows td textarea.note{padding:4px 5px}
+#rows td.c-tc input.tcin{min-width:0;font-size:15px;padding:4px 3px}
+#rows td.c-lab input{padding:4px 5px}
+#rows td.c-tc,#rows td.c-lab,#rows td.c-n{overflow:hidden}
+#rows td.c-act{padding-left:2px;padding-right:6px}
+@media (max-width:900px){#rows td input.tcin{min-width:0;font-size:14px}}
