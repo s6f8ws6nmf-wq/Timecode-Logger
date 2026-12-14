@@ -914,3 +914,7 @@ td textarea.note:focus{outline:none;border-color:#0a84ff;background:var(--bg)}
 /* Jazyk živého prepisu */
 .ai-lang{display:flex;align-items:center;gap:8px;padding:6px 12px;font-size:12px;color:var(--muted);border-bottom:1px solid var(--line)}
 .ai-lang select{flex:1;min-width:0;font:inherit;font-size:13px;font-weight:600;padding:4px 6px;border-radius:7px;background:var(--panel2);color:var(--text);border:1px solid var(--line)}
+
+/* Štítok: text nie je orezaný, bez zbytočných okrajov */
+#rows td.c-lab input.labin{padding:4px 3px;text-overflow:clip}
+th .col-rs{width:6px}

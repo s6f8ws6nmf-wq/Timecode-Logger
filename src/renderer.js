@@ -278,6 +278,7 @@ function renderTable(newId) {
     labIn.className = 'labin'; labIn.value = e.label || ''; labIn.placeholder = '—'; labIn.spellcheck = false;
     labIn.setAttribute('list', 'labelList');
     labIn.addEventListener('input', () => { e.label = labIn.value; setDirty(true); });
+    labIn.addEventListener('change', () => autoLabCol());
     labIn.addEventListener('keydown', (ev) => { if (ev.key === 'Enter' || ev.key === 'Escape') labIn.blur(); });
     tdLab.appendChild(labIn);
 
@@ -311,7 +312,7 @@ function renderTable(newId) {
     tr.append(tdN, tdTc, tdLab, tdNote, tdAct);
     tbody.appendChild(tr);
   });
-  fitNotes();
+  autoLabCol(); fitNotes();
   $('empty').style.display = entries.length ? 'none' : 'block';
   $('addZone').style.display = entries.length ? 'block' : 'none';
   $('count').textContent = `${entries.length} ${entries.length === 1 ? 'záznam' : (entries.length >= 2 && entries.length <= 4 ? 'záznamy' : 'záznamov')}`;
@@ -604,10 +605,24 @@ let colCfg = (() => { try { const c = JSON.parse(localStorage.getItem('tcCols') 
 function fitNote(t) { if (!t) return; t.style.height = 'auto'; t.style.height = Math.max(26, t.scrollHeight) + 'px'; }
 function fitNotes() { document.querySelectorAll('#rows textarea.note').forEach(fitNote); }
 window.addEventListener('resize', () => requestAnimationFrame(fitNotes));
+// stĺpec Štítok sa prispôsobí najdlhšiemu štítku (kým ho používateľ nenatiahne ručne) – žiadne zbytočné prázdne miesto
+let labAuto = 0;
+function autoLabCol() {
+  if (colCfg.w.lab !== COL_DEF.w.lab) return;
+  const cx = autoLabCol.ctx || (autoLabCol.ctx = document.createElement('canvas').getContext('2d'));
+  const li = document.querySelector('#rows input.labin'), cs = li ? getComputedStyle(li) : null;
+  cx.font = cs ? `${cs.fontWeight} ${cs.fontSize} ${cs.fontFamily}` : '600 15px -apple-system, "Helvetica Neue", sans-serif';
+  const ls = cs ? parseFloat(cs.letterSpacing) || 0 : 0;
+  let mx = cx.measureText('ŠTÍTOK').width + 4;
+  for (const e of entries) { const t = String(e.label || ''); if (t) mx = Math.max(mx, cx.measureText(t).width + ls * t.length); }
+  const w = Math.round(Math.min(240, Math.max(52, mx * 1.1 + 28)));
+  if (w !== labAuto) { labAuto = w; applyCols(); }
+}
 function applyCols() {
   let css = 'table.log{table-layout:auto}table.log th.c-note,table.log td.c-note{width:100%}';   // Poznámka vyplní všetko voľné miesto
   for (const k of Object.keys(COL_DEF.w)) {
-    css += colCfg.vis[k] ? `table.log th.c-${k},table.log td.c-${k}{width:${Math.round(colCfg.w[k])}px;min-width:${Math.round(colCfg.w[k])}px;max-width:${Math.round(colCfg.w[k])}px}` : `table.log th.c-${k},table.log td.c-${k}{display:none}`;
+    const wk = k === 'lab' && labAuto && colCfg.w.lab === COL_DEF.w.lab ? labAuto : Math.round(colCfg.w[k]);
+    css += colCfg.vis[k] ? `table.log th.c-${k},table.log td.c-${k}{width:${wk}px;min-width:${wk}px;max-width:${wk}px}` : `table.log th.c-${k},table.log td.c-${k}{display:none}`;
   }
   let st = document.getElementById('colStyle');
   if (!st) { st = document.createElement('style'); st.id = 'colStyle'; document.head.appendChild(st); }
