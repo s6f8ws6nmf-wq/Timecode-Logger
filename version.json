@@ -1,8 +1,8 @@
 {
-  "version": "2.0.16",
-  "notes": "• Log: výber zobrazených stĺpcov a zmena ich šírky ťahaním • Tlačidlo Nastavenia vedľa Export",
+  "version": "2.0.17",
+  "notes": "• Náhľad exportu (TXT, Avid, Premiere, Resolve) pred uložením • Tlačidlo Nastavenia je len ikonka",
   "zip": {
-    "x64": "https://github.com/s6f8ws6nmf-wq/Timecode-Logger/releases/download/v2.0.16/Timecode-Logger-Intel.zip",
-    "arm64": "https://github.com/s6f8ws6nmf-wq/Timecode-Logger/releases/download/v2.0.16/Timecode-Logger-AppleSilicon.zip"
+    "x64": "https://github.com/s6f8ws6nmf-wq/Timecode-Logger/releases/download/v2.0.17/Timecode-Logger-Intel.zip",
+    "arm64": "https://github.com/s6f8ws6nmf-wq/Timecode-Logger/releases/download/v2.0.17/Timecode-Logger-AppleSilicon.zip"
   }
 }
