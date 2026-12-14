@@ -903,3 +903,10 @@ td textarea.note:focus{outline:none;border-color:#0a84ff;background:var(--bg)}
 #rows td.c-tc,#rows td.c-lab,#rows td.c-n{overflow:hidden}
 #rows td.c-act{padding-left:2px;padding-right:6px}
 @media (max-width:900px){#rows td input.tcin{min-width:0;font-size:14px}}
+
+/* Log: ešte užšie začiatky stĺpcov */
+#rows td,table.log thead th{padding-left:4px;padding-right:4px}
+#rows td.c-n,table.log thead th.c-n{padding-left:6px;padding-right:2px}
+#rows td.c-note,table.log thead th.c-note{padding-left:2px}
+#rows td input,#rows td textarea.note{padding:4px 4px}
+#rows td.c-tc input.tcin{padding:4px 2px}

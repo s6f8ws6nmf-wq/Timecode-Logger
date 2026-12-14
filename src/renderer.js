@@ -597,9 +597,9 @@ function setLibrary(data, path) {
 
 
 // ---------- log columns: show / hide and resize (saved in localStorage "tcCols") ----------
-const COL_DEF = { w: { n: 40, tc: 124, lab: 110 }, vis: { n: true, tc: true, lab: true } };
+const COL_DEF = { w: { n: 34, tc: 112, lab: 100 }, vis: { n: true, tc: true, lab: true } };
 const COL_NAMES = { n: '#', tc: 'Timecode', lab: 'Štítok' };
-let colCfg = (() => { try { const c = JSON.parse(localStorage.getItem('tcCols') || '{}'); const ow = { n: 48, tc: 150, lab: 130 }; for (const k in ow) if (c.w && c.w[k] === ow[k]) delete c.w[k];   // staré predvolené šírky → nové, užšie
+let colCfg = (() => { try { const c = JSON.parse(localStorage.getItem('tcCols') || '{}'); for (const ow of [{ n: 48, tc: 150, lab: 130 }, { n: 40, tc: 124, lab: 110 }]) for (const k in ow) if (c.w && c.w[k] === ow[k]) delete c.w[k];   // staré predvolené šírky → nové, užšie
     return { w: { ...COL_DEF.w, ...(c.w || {}) }, vis: { ...COL_DEF.vis, ...(c.vis || {}) } }; } catch (_) { return JSON.parse(JSON.stringify(COL_DEF)); } })();
 function fitNote(t) { if (!t) return; t.style.height = 'auto'; t.style.height = Math.max(26, t.scrollHeight) + 'px'; }
 function fitNotes() { document.querySelectorAll('#rows textarea.note').forEach(fitNote); }
