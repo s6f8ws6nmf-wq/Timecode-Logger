@@ -248,6 +248,7 @@ function renderTable(newId) {
     tr.dataset.id = e.id;
     if (e.id === newId) tr.classList.add('new');
     if (/^(KLAPKA|SLATE)$/.test(e.label || '')) tr.classList.add('slate-row');
+    if (e.flag) tr.classList.add('flagged');
 
     const tdN = document.createElement('td'); tdN.className = 'c-n'; tdN.textContent = i + 1;
     if (e.src === 'phone') { tdN.classList.add('from-phone'); tdN.title = e.by ? `Zapísal(a): ${e.by}` : 'Zapísané z iPhonu'; if (e.by) tdN.dataset.by = e.by; }
@@ -296,6 +297,14 @@ function renderTable(newId) {
       entries = entries.filter((x) => x.id !== e.id);
       setDirty(true); render(); status(`Záznam ${e.tc} vymazaný.`);
     });
+    const flg = document.createElement('button');
+    flg.className = 'flagbtn' + (e.flag ? ' on' : ''); flg.title = e.flag ? 'Zrušiť vlajočku (poznámka nebude červená v PDF)' : 'Vlajočko – poznámka bude červená a zvýraznená v PDF';
+    flg.addEventListener('click', () => {
+      if (e.flag) delete e.flag; else e.flag = true;
+      e.m = Date.now(); setDirty(true); render(e.id); status(e.flag ? `Vlajočko: ${e.tc}` : `Vlajočko zrušené: ${e.tc}`);
+    });
+    setIcoText(flg, 'flag', '');
+    tdAct.appendChild(flg);
     tdAct.appendChild(del);
 
     tr.append(tdN, tdTc, tdLab, tdNote, tdAct);
@@ -520,7 +529,7 @@ const exportPremiere = () => exportMarkers('premiere');
 const exportResolve = () => exportMarkers('resolve');
 
 // ---------- Library: create / open / switch ----------
-const mapEntries = (list) => (list || []).map((e) => ({ id: nextId++, uid: e.uid || newUid(), src: e.src, by: e.by || '', tc: framesToTc(parseTcLoose(e.tc) ?? 0), label: e.label || '', note: e.note || '', ...(e.scene ? { scene: e.scene } : {}), ...(e.m ? { m: e.m } : {}) }));
+const mapEntries = (list) => (list || []).map((e) => ({ id: nextId++, uid: e.uid || newUid(), src: e.src, by: e.by || '', tc: framesToTc(parseTcLoose(e.tc) ?? 0), label: e.label || '', note: e.note || '', ...(e.scene ? { scene: e.scene } : {}), ...(e.flag ? { flag: true } : {}), ...(e.m ? { m: e.m } : {}) }));
 const mapTranscript = (list) => (list || []).filter((t) => parseTcLoose(t.tc) !== null).map((t) => ({ id: aiNextId++, f: parseTcLoose(t.tc), tc: framesToTc(parseTcLoose(t.tc)), text: t.text || '' }));
 const mapSuggestions = (list) => (list || []).filter((x) => parseTcLoose(x.tc) !== null).map((x) => ({ id: aiNextId++, f: parseTcLoose(x.tc), tc: framesToTc(parseTcLoose(x.tc)), kind: x.kind || 'iné', note: x.note || '', state: x.state || 'new' }));
 function nextDayLabel(q) {

@@ -2,6 +2,9 @@
 (function (root) {
   const api = root.I18N_DICT || require("./i18n-dict");
   api.add("hu", {
+  "Vlajočko – poznámka bude červená a zvýraznená v PDF": "Zászló – a megjegyzés piros és kiemelt lesz a PDF-ben",
+  "Zrušiť vlajočku (poznámka nebude červená v PDF)": "Zászló törlése (a megjegyzés nem lesz piros a PDF-ben)",
+
   "Scenár s logmi (PDF)": "Forgatókönyv naplókkal (PDF)",
   "Pripravujem náhľad PDF…": "PDF előnézet készül…",
   "v logu": "a naplóban",

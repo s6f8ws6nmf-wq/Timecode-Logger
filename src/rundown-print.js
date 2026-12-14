@@ -128,6 +128,7 @@
   .G table.lg{width:100%;border-collapse:collapse}
   .G table.lg td{border:0;border-top:1px solid #ece6c8;padding:2px 2px;vertical-align:top}
   .G table.lg tr:first-child td{border-top:0}
+  .G table.lg tr.flag td{color:#C00000;font-weight:bold;background:#FFE2E2}
   .G td.tc{font-family:Menlo,"DejaVu Sans Mono",monospace;font-size:7.3pt;white-space:nowrap;color:#3B4D6B;width:1%;padding-right:5px}
   .G .nolog{color:#bbb}
   .pt th{text-align:left;font-size:8pt;background:#F1F2F4;border:1px solid #cfd3da;padding:3px 5px}
@@ -278,7 +279,7 @@
     if (opts.logs) {
       if (b.status === 'shot') G += '<div class="shot">✓ NATOČENÉ</div>';
       if (b.prod) G += `<div class="prod"><b>Z VÝROBY</b><div>${b.prod}</div></div>`;
-      if (b.log && b.log.length) G += `<table class="lg">${b.log.map((e) => `<tr><td class="tc">${esc(e.tc)}</td><td>${e.label ? `<b>${esc(e.label)}</b> ` : ''}${esc(e.note)}</td></tr>`).join('')}</table>`;
+      if (b.log && b.log.length) G += `<table class="lg">${b.log.map((e) => `<tr${e.flag ? ' class="flag"' : ''}><td class="tc">${esc(e.tc)}</td><td>${e.label ? `<b>${esc(e.label)}</b> ` : ''}${esc(e.note)}</td></tr>`).join('')}</table>`;
       if (!G) G = '<div class="nolog">—</div>';
     }
     return pre + `<tr class="blk${b.type === 'tmz' ? ' tmz' : b.type === 'band' ? ' bandx' : b.type === 'note' ? ' notex' : ''}${b.status === 'cut' ? ' cut' : ''}${opts.logs ? ' w3' : ''}"><td class="L"${crewBg ? ` style="background:${crewBg}"` : b.type === 'band' && RD.BAND_KINDS[b.color] ? ` style="background:${rgb(RD.tint(RD.bandColor(b), 0.9))}"` : ''}>${L}</td><td class="R">${R}</td>${opts.logs ? `<td class="G">${G}</td>` : ''}</tr>`;

@@ -407,7 +407,7 @@
         if (sc || d.rd) slates.push({ e, scene: sc, day: d.rd });
         continue;
       }
-      const it = { tc: e.tc, label: e.label || '', note: e.note || '', by: e.by || '', day: d.label };
+      const it = { tc: e.tc, label: e.label || '', note: e.note || '', by: e.by || '', day: d.label, ...(e.flag ? { flag: true } : {}) };
       if (e.scene && known.has(e.scene)) { if (!logs.has(e.scene)) logs.set(e.scene, []); logs.get(e.scene).push(it); }
       else if (d.rd) { if (!loose.has(d.rd)) loose.set(d.rd, []); loose.get(d.rd).push(it); }
       }

@@ -2,6 +2,9 @@
 (function (root) {
   const api = root.I18N_DICT || require("./i18n-dict");
   api.add("cs", {
+  "Vlajočko – poznámka bude červená a zvýraznená v PDF": "Vlajka – poznámka bude červená a zvýrazněná v PDF",
+  "Zrušiť vlajočku (poznámka nebude červená v PDF)": "Zrušit vlajku (poznámka nebude červená v PDF)",
+
   "Scenár s logmi (PDF)": "Scénář s logy (PDF)",
   "Pripravujem náhľad PDF…": "Připravuji náhled PDF…",
   "v logu": "v logu",

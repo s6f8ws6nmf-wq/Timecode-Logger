@@ -4,6 +4,9 @@
 (function (root) {
   'use strict';
   const DICT = {
+  "Vlajočko – poznámka bude červená a zvýraznená v PDF": "Flag – note will be red and highlighted in the PDF",
+  "Zrušiť vlajočku (poznámka nebude červená v PDF)": "Remove flag (note will not be red in the PDF)",
+
   "Scenár s logmi (PDF)": "Script with logs (PDF)",
   "Pripravujem náhľad PDF…": "Preparing the PDF preview…",
   "v logu": "in the log",

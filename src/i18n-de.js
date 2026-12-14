@@ -2,6 +2,9 @@
 (function (root) {
   const api = root.I18N_DICT || require("./i18n-dict");
   api.add("de", {
+  "Vlajočko – poznámka bude červená a zvýraznená v PDF": "Markieren – Notiz erscheint rot und hervorgehoben im PDF",
+  "Zrušiť vlajočku (poznámka nebude červená v PDF)": "Markierung entfernen (Notiz nicht mehr rot im PDF)",
+
   "Scenár s logmi (PDF)": "Skript mit Logs (PDF)",
   "Pripravujem náhľad PDF…": "PDF-Vorschau wird erstellt…",
   "v logu": "im Log",

@@ -866,3 +866,10 @@ button.icon-only svg.ico{font-size:15px;width:16px;height:16px;margin:0}
 :root[data-theme="light"] .dot{background:#9aa3b2}
 :root[data-theme="light"] .sp-lb-cap{color:#ddd}
 :root[data-theme="light"] .sp-tech span,:root[data-theme="light"] .sp-shift-pop{background:var(--panel)}
+
+/* Vlajočko – zvýraznený zápis (červená poznámka aj v PDF) */
+#rows .flagbtn{background:transparent;border:0;color:var(--muted,#8e8e93);opacity:.45;cursor:pointer;padding:2px 4px}
+#rows tr:hover .flagbtn,#rows .flagbtn.on{opacity:1}
+#rows .flagbtn.on{color:#ff453a}
+#rows tr.flagged td{background:rgba(255,69,58,.16)}
+#rows tr.flagged input.note{color:#ff453a;font-weight:700}

@@ -51,7 +51,7 @@
         let dayNeeded = newer(d.m);
         for (const e of d.entries || []) {
           if (newer(e.m)) {
-            out.entries.push({ seq: q.id, day: d.id, uid: e.uid, tc: e.tc, label: e.label || '', note: e.note || '', src: e.src || '', by: e.by || '', ...(e.scene ? { scene: e.scene } : {}), m: e.m || 0 });
+            out.entries.push({ seq: q.id, day: d.id, uid: e.uid, tc: e.tc, label: e.label || '', note: e.note || '', src: e.src || '', by: e.by || '', ...(e.scene ? { scene: e.scene } : {}), ...(e.flag ? { flag: true } : {}), m: e.m || 0 });
             dayNeeded = true;
           }
         }
