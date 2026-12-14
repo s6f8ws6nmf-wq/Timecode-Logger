@@ -102,7 +102,7 @@ struct FoundMacsSection: View {
                     else if paired {
                         Label(LK("Spárované"), systemImage: "checkmark.circle.fill").font(.caption.bold()).foregroundColor(.green)
                     } else {
-                        Button(LK("Pripojiť")) { Task { await connect(f) } }.buttonStyle(.borderedProminent).tint(.blue).disabled(waiting != nil)
+                        Button(LK("Pripojiť")) { Task { await connect(f) } }.buttonStyle(.borderedProminent).tint(Color.tclAccent).disabled(waiting != nil)
                     }
                 }
                 .padding(12).background(Color.panel).clipShape(RoundedRectangle(cornerRadius: 12))
@@ -182,7 +182,7 @@ struct CodePairSection: View {
                 if busy { ProgressView().padding(.horizontal, 8) }
                 else {
                     Button(LK("Pripojiť")) { Task { await go() } }
-                        .buttonStyle(.borderedProminent).tint(.blue)
+                        .buttonStyle(.borderedProminent).tint(Color.tclAccent)
                         .disabled(code.filter { $0.isNumber }.count != 6)
                 }
             }

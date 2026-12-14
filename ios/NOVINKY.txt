@@ -1,3 +1,1 @@
-• Tlačidlo Nastavenia má ikonu troch posuvníkov (rovnako ako na Macu)
-• Vlajočko: zápis sa dá označiť vlajkou (úprava zápisu) – v PDF scenára je červený a zvýraznený
-• Delený štáb: prepínač štábu A/B nad logom, zápisy dostanú značku štábu
+• Akcentová farba je tyrkysová namiesto modrej (tlačidlá, zvýraznenia, prepínače)

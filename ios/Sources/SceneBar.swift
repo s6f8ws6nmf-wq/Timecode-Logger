@@ -49,7 +49,7 @@ struct SceneBar: View {
                     ForEach([""] + crews, id: \.self) { c in
                         Button { pickCrew(c) } label: {
                             Text(c.isEmpty ? L("Všetky") : c).font(.subheadline.weight(.bold)).frame(minWidth: 40).padding(.vertical, 6).padding(.horizontal, 10)
-                                .background(crew == c ? (c.isEmpty ? Color.blue : Color.crew(c)) : Color.panel2)
+                                .background(crew == c ? (c.isEmpty ? Color.tclAccent : Color.crew(c)) : Color.panel2)
                                 .foregroundColor(crew == c ? (c.isEmpty ? .white : .black) : .primary)
                                 .clipShape(RoundedRectangle(cornerRadius: 9))
                         }
@@ -115,7 +115,7 @@ struct SceneBar: View {
             if !time.isEmpty { Text(time).font(.caption.monospacedDigit()).foregroundColor(.secondary).frame(width: 46, alignment: .leading) }
             Text(title).strikethrough(cut).foregroundColor(cut ? .secondary : .primary)
             Spacer()
-            if on { Image(systemName: "checkmark").foregroundColor(.blue) }
+            if on { Image(systemName: "checkmark").foregroundColor(Color.tclAccent) }
         }
     }
 

@@ -34,6 +34,8 @@ extension Color {
     }
     static let tcBright = Color(red: 0.24, green: 1.0, blue: 0.54)                 // on black displays (always bright)
     static let tcGreen = dyn(light: (0.04, 0.56, 0.29), dark: (0.24, 1.0, 0.54))    // as text on the background
+    static let tclAccent = Color(red: 44.0/255, green: 196.0/255, blue: 185.0/255)   // akcent (tyrkysová)
+    static let onAccent = Color(red: 0.024, green: 0.196, blue: 0.184)             // text na akcente
     static let rec = Color(red: 1.0, green: 0.23, blue: 0.19)
     static let panel = dyn(light: (1, 1, 1), dark: (0.10, 0.11, 0.14))
     static let panel2 = dyn(light: (0.89, 0.91, 0.94), dark: (0.16, 0.19, 0.25))
@@ -46,7 +48,7 @@ extension Color {
 struct ThemedModifier: ViewModifier {
     @AppStorage("tcl.theme") private var theme = "auto"
     func body(content: Content) -> some View {
-        content.preferredColorScheme(theme == "light" ? .light : theme == "dark" ? .dark : nil)
+        content.preferredColorScheme(theme == "light" ? .light : theme == "dark" ? .dark : nil).tint(Color.tclAccent)
     }
 }
 extension View { func themed() -> some View { modifier(ThemedModifier()) } }
@@ -80,7 +82,7 @@ struct PairView: View {
                     Label(LK("Spárovať s Macom (QR kód)"), systemImage: "qrcode.viewfinder")
                         .font(.title3.bold()).frame(maxWidth: .infinity, minHeight: 60)
                 }
-                .buttonStyle(.borderedProminent).tint(.blue)
+                .buttonStyle(.borderedProminent).tint(Color.tclAccent)
 
                 Divider()
                 Text(LK("Alebo vložte odkaz z Macu – aj odkaz Zdieľať (funguje odkiaľkoľvek):")).font(.footnote).foregroundColor(.secondary)
@@ -280,7 +282,7 @@ struct MainView: View {
                 Button { store.undoDelete() } label: {
                     Label(LK("Vrátiť"), systemImage: "arrow.uturn.backward").font(.headline)
                         .padding(.horizontal, 14).padding(.vertical, 9)
-                        .background(Color.blue).foregroundColor(.white).clipShape(Capsule())
+                        .background(Color.tclAccent).foregroundColor(Color.onAccent).clipShape(Capsule())
                 }
             }
             .padding(.leading, 16).padding(.trailing, 8).padding(.vertical, 8)
@@ -304,7 +306,7 @@ struct MainView: View {
                         VStack(alignment: .leading, spacing: 1) {
                             if !store.sequence.isEmpty {
                                 Text(store.sequence).font(.system(size: 10.5, weight: .bold)).tracking(0.8).textCase(.uppercase)
-                                    .foregroundColor(.blue).lineLimit(1)
+                                    .foregroundColor(Color.tclAccent).lineLimit(1)
                             }
                             Text(([store.day].filter { !$0.isEmpty }.joined() + (store.date.isEmpty ? "" : " · " + Fmt.short(store.date))).ifEmpty(store.sequence.isEmpty ? (store.active?.name ?? "TC Logger") : ""))
                                 .font(.system(size: 16, weight: .semibold)).lineLimit(1)
@@ -811,7 +813,7 @@ struct EntryListRow: View {
                 Button(role: .destructive, action: onDelete) { Label(LK("Vymazať"), systemImage: "trash") }
             }
             .swipeActions(edge: .leading, allowsFullSwipe: true) {
-                Button(action: onEdit) { Label(LK("Upraviť"), systemImage: "pencil") }.tint(.blue)
+                Button(action: onEdit) { Label(LK("Upraviť"), systemImage: "pencil") }.tint(Color.tclAccent)
             }
             .contextMenu {
                 Button(action: onEdit) { Label(LK("Upraviť"), systemImage: "pencil") }

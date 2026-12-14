@@ -114,7 +114,7 @@ struct UpdateBanner: View {
     var body: some View {
         if let u = store.appUpdate, store.hiddenUpdate != u.version {
             HStack(spacing: 10) {
-                Image(systemName: "arrow.down.circle.fill").font(.title3).foregroundColor(.blue)
+                Image(systemName: "arrow.down.circle.fill").font(.title3).foregroundColor(Color.tclAccent)
                 VStack(alignment: .leading, spacing: 1) {
                     Text(L("Nová verzia") + " \(u.version)").font(.subheadline.bold())
                     Text(!info.isEmpty ? info : Updater.hasSideStore ? (failed ? L("Otvorte SideStore a aktualizujte TC Logger tam.") : L("Nainštaluje sa cez SideStore."))
@@ -125,7 +125,7 @@ struct UpdateBanner: View {
                 if busy { ProgressView() }
                 if Updater.hasSideStore {
                     Button(LK("Aktualizovať")) { Updater.install(u) { ok in failed = !ok } }
-                        .font(.subheadline.bold()).buttonStyle(.borderedProminent).tint(.blue)
+                        .font(.subheadline.bold()).buttonStyle(.borderedProminent).tint(Color.tclAccent)
                 } else {
                     Menu {
                         Button { busy = true; Task { if let f = await Updater.download(u) { ipa = ShareItem(url: f) } else { info = L("Stiahnutie sa nepodarilo.") }; busy = false } } label: {
@@ -136,7 +136,7 @@ struct UpdateBanner: View {
                         }
                     } label: {
                         Text(LK("Aktualizovať")).font(.subheadline.bold()).padding(.horizontal, 12).padding(.vertical, 7)
-                            .background(Color.blue).foregroundColor(.white).clipShape(Capsule())
+                            .background(Color.tclAccent).foregroundColor(Color.onAccent).clipShape(Capsule())
                     }
                     .disabled(busy)
                 }
