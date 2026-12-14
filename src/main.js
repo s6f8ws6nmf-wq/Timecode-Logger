@@ -209,10 +209,22 @@ function buildMenu() {
   Menu.setApplicationMenu(Menu.buildFromTemplate(trMenu(template)));
 }
 
+// poloha a veľkosť hlavného okna sa pamätá po poslednom zatvorení
+function savedBounds() {
+  const b = prefs.winBounds;
+  if (!b || !(b.width >= 560) || !(b.height >= 480)) return {};
+  try {
+    const ok = screen.getAllDisplays().some((d) => { const a = d.workArea;
+      return b.x + 80 < a.x + a.width && b.x + b.width - 80 > a.x && b.y >= a.y - 20 && b.y + 60 < a.y + a.height; });
+    return ok ? { x: b.x, y: b.y, width: b.width, height: b.height } : { width: b.width, height: b.height };
+  } catch (_) { return {}; }
+}
 function createWindow() {
+  const sb = savedBounds();
   win = new BrowserWindow({
     width: 1380,
     height: 860,
+    ...sb,
     minWidth: 560,
     minHeight: 480,
     title: 'Timecode Logger',
@@ -224,8 +236,17 @@ function createWindow() {
     }
   });
   win.loadFile(path.join(__dirname, 'index.html'));
+  if (prefs.winBounds && prefs.winBounds.max) win.maximize();
+  const keepBounds = () => {
+    if (!win || win.isDestroyed() || win.isMinimized() || win.isFullScreen()) return;
+    prefs.winBounds = { ...win.getNormalBounds(), max: win.isMaximized() }; savePrefs();
+  };
+  let bt = null;
+  const keepSoon = () => { clearTimeout(bt); bt = setTimeout(keepBounds, 600); };
+  win.on('resize', keepSoon); win.on('move', keepSoon);
 
   win.on('close', async (e) => {
+    keepBounds();
     if (forceClose) return;
     e.preventDefault();
     // ask whether to keep the live transcript and AI suggestions
