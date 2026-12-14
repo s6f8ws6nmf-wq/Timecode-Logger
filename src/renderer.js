@@ -240,6 +240,11 @@ function render(newId) {
     }
   }
 }
+// entries stay in timecode order (stable: equal TCs keep their order)
+function sortByTc() {
+  const k = new Map(entries.map((x, n) => [x, n]));
+  entries.sort((a, b) => ((parseTc(a.tc) ?? 0) - (parseTc(b.tc) ?? 0)) || (k.get(a) - k.get(b)));
+}
 function renderTable(newId) {
   const tbody = $('rows');
   tbody.innerHTML = '';
@@ -265,7 +270,14 @@ function renderTable(newId) {
       if (f === null) { tcIn.value = e.tc; tcIn.classList.remove('bad'); status('Neplatný timecode – ponechaná pôvodná hodnota.'); return; }
       const v = framesToTc(f);
       tcIn.value = v; tcIn.classList.remove('bad');
-      if (v !== e.tc) { e.tc = v; setDirty(true); status(`Záznam ${i + 1}: timecode upravený na ${v}`); }
+      if (v !== e.tc) {
+        e.tc = v; e.m = Date.now(); setDirty(true);
+        sortByTc();
+        render(e.id);
+        const row = document.querySelector(`tr[data-id="${e.id}"]`);
+        if (row) row.scrollIntoView({ block: 'nearest' });
+        status(`Záznam ${entries.indexOf(e) + 1}: timecode upravený na ${v}, zoradené podľa času`);
+      }
     });
     tcIn.addEventListener('keydown', (ev) => {
       if (ev.key === 'Enter') { tcIn.blur(); }
@@ -1542,7 +1554,7 @@ function applyRemoteOps(ops) {
       if (typeof op.note === 'string') existing.note = op.note;
       if (typeof op.label === 'string') existing.label = op.label;
       if (typeof op.flag === 'boolean') { if (op.flag) existing.flag = true; else delete existing.flag; existing.m = Date.now(); }
-      if (typeof op.tc === 'string' && parseTc(op.tc) !== null) existing.tc = framesToTc(parseTc(op.tc));
+      if (typeof op.tc === 'string' && parseTc(op.tc) !== null) existing.tc = framesToTc(parseTc(op.tc)); if (existing.tc !== undefined) { sortByTc(); }
       changed = true;
     }
   }

@@ -1,8 +1,8 @@
 {
-  "version": "2.0.36",
-  "notes": "• Export do archívu Rundown Companion: scenár s logmi + PDF do ARCHIVE",
+  "version": "2.0.37",
+  "notes": "• Po úprave timecodu sa zápisy hneď zoradia podľa času",
   "zip": {
-    "x64": "https://github.com/s6f8ws6nmf-wq/Timecode-Logger/releases/download/v2.0.36/Timecode-Logger-Intel.zip",
-    "arm64": "https://github.com/s6f8ws6nmf-wq/Timecode-Logger/releases/download/v2.0.36/Timecode-Logger-AppleSilicon.zip"
+    "x64": "https://github.com/s6f8ws6nmf-wq/Timecode-Logger/releases/download/v2.0.37/Timecode-Logger-Intel.zip",
+    "arm64": "https://github.com/s6f8ws6nmf-wq/Timecode-Logger/releases/download/v2.0.37/Timecode-Logger-AppleSilicon.zip"
   }
 }
