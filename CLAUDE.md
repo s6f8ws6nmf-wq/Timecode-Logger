@@ -46,6 +46,7 @@ Cieľový Mac používateľa: 12" MacBook (Intel Core M, macOS 11.7 Big Sur) –
 - **Horná lišta** (Mac 2.0.14, iOS 1.45, web): sekvencia (modrý nadpis) nad dňom + ▾; Mac: panel `#projPop` (knižnica, sekvencia, deň) sa otvorí tlačidlom `#titleBtn`; iOS/web: ikony Knižnica / Export / Nastavenia, zriedkavé veci sú v Nastaveniach.
 
 ## Vydanie
+- **Windows** (2.0.41): `.github/workflows/windows.yml` (windows-latest, pri zmene version.json) → `scripts/pack-win.js` (electron-packager win32 x64 + cloudflared.exe), `build/windows.iss` (Inno Setup, inštalácia pre používateľa bez admina) → `Timecode-Logger-Windows-Setup.exe` + `Timecode-Logger-Windows.zip` sa nahrajú do vydania `v<ver>` (čaká, kým ho vytvorí Mac workflow). Na Windows nie je Apple prepis, offline whisper, Bonjour párovanie ani samoinštalácia – predvolený prepis Groq (`IS_WIN`/`DEF_ENGINE` v renderer.js), aktualizácia otvorí stiahnutie inštalátora (`WIN_URL`). Lokálne sa Windows build otestovať nedá – skontroluj beh (`gh run list --workflow windows.yml`).
 - Mac: `scripts/release-mac.sh 2.x.y "• novinky"` zvýši verziu (package.json, version.json) a pushne. **Repozitár je súkromný
   a prekročil Git LFS limit** → DMG/ZIP sa necommitujú: `.github/workflows/mac.yml` (ubuntu, pri zmene version.json) ich zostaví
   cez `scripts/build-mac.sh` (pack per arch, rcodesign ad-hoc, DMG cez xorriso, ZIP) a vydá GitHub Release `v<ver>`. Release sa
