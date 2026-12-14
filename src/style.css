@@ -750,6 +750,21 @@ tr.scene-sep td{height:24px;background:#1d1f33;color:#a5a6fb;font-size:11px;font
 .projpop .libbtn{max-width:none}
 .projpop .fld select{max-width:none;min-width:150px}
 
+/* ===== Panel scény: väčšie tlačidlá (ľahko trafiteľné) ===== */
+.sp-head{gap:10px;padding:10px 12px}
+.sp-head .sc-row{flex-wrap:wrap;gap:8px;row-gap:8px}
+.sp-head .sc-lab{font-size:12px}
+.sp-head .sc-pos{font-size:14px;font-weight:600}
+.sp-head .sc-nav{min-height:36px;padding:6px 13px;font-size:14px;font-weight:600;border-radius:10px}
+.sp-head .sp-auto{padding:6px 13px;font-size:14px;gap:6px}
+.sp-head .sp-auto .ico{width:17px;height:17px}
+.sp-head .sc-crew{height:36px;max-width:none;font-size:14px;padding:0 10px;border-radius:10px}
+.sp-head .sp-hide{min-width:40px;padding:0 10px;font-size:20px}
+.sp-head .sc-row:last-child{flex-wrap:nowrap}
+.sp-head .sc-row:last-child .sc-nav{flex:none;min-width:46px;min-height:46px;padding:0;font-size:24px;font-weight:500}
+.sp-head .sc-sel{height:46px;font-size:15px;padding:0 14px;border-radius:10px}
+.sp-next,.sp-first{min-height:38px;font-size:14px;padding:8px 14px;border-radius:10px}
+
 /* ===== Svetlý režim: automaticky podľa systému, alebo vynútene cez <html data-theme="light|dark"> ===== */
 @media (prefers-color-scheme:light){
 :root:not([data-theme="dark"]){--bg:#f5f6f8;--panel:#ffffff;--panel2:#eef0f4;--line:#d5d9e1;--text:#0f172a;--muted:#5d6a7e;--sel:#dbe6fa;--warn:#b45309;--tc:#0a8f4a;--blue:#0a6fd8;color-scheme:light}
