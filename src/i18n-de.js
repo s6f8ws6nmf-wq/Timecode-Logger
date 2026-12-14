@@ -2,6 +2,17 @@
 (function (root) {
   const api = root.I18N_DICT || require("./i18n-dict");
   api.add("de", {
+  "Náhľad exportu": "Export-Vorschau",
+  "Náhľad exportu – ukáže, ako bude vyzerať súbor pred uložením": "Export-Vorschau – zeigt die Datei vor dem Speichern",
+  "Formát": "Format",
+  "Exportovať…": "Exportieren…",
+  "Avid markery (TXT)": "Avid-Marker (TXT)",
+  "Adobe Premiere Pro (XML)": "Adobe Premiere Pro (XML)",
+  "DaVinci Resolve (EDL)": "DaVinci Resolve (EDL)",
+  "záznam": "Eintrag",
+  "záznamy": "Einträge",
+  "záznamov": "Einträge",
+
   "Stĺpce": "Spalten",
   "Poznámka je vždy zobrazená.": "Die Notiz wird immer angezeigt.",
   "Pôvodné šírky": "Standardbreiten",

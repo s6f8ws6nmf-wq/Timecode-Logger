@@ -23,8 +23,9 @@
     <button id="btnShare" class="icon-only-narrow" data-i="globe" title="Zdieľať živý log cez internet – odkaz pre kohokoľvek">Zdieľať</button>
     <button id="btnPhone" class="icon-only-narrow" data-i="phone" title="Pripojiť iPhone (⇧⌘I)">iPhone</button>
     <button id="btnImport" class="icon-only-narrow" data-i="download" title="Importovať TXT (aj Avid markery, CSV) do vybraného výrobného dňa (⌘I)">Import</button>
+    <button id="btnPreview" class="icon-only-narrow" data-i="doc" title="Náhľad exportu – ukáže, ako bude vyzerať súbor pred uložením">Náhľad exportu</button>
     <button id="btnMarkers" class="primary icon-only-narrow" data-i="share" title="TXT / Avid / Premiere Pro / DaVinci Resolve">Export</button>
-    <button id="btnSettings" class="icon-only-narrow" data-i="gear" title="Nastavenia (⌘,)">Nastavenia</button>
+    <button id="btnSettings" class="icon-only" data-i="gear" title="Nastavenia (⌘,)" aria-label="Nastavenia"></button>
   </div>
 </header>
 
@@ -92,6 +93,19 @@
 </div>
 
 <footer class="status"><span id="status">Pripravené</span><span><span id="phoneCount"></span><span id="netState"></span><span id="count"></span></span></footer>
+
+<div id="prevModal" class="modal hidden">
+  <div class="modal-box prev-box">
+    <div class="prev-head">
+      <h3>Náhľad exportu</h3>
+      <label class="prev-f">Formát <select id="prevKind"><option value="txt">Poznámky (TXT)</option><option value="avid">Avid markery (TXT)</option><option value="premiere">Adobe Premiere Pro (XML)</option><option value="resolve">DaVinci Resolve (EDL)</option></select></label>
+      <label class="prev-f">Čo exportovať <select id="prevFlt"><option value="all">Všetko</option><option value="slates">Iba klapky</option><option value="logs">Bez klapiek</option></select></label>
+      <span id="prevCount" class="prev-n"></span>
+    </div>
+    <pre id="prevText" class="prev-text"></pre>
+    <div class="modal-btns"><button id="prevClose">Zavrieť</button><button id="prevExport" class="primary">Exportovať…</button></div>
+  </div>
+</div>
 
 <div id="modal" class="modal hidden">
   <div class="modal-box">

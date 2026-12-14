@@ -1341,6 +1341,35 @@ $('btnMarkers').addEventListener('click', async () => {
   while ((choice = await window.api.markerMenu({ x: r.left, y: r.bottom + 4, day: shootDay(), seq: sequenceName(), filter: exportFilter, hasRundown: !!(curSeq() && curSeq().rundown) })) && choice.startsWith('filter:')) setExportFilter(choice.slice(7));
   runExport(choice);
 });
+// ---------- export preview: shows the file as it would be saved ----------
+const PREVIEW_MAX = 400;
+function renderPreview() {
+  const kind = $('prevKind').value;
+  setExportFilter($('prevFlt').value);
+  const n = expList().length;
+  let text = '';
+  try { text = ({ txt: buildTxt, avid: buildAvid, premiere: buildPremiere, resolve: buildResolve }[kind] || buildTxt)(); } catch (e) { text = 'Náhľad sa nepodarilo vytvoriť: ' + (e && e.message); }
+  const lines = text.split('\n');
+  $('prevText').textContent = n ? (lines.length > PREVIEW_MAX ? lines.slice(0, PREVIEW_MAX).join('\n') + `\n… (zobrazených prvých ${PREVIEW_MAX} z ${lines.length} riadkov)` : text) : 'Žiadne záznamy na export.';
+  $('prevCount').textContent = n + ' ' + (n === 1 ? 'záznam' : n >= 2 && n <= 4 ? 'záznamy' : 'záznamov');
+  $('prevExport').disabled = !n;
+}
+function openPreview() {
+  if (!lib) { showWelcome(); return; }
+  document.activeElement && document.activeElement.blur();
+  $('prevFlt').value = exportFilter;
+  $('prevModal').classList.remove('hidden');
+  renderPreview();
+}
+function closePreview() { $('prevModal').classList.add('hidden'); }
+$('btnPreview').addEventListener('click', openPreview);
+$('prevClose').addEventListener('click', closePreview);
+$('prevKind').addEventListener('change', renderPreview);
+$('prevFlt').addEventListener('change', renderPreview);
+$('prevExport').addEventListener('click', () => { const k = $('prevKind').value; closePreview(); runExport(k); });
+$('prevModal').addEventListener('mousedown', (e) => { if (e.target.id === 'prevModal') closePreview(); });
+document.addEventListener('keydown', (e) => { if (e.key === 'Escape' && !$('prevModal').classList.contains('hidden')) closePreview(); });
+
 function runExport(choice) {
   if (!choice) return;
   if (choice === 'rd:pdf') return window.rdPdf && window.rdPdf();

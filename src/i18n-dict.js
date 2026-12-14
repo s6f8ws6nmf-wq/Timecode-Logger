@@ -4,6 +4,17 @@
 (function (root) {
   'use strict';
   const DICT = {
+  "Náhľad exportu": "Export preview",
+  "Náhľad exportu – ukáže, ako bude vyzerať súbor pred uložením": "Export preview – shows how the file will look before saving",
+  "Formát": "Format",
+  "Exportovať…": "Export…",
+  "Avid markery (TXT)": "Avid markers (TXT)",
+  "Adobe Premiere Pro (XML)": "Adobe Premiere Pro (XML)",
+  "DaVinci Resolve (EDL)": "DaVinci Resolve (EDL)",
+  "záznam": "entry",
+  "záznamy": "entries",
+  "záznamov": "entries",
+
   "Stĺpce": "Columns",
   "Poznámka je vždy zobrazená.": "The note is always shown.",
   "Pôvodné šírky": "Default widths",
