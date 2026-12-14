@@ -37,7 +37,7 @@ contextBridge.exposeInMainWorld('api', {
   lang: ipcRenderer.sendSync('get-lang'),
   setLang: (l) => ipcRenderer.invoke('set-lang', l),
   onLang: (cb) => ipcRenderer.on('lang', (_e, l) => cb(l)),
-  applePrepare: () => ipcRenderer.invoke('apple-prepare'),
+  applePrepare: (l) => ipcRenderer.invoke('apple-prepare', l),
   lastLibrary: () => ipcRenderer.invoke('lib-last'),
   createLibrary: (a) => ipcRenderer.invoke('lib-create', a),
   openLibrary: () => ipcRenderer.invoke('lib-open'),

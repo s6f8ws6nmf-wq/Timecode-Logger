@@ -78,6 +78,12 @@
     <button id="aiTwBtn" class="small" data-i="window" title="Otvoriť samostatné okno prepisu (⇧⌘T)"></button>
     <button id="aiHideBtn" class="small" data-i="x" title="Skryť panel Živý prepis (zobrazíte ho tlačidlom Živý prepis hore)"></button>
   </div>
+  <label class="ai-lang" title="Jazyk, ktorý má živý prepis počúvať – ak je nastavený iný, než sa hovorí, prepis píše nezmysly"><span>Jazyk reči</span>
+    <select id="aiLang">
+      <option value="sk-SK">Slovenčina</option><option value="cs-CZ">Čeština</option><option value="en-US">English (US)</option><option value="en-GB">English (UK)</option>
+      <option value="de-DE">Deutsch</option><option value="hu-HU">Magyar</option><option value="pl-PL">Polski</option><option value="uk-UA">Українська</option>
+      <option value="ru-RU">Русский</option><option value="fr-FR">Français</option><option value="it-IT">Italiano</option><option value="es-ES">Español</option>
+    </select></label>
   <div class="col-level" title="Koľko zvuku ide do počítača (úroveň vstupu pre živý prepis)"><span class="col-level-t">Zvuk na vstupe</span><div class="lvlbar"><div id="colMeter"></div><i class="lvl-ok"></i></div><span id="colDb">vypnuté</span></div>
   <div id="trList" class="ai-list"><div class="ai-empty">Tu beží živý prepis s timecodmi.<br><br><b>Kliknite na vetu</b> – zapíše sa do logu s jej timecodom. ⌥+klik ju vloží do poznámky vybraného zápisu.</div></div>
   <div id="colSug" class="col-sug hidden">

@@ -2,6 +2,9 @@
 (function (root) {
   const api = root.I18N_DICT || require("./i18n-dict");
   api.add("de", {
+  "Jazyk reči": "Sprache",
+  "Jazyk, ktorý má živý prepis počúvať – ak je nastavený iný, než sa hovorí, prepis píše nezmysly": "Sprache, auf die das Live-Transkript hören soll – weicht sie vom Gesprochenen ab, entsteht Unsinn",
+
   "Vlajočko – poznámka bude červená a zvýraznená v PDF": "Markieren – Notiz erscheint rot und hervorgehoben im PDF",
   "Zrušiť vlajočku (poznámka nebude červená v PDF)": "Markierung entfernen (Notiz nicht mehr rot im PDF)",
 

@@ -1017,8 +1017,8 @@ ipcMain.handle('ai-transcribe', (_e, args) => {
   return ai ? ai.transcribe(args) : { ok: false, error: 'AI nie je pripravené' };
 });
 ipcMain.handle('local-status', () => (lw ? lw.status() : null));
-ipcMain.handle('apple-prepare', async () => {
-  const r = await appleSpeech.start();
+ipcMain.handle('apple-prepare', async (_e, locale) => {
+  const r = await appleSpeech.start(typeof locale === 'string' && /^[a-z]{2}-[A-Z]{2}$/.test(locale) ? locale : 'sk-SK');
   if (!r.ok) log.error('prepis', 'Apple prepis: ' + r.error);
   return r;
 });

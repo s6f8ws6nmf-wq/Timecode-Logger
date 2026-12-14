@@ -4,6 +4,9 @@
 (function (root) {
   'use strict';
   const DICT = {
+  "Jazyk reči": "Speech language",
+  "Jazyk, ktorý má živý prepis počúvať – ak je nastavený iný, než sa hovorí, prepis píše nezmysly": "Language the live transcript should listen for – if it differs from what is spoken, the transcript is nonsense",
+
   "Vlajočko – poznámka bude červená a zvýraznená v PDF": "Flag – note will be red and highlighted in the PDF",
   "Zrušiť vlajočku (poznámka nebude červená v PDF)": "Remove flag (note will not be red in the PDF)",
 

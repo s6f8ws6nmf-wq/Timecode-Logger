@@ -2,6 +2,9 @@
 (function (root) {
   const api = root.I18N_DICT || require("./i18n-dict");
   api.add("cs", {
+  "Jazyk reči": "Jazyk řeči",
+  "Jazyk, ktorý má živý prepis počúvať – ak je nastavený iný, než sa hovorí, prepis píše nezmysly": "Jazyk, který má živý přepis poslouchat – pokud je jiný než mluvený, přepis píše nesmysly",
+
   "Vlajočko – poznámka bude červená a zvýraznená v PDF": "Vlajka – poznámka bude červená a zvýrazněná v PDF",
   "Zrušiť vlajočku (poznámka nebude červená v PDF)": "Zrušit vlajku (poznámka nebude červená v PDF)",
 

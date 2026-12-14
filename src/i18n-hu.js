@@ -2,6 +2,9 @@
 (function (root) {
   const api = root.I18N_DICT || require("./i18n-dict");
   api.add("hu", {
+  "Jazyk reči": "Beszéd nyelve",
+  "Jazyk, ktorý má živý prepis počúvať – ak je nastavený iný, než sa hovorí, prepis píše nezmysly": "A nyelv, amit az élő átirat hallgat – ha eltér a beszélttől, értelmetlen szöveget ír",
+
   "Vlajočko – poznámka bude červená a zvýraznená v PDF": "Zászló – a megjegyzés piros és kiemelt lesz a PDF-ben",
   "Zrušiť vlajočku (poznámka nebude červená v PDF)": "Zászló törlése (a megjegyzés nem lesz piros a PDF-ben)",
 

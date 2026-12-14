@@ -2,6 +2,9 @@
 (function (root) {
   const api = root.I18N_DICT || require("./i18n-dict");
   api.add("pl", {
+  "Jazyk reči": "Język mowy",
+  "Jazyk, ktorý má živý prepis počúvať – ak je nastavený iný, než sa hovorí, prepis píše nezmysly": "Język, którego ma słuchać transkrypcja na żywo – jeśli różni się od mówionego, wychodzą bzdury",
+
   "Vlajočko – poznámka bude červená a zvýraznená v PDF": "Flaga – notatka będzie czerwona i wyróżniona w PDF",
   "Zrušiť vlajočku (poznámka nebude červená v PDF)": "Usuń flagę (notatka nie będzie czerwona w PDF)",
 

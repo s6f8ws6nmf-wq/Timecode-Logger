@@ -7,7 +7,7 @@ const os = require('os');
 const path = require('path');
 
 function createAppleSpeech({ resourcesPath, devVendorDir, log }) {
-  let proc = null, ready = null, buf = '', seq = 0;
+  let proc = null, ready = null, buf = '', seq = 0, curLocale = '';
   const waits = new Map();
   let state = { running: false, available: null, denied: false, error: '' };
   const tmpDir = fs.mkdtempSync(path.join(os.tmpdir(), 'tcl-speech-'));
@@ -19,7 +19,9 @@ function createAppleSpeech({ resourcesPath, devVendorDir, log }) {
   }
 
   function start(locale = 'sk-SK') {
+    if (ready && locale !== curLocale) stop();            // iný jazyk reči → rozpoznávač sa spustí znova
     if (ready) return ready;
+    curLocale = locale;
     const b = bin();
     if (!b) return Promise.resolve({ ok: false, error: 'Apple prepis nie je v tejto verzii aplikácie – aktualizujte ju.' });
     ready = new Promise((resolve) => {
@@ -41,7 +43,7 @@ function createAppleSpeech({ resourcesPath, devVendorDir, log }) {
             state.denied = true;
             done({ ok: false, error: 'Mac nepovolil rozpoznávanie reči. Povoľte ho: Systémové nastavenia › Bezpečnosť a súkromie › Súkromie › Rozpoznávanie reči › Timecode Logger.' });
           } else if (m.event === 'error') {
-            done({ ok: false, error: m.error === 'unsupported-locale' ? 'Apple prepis nepodporuje slovenčinu na tomto Macu.' : 'Apple prepis: ' + m.error });
+            done({ ok: false, error: m.error === 'unsupported-locale' ? `Apple prepis nepodporuje jazyk ${m.locale || curLocale} na tomto Macu – vyberte iný jazyk reči.` : 'Apple prepis: ' + m.error });
           } else if (m.id && waits.has(m.id)) {
             const w = waits.get(m.id); waits.delete(m.id); w(m);
           }
@@ -60,8 +62,8 @@ function createAppleSpeech({ resourcesPath, devVendorDir, log }) {
     return ready;
   }
 
-  async function transcribe({ wav }) {
-    const r = await start();
+  async function transcribe({ wav, locale }) {
+    const r = await start(locale || curLocale || 'sk-SK');
     if (!r.ok) return { ok: false, error: r.error, retry: false };
     const id = String(++seq);
     const file = path.join(tmpDir, `c${id}.wav`);
