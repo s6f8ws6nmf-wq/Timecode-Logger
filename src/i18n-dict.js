@@ -4,6 +4,13 @@
 (function (root) {
   'use strict';
   const DICT = {
+  "Stĺpce": "Columns",
+  "Poznámka je vždy zobrazená.": "The note is always shown.",
+  "Pôvodné šírky": "Default widths",
+  "Ťahaním zmeníte šírku stĺpca · dvojklik = pôvodná šírka": "Drag to resize the column · double-click = default width",
+  "Stĺpce – zobraziť / skryť · šírku zmeníte ťahaním okraja hlavičky (dvojklik = pôvodná šírka)": "Columns – show / hide · drag a header edge to resize (double-click = default)",
+  "Nastavenia (⌘,)": "Settings (⌘,)",
+
   "Vzhľad": "Appearance",
   "Automaticky (podľa systému)": "Automatic (follow system)",
   "Svetlý": "Light",

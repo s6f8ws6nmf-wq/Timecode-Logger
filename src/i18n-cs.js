@@ -2,6 +2,13 @@
 (function (root) {
   const api = root.I18N_DICT || require("./i18n-dict");
   api.add("cs", {
+  "Stĺpce": "Sloupce",
+  "Poznámka je vždy zobrazená.": "Poznámka je vždy zobrazena.",
+  "Pôvodné šírky": "Původní šířky",
+  "Ťahaním zmeníte šírku stĺpca · dvojklik = pôvodná šírka": "Tažením změníte šířku · dvojklik = původní",
+  "Stĺpce – zobraziť / skryť · šírku zmeníte ťahaním okraja hlavičky (dvojklik = pôvodná šírka)": "Sloupce – zobrazit / skrýt · šířku změníte tažením okraje hlavičky",
+  "Nastavenia (⌘,)": "Nastavení (⌘,)",
+
   "Vzhľad": "Vzhled",
   "Automaticky (podľa systému)": "Automaticky (podle systému)",
   "Svetlý": "Světlý",

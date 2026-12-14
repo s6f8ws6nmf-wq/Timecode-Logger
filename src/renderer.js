@@ -583,6 +583,59 @@ function setLibrary(data, path) {
   LOG('info', 'kniznica', `otvorená (${lib.sequences.length} sekvencií)`);
 }
 
+
+// ---------- log columns: show / hide and resize (saved in localStorage "tcCols") ----------
+const COL_DEF = { w: { n: 48, tc: 150, lab: 130 }, vis: { n: true, tc: true, lab: true } };
+const COL_NAMES = { n: '#', tc: 'Timecode', lab: 'Štítok' };
+let colCfg = (() => { try { const c = JSON.parse(localStorage.getItem('tcCols') || '{}'); return { w: { ...COL_DEF.w, ...(c.w || {}) }, vis: { ...COL_DEF.vis, ...(c.vis || {}) } }; } catch (_) { return JSON.parse(JSON.stringify(COL_DEF)); } })();
+function applyCols() {
+  let css = 'table.log{table-layout:fixed}';
+  for (const k of Object.keys(COL_DEF.w)) {
+    css += colCfg.vis[k] ? `table.log th.c-${k},table.log td.c-${k}{width:${Math.round(colCfg.w[k])}px}` : `table.log th.c-${k},table.log td.c-${k}{display:none}`;
+  }
+  let st = document.getElementById('colStyle');
+  if (!st) { st = document.createElement('style'); st.id = 'colStyle'; document.head.appendChild(st); }
+  st.textContent = css;
+  try { localStorage.setItem('tcCols', JSON.stringify(colCfg)); } catch (_) {}
+}
+function initColResize() {
+  for (const k of Object.keys(COL_DEF.w)) {
+    const th = document.querySelector(`thead th.c-${k}`); if (!th) continue;
+    const h = document.createElement('span'); h.className = 'col-rs'; h.title = 'Ťahaním zmeníte šírku stĺpca · dvojklik = pôvodná šírka';
+    th.appendChild(h);
+    h.addEventListener('dblclick', () => { colCfg.w[k] = COL_DEF.w[k]; applyCols(); });
+    h.addEventListener('mousedown', (ev) => {
+      ev.preventDefault(); ev.stopPropagation();
+      const x0 = ev.clientX, w0 = th.getBoundingClientRect().width;
+      h.classList.add('drag');
+      const mv = (e2) => { colCfg.w[k] = Math.max(34, Math.min(600, w0 + e2.clientX - x0)); applyCols(); };
+      const up = () => { h.classList.remove('drag'); document.removeEventListener('mousemove', mv); document.removeEventListener('mouseup', up); };
+      document.addEventListener('mousemove', mv); document.addEventListener('mouseup', up);
+    });
+  }
+}
+function toggleColPop() {
+  let pop = document.getElementById('colPop');
+  if (pop) { pop.remove(); return; }
+  pop = document.createElement('div'); pop.id = 'colPop'; pop.className = 'colpop';
+  const t = document.createElement('div'); t.className = 'colpop-t'; t.textContent = 'Stĺpce'; pop.appendChild(t);
+  for (const k of Object.keys(COL_DEF.w)) {
+    const lab = document.createElement('label'); const cb = document.createElement('input'); cb.type = 'checkbox'; cb.checked = !!colCfg.vis[k];
+    cb.addEventListener('change', () => { colCfg.vis[k] = cb.checked; applyCols(); });
+    lab.append(cb, document.createTextNode(' ' + COL_NAMES[k])); pop.appendChild(lab);
+  }
+  const fixed = document.createElement('div'); fixed.className = 'colpop-s'; fixed.textContent = 'Poznámka je vždy zobrazená.'; pop.appendChild(fixed);
+  const r = document.createElement('button'); r.className = 'small'; r.textContent = 'Pôvodné šírky';
+  r.addEventListener('click', () => { colCfg = JSON.parse(JSON.stringify(COL_DEF)); applyCols(); pop.remove(); });
+  pop.appendChild(r);
+  document.body.appendChild(pop);
+  const b = $('btnCols').getBoundingClientRect(); pop.style.top = (b.bottom + 6) + 'px'; pop.style.right = Math.max(8, window.innerWidth - b.right) + 'px';
+  setTimeout(() => document.addEventListener('click', function off(e) { if (!e.target.closest('#colPop, #btnCols')) { pop.remove(); document.removeEventListener('click', off); } }), 0);
+}
+applyCols(); initColResize();
+$('btnCols').addEventListener('click', (e) => { e.stopPropagation(); toggleColPop(); });
+$('btnSettings').addEventListener('click', () => openSettings());
+
 // ---------- header: library name, sequence and day pickers ----------
 function renderLibUi() {
   $('libName').textContent = lib ? lib.name : '—';

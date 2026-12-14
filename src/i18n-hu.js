@@ -2,6 +2,13 @@
 (function (root) {
   const api = root.I18N_DICT || require("./i18n-dict");
   api.add("hu", {
+  "Stĺpce": "Oszlopok",
+  "Poznámka je vždy zobrazená.": "A megjegyzés mindig látszik.",
+  "Pôvodné šírky": "Alapértelmezett szélesség",
+  "Ťahaním zmeníte šírku stĺpca · dvojklik = pôvodná šírka": "Húzással átméretezhető · dupla kattintás = alapérték",
+  "Stĺpce – zobraziť / skryť · šírku zmeníte ťahaním okraja hlavičky (dvojklik = pôvodná šírka)": "Oszlopok – megjelenítés / elrejtés · a fejléc szélének húzásával átméretezhető",
+  "Nastavenia (⌘,)": "Beállítások (⌘,)",
+
   "Vzhľad": "Megjelenés",
   "Automaticky (podľa systému)": "Automatikus (rendszer szerint)",
   "Svetlý": "Világos",

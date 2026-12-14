@@ -2,6 +2,13 @@
 (function (root) {
   const api = root.I18N_DICT || require("./i18n-dict");
   api.add("de", {
+  "Stĺpce": "Spalten",
+  "Poznámka je vždy zobrazená.": "Die Notiz wird immer angezeigt.",
+  "Pôvodné šírky": "Standardbreiten",
+  "Ťahaním zmeníte šírku stĺpca · dvojklik = pôvodná šírka": "Ziehen zum Ändern der Breite · Doppelklick = Standard",
+  "Stĺpce – zobraziť / skryť · šírku zmeníte ťahaním okraja hlavičky (dvojklik = pôvodná šírka)": "Spalten – ein-/ausblenden · Kopfkante ziehen zum Ändern der Breite",
+  "Nastavenia (⌘,)": "Einstellungen (⌘,)",
+
   "Vzhľad": "Darstellung",
   "Automaticky (podľa systému)": "Automatisch (nach System)",
   "Svetlý": "Hell",
