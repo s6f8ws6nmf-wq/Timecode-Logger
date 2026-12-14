@@ -7,7 +7,8 @@ const path = require('path');
 
 function createShare({ resourcesPath, devVendorDir, log, onStatus }) {
   const arch = process.arch === 'arm64' ? 'arm64' : 'x64';
-  const candidates = [process.env.TCL_CLOUDFLARED, resourcesPath && path.join(resourcesPath, `cloudflared-${arch}`), devVendorDir && path.join(devVendorDir, `cloudflared-${arch}`)].filter(Boolean);
+  const ext = process.platform === 'win32' ? '.exe' : '';
+  const candidates = [process.env.TCL_CLOUDFLARED, resourcesPath && path.join(resourcesPath, `cloudflared-${arch}${ext}`), devVendorDir && path.join(devVendorDir, `cloudflared-${arch}${ext}`)].filter(Boolean);
   const bin = () => candidates.find((p) => { try { fs.accessSync(p, fs.constants.X_OK); return true; } catch (_) { return false; } });
   let proc = null, url = null, state = 'off', err = '', tail = '';
 

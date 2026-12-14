@@ -1294,7 +1294,7 @@ async function prepareIosUpdate() {
     if (!res.ok) throw new Error('Sťahovanie zlyhalo (HTTP ' + res.status + ').');
     fs.writeFileSync(dest, Buffer.from(await res.arrayBuffer()));
   }
-  const sl = ['/Applications/Sideloadly.app', path.join(os.homedir(), 'Applications', 'Sideloadly.app')].find((p) => fs.existsSync(p));
+  const sl = process.platform !== 'darwin' ? null : ['/Applications/Sideloadly.app', path.join(os.homedir(), 'Applications', 'Sideloadly.app')].find((p) => fs.existsSync(p));
   if (sl) require('child_process').execFile('/usr/bin/open', ['-a', sl, dest], () => {});
   else shell.showItemInFolder(dest);
   log.info('ios', `iPhone appka ${ver} pripravená: ${dest}`);
@@ -1304,7 +1304,7 @@ function iosUpdateMessage(r) {
   return {
     type: 'info', buttons: ['OK'],
     message: `iPhone appka ${r.version} je stiahnutá.`,
-    detail: (r.sideloadly ? 'Otvoril sa Sideloadly. ' : 'Sideloadly sa nenašiel v Aplikáciách – súbor je vo Finderi. ') +
+    detail: (r.sideloadly ? 'Otvoril sa Sideloadly. ' : (process.platform === 'win32' ? 'Súbor je v priečinku Stiahnuté – otvorte ho v Sideloadly. ' : 'Sideloadly sa nenašiel v Aplikáciách – súbor je vo Finderi. ')) +
       `Pripojte iPhone (kábel alebo Wi‑Fi), v Sideloadly vyberte súbor ${path.basename(r.path)} (ak tam ešte nie je – pretiahnite ho z priečinka Stiahnuté), vyberte iPhone a kliknite Start. Zápisy v iPhone ostanú.`
   };
 }
@@ -1315,7 +1315,8 @@ async function iosUpdateFromMenu() {
 
 // ---- update check (GitHub) ----
 const UPDATE_URL = 'https://raw.githubusercontent.com/s6f8ws6nmf-wq/Timecode-Logger/main/version.json';
-const DMG_URL = (arch) => `https://github.com/s6f8ws6nmf-wq/Timecode-Logger/releases/latest/download/Timecode-Logger-${arch === 'arm64' ? 'AppleSilicon' : 'Intel'}.dmg`;
+const WIN_URL = 'https://github.com/s6f8ws6nmf-wq/Timecode-Logger/releases/latest/download/Timecode-Logger-Windows-Setup.exe';
+const DMG_URL = (arch) => process.platform === 'win32' ? WIN_URL : `https://github.com/s6f8ws6nmf-wq/Timecode-Logger/releases/latest/download/Timecode-Logger-${arch === 'arm64' ? 'AppleSilicon' : 'Intel'}.dmg`;
 function newer(a, b) {   // is version a newer than b
   const pa = String(a).split('.').map(Number), pb = String(b).split('.').map(Number);
   for (let i = 0; i < 3; i++) { if ((pa[i] || 0) !== (pb[i] || 0)) return (pa[i] || 0) > (pb[i] || 0); }
@@ -1356,7 +1357,7 @@ async function checkForUpdates(manual) {
   }
   if (updateShown && !manual) return;
   updateShown = true;
-  const zipUrl = info.zip && info.zip[process.arch === 'arm64' ? 'arm64' : 'x64'];
+  const zipUrl = process.platform === 'darwin' ? (info.zip && info.zip[process.arch === 'arm64' ? 'arm64' : 'x64']) : null;   // Windows: stiahne sa inštalátor
   const r = await dialog.showMessageBox(win, {
     type: 'info',
     buttons: zipUrl ? ['Aktualizovať teraz', 'Neskôr'] : ['Stiahnuť novú verziu', 'Neskôr'],

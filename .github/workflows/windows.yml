@@ -1,0 +1,67 @@
+name: Windows – Timecode Logger (inštalátor + ZIP → GitHub Release)
+
+on:
+  push:
+    branches: [main]
+    paths: ['version.json', '.github/workflows/windows.yml', 'scripts/pack-win.js', 'build/windows.iss']
+  workflow_dispatch: {}
+
+permissions:
+  contents: write
+
+concurrency:
+  group: windows-release
+  cancel-in-progress: false
+
+jobs:
+  build:
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          lfs: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - run: npm install --no-audit --no-fund
+      - name: cloudflared (zdieľanie cez internet)
+        shell: bash
+        run: |
+          mkdir -p vendor/cloudflared
+          curl -fsSL -o vendor/cloudflared/cloudflared-x64.exe "https://github.com/cloudflare/cloudflared/releases/latest/download/cloudflared-windows-amd64.exe"
+          ls -la vendor/cloudflared
+      - run: node scripts/pack-win.js
+      - name: ZIP + inštalátor (Inno Setup)
+        shell: pwsh
+        run: |
+          $ErrorActionPreference = 'Stop'
+          New-Item -ItemType Directory -Force out, stage | Out-Null
+          Copy-Item -Recurse "dist/Timecode Logger-win32-x64" "stage/Timecode Logger"
+          7z a -tzip out/Timecode-Logger-Windows.zip "./stage/Timecode Logger" | Out-Null
+          $inno = "${env:ProgramFiles(x86)}\Inno Setup 6"
+          if (!(Test-Path "$inno\ISCC.exe")) { choco install innosetup -y --no-progress }
+          $ver = node -p "require('./package.json').version"
+          $langs = @()
+          if (Test-Path "$inno\Languages\Slovak.isl") { $langs += "$inno\Languages\Slovak.isl" }
+          try { Invoke-WebRequest -Uri "https://raw.githubusercontent.com/jrsoftware/issrc/main/Files/Languages/Unofficial/Slovak.isl" -OutFile build/Slovak.isl; $langs += (Resolve-Path build/Slovak.isl).Path } catch { }
+          $langs += "compiler:Languages\Czech.isl", "compiler:Default.isl"
+          $ok = $false
+          foreach ($l in $langs) {
+            & "$inno\ISCC.exe" "/DAppVersion=$ver" "/DSrcDir=$PWD\stage\Timecode Logger" "/DOutDir=$PWD\out" "/DLangFile=$l" build\windows.iss
+            if ($LASTEXITCODE -eq 0) { $ok = $true; "Jazyk inštalátora: $l"; break }
+          }
+          if (!$ok) { exit 1 }
+          Get-ChildItem out
+      - name: Nahrať do vydania
+        shell: bash
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          VER=$(node -p "require('./package.json').version")
+          # vydanie vytvára Mac workflow – počkáme naň (max ~25 min), aby sme ho nepredbehli
+          for i in $(seq 1 100); do
+            if gh release view "v$VER" >/dev/null 2>&1; then break; fi
+            sleep 15
+          done
+          gh release view "v$VER" >/dev/null 2>&1 || { echo "Vydanie v$VER sa neobjavilo"; exit 1; }
+          gh release upload "v$VER" out/Timecode-Logger-Windows-Setup.exe out/Timecode-Logger-Windows.zip --clobber
