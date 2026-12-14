@@ -927,3 +927,10 @@ th .col-rs{width:6px}
 .btn-seg button.primary{background:rgb(44,196,185);border-color:rgb(44,196,185);color:#06322f;font-weight:600}
 .btn-seg button.primary:hover{filter:brightness(1.08)}
 :root:not([data-theme="dark"]) .btn-seg button.primary,:root[data-theme="light"] .btn-seg button.primary{color:#06322f}
+
+/* Živý prepis = akcentové tlačidlo (ako Export) */
+#btnAi{background:rgb(44,196,185);border-color:rgb(44,196,185);color:#06322f;font-weight:600}
+#btnAi:hover{filter:brightness(1.08)}
+#btnAi.on{background:transparent;border-color:rgb(44,196,185);color:rgb(44,196,185)}
+:root:not([data-theme="dark"]) #btnAi:not(.on),:root[data-theme="light"] #btnAi:not(.on){color:#06322f}
+:root:not([data-theme="dark"]) #btnAi.on,:root[data-theme="light"] #btnAi.on{color:#0d8f86;border-color:#0d8f86}

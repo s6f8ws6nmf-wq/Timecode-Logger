@@ -1,8 +1,8 @@
 {
-  "version": "2.0.39",
-  "notes": "• Akcentová farba je tyrkysová (44 196 185) namiesto modrej, červená ostáva",
+  "version": "2.0.40",
+  "notes": "• Živý prepis v akcentovej farbe; Zdieľať, iPhone a Náhľad exportu iba ako ikony",
   "zip": {
-    "x64": "https://github.com/s6f8ws6nmf-wq/Timecode-Logger/releases/download/v2.0.39/Timecode-Logger-Intel.zip",
-    "arm64": "https://github.com/s6f8ws6nmf-wq/Timecode-Logger/releases/download/v2.0.39/Timecode-Logger-AppleSilicon.zip"
+    "x64": "https://github.com/s6f8ws6nmf-wq/Timecode-Logger/releases/download/v2.0.40/Timecode-Logger-Intel.zip",
+    "arm64": "https://github.com/s6f8ws6nmf-wq/Timecode-Logger/releases/download/v2.0.40/Timecode-Logger-AppleSilicon.zip"
   }
 }
