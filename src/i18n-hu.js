@@ -2,6 +2,11 @@
 (function (root) {
   const api = root.I18N_DICT || require("./i18n-dict");
   api.add("hu", {
+  "Scenár s logmi (PDF)": "Forgatókönyv naplókkal (PDF)",
+  "Pripravujem náhľad PDF…": "PDF előnézet készül…",
+  "v logu": "a naplóban",
+  "Náhľad PDF sa nepodarilo vytvoriť.": "A PDF előnézetet nem sikerült létrehozni.",
+
   "Náhľad exportu": "Exportálási előnézet",
   "Náhľad exportu – ukáže, ako bude vyzerať súbor pred uložením": "Exportálási előnézet – megmutatja a fájlt mentés előtt",
   "Formát": "Formátum",

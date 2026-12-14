@@ -649,7 +649,7 @@ ipcMain.handle('rundown-patch', (_e, { path: f, patch }) => {
   } catch (err) { return { ok: false, error: err.message }; }
 });
 // scenario with logs → PDF (the same print layout as Rundown Companion: print.js)
-ipcMain.handle('rundown-pdf', async (_e, { html, name, watermark, dir }) => {
+async function makeRundownPdf(html, watermark) {
   const tmp = path.join(os.tmpdir(), 'tcl-rundown-' + Date.now() + '.html');
   fs.writeFileSync(tmp, html);
   const pw = new BrowserWindow({ show: false });
@@ -657,12 +657,21 @@ ipcMain.handle('rundown-pdf', async (_e, { html, name, watermark, dir }) => {
     await pw.loadFile(tmp);
     await new Promise((r) => setTimeout(r, 400));
     const esc = (s) => String(s || '').replace(/&/g, '&amp;').replace(/</g, '&lt;');
-    const pdf = await pw.webContents.printToPDF({
+    return await pw.webContents.printToPDF({
       pageSize: 'A4', printBackground: true, displayHeaderFooter: true,
       margins: { top: 0.55, bottom: 0.55, left: 0.39, right: 0.39 },
       headerTemplate: `<div style="width:100%;font-family:Arial,Helvetica;font-size:8px;font-weight:bold;color:#B01C1C;padding-left:10mm">${esc(watermark)}</div>`,
       footerTemplate: '<div style="width:100%;font-family:Arial,Helvetica;font-size:8px;color:#888;padding-left:10mm">STRANA <span class="pageNumber"></span> z <span class="totalPages"></span></div>',
     });
+  } finally { pw.destroy(); fs.unlink(tmp, () => {}); }
+}
+// preview: the same PDF as the export, returned as bytes (shown in the "Náhľad exportu" window)
+ipcMain.handle('rundown-pdf-bytes', async (_e, { html, watermark }) => {
+  try { return { ok: true, bytes: await makeRundownPdf(html, watermark) }; } catch (err) { return { ok: false, error: err.message }; }
+});
+ipcMain.handle('rundown-pdf', async (_e, { html, name, watermark, dir }) => {
+  try {
+    const pdf = await makeRundownPdf(html, watermark);
     const r = process.env.TCL_RUNDOWN_PDF ? { filePath: process.env.TCL_RUNDOWN_PDF }
       : await dialog.showSaveDialog(win, { title: 'Exportovať scenár s logmi (PDF)', defaultPath: path.join(exportDirFor() || (dir && fs.existsSync(dir) ? dir : rundownDir()), name || 'scenar.pdf'), filters: [{ name: 'PDF', extensions: ['pdf'] }] });
     if (r.canceled || !r.filePath) return { ok: false };
@@ -670,7 +679,6 @@ ipcMain.handle('rundown-pdf', async (_e, { html, name, watermark, dir }) => {
     if (!process.env.TCL_RUNDOWN_PDF) shell.openPath(r.filePath);
     return { ok: true, path: r.filePath };
   } catch (err) { return { ok: false, error: err.message }; }
-  finally { pw.destroy(); fs.unlink(tmp, () => {}); }
 });
 ipcMain.handle('rundown-url', (_e, { url: u }) => { if (/^(https?|mailto):/i.test(String(u))) shell.openExternal(String(u)); });
 ipcMain.handle('export-many', async (_e, { files, title }) => {

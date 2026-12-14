@@ -2,7 +2,7 @@
 <html lang="sk">
 <head>
 <meta charset="utf-8">
-<meta http-equiv="Content-Security-Policy" content="default-src 'self'; img-src 'self' data: https:; media-src 'self' blob: https: http:; frame-src https://www.youtube.com https://www.youtube-nocookie.com; style-src 'self' 'unsafe-inline'; script-src 'self'">
+<meta http-equiv="Content-Security-Policy" content="default-src 'self'; img-src 'self' data: https:; media-src 'self' blob: https: http:; frame-src https://www.youtube.com https://www.youtube-nocookie.com blob:; style-src 'self' 'unsafe-inline'; script-src 'self'">
 <title>Timecode Logger</title>
 <link rel="stylesheet" href="style.css">
 </head>
@@ -98,11 +98,12 @@
   <div class="modal-box prev-box">
     <div class="prev-head">
       <h3>Náhľad exportu</h3>
-      <label class="prev-f">Formát <select id="prevKind"><option value="txt">Poznámky (TXT)</option><option value="avid">Avid markery (TXT)</option><option value="premiere">Adobe Premiere Pro (XML)</option><option value="resolve">DaVinci Resolve (EDL)</option></select></label>
+      <label class="prev-f">Formát <select id="prevKind"><option value="pdf">Scenár s logmi (PDF)</option><option value="txt">Poznámky (TXT)</option><option value="avid">Avid markery (TXT)</option><option value="premiere">Adobe Premiere Pro (XML)</option><option value="resolve">DaVinci Resolve (EDL)</option></select></label>
       <label class="prev-f">Čo exportovať <select id="prevFlt"><option value="all">Všetko</option><option value="slates">Iba klapky</option><option value="logs">Bez klapiek</option></select></label>
       <span id="prevCount" class="prev-n"></span>
     </div>
-    <pre id="prevText" class="prev-text"></pre>
+    <pre id="prevText" class="prev-text hidden"></pre>
+    <iframe id="prevPdf" class="prev-pdf" title="Náhľad PDF"></iframe>
     <div class="modal-btns"><button id="prevClose">Zavrieť</button><button id="prevExport" class="primary">Exportovať…</button></div>
   </div>
 </div>

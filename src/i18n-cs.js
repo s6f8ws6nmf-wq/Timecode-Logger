@@ -2,6 +2,11 @@
 (function (root) {
   const api = root.I18N_DICT || require("./i18n-dict");
   api.add("cs", {
+  "Scenár s logmi (PDF)": "Scénář s logy (PDF)",
+  "Pripravujem náhľad PDF…": "Připravuji náhled PDF…",
+  "v logu": "v logu",
+  "Náhľad PDF sa nepodarilo vytvoriť.": "Náhled PDF se nepodařilo vytvořit.",
+
   "Náhľad exportu": "Náhled exportu",
   "Náhľad exportu – ukáže, ako bude vyzerať súbor pred uložením": "Náhled exportu – ukáže soubor před uložením",
   "Formát": "Formát",

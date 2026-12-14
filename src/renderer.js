@@ -1343,8 +1343,28 @@ $('btnMarkers').addEventListener('click', async () => {
 });
 // ---------- export preview: shows the file as it would be saved ----------
 const PREVIEW_MAX = 400;
-function renderPreview() {
+let prevSeq = 0, prevUrl = null;
+async function renderPreview() {
   const kind = $('prevKind').value;
+  const isPdf = kind === 'pdf';
+  $('prevFlt').disabled = isPdf; $('prevFlt').parentElement.style.opacity = isPdf ? '.4' : '1';
+  $('prevText').classList.toggle('hidden', isPdf);
+  $('prevPdf').classList.toggle('hidden', !isPdf);
+  if (isPdf) {
+    const my = ++prevSeq;
+    $('prevCount').textContent = 'Pripravujem náhľad PDF…'; $('prevExport').disabled = true;
+    $('prevPdf').removeAttribute('src');
+    let r = null;
+    try { r = window.rdPdfPreview ? await window.rdPdfPreview() : null; } catch (e) { r = { error: e && e.message }; }
+    if (my !== prevSeq) return;
+    if (prevUrl) { URL.revokeObjectURL(prevUrl); prevUrl = null; }
+    if (!r || r.error) { $('prevCount').textContent = (r && r.error) || 'Náhľad PDF sa nepodarilo vytvoriť.'; return; }
+    prevUrl = URL.createObjectURL(new Blob([r.bytes], { type: 'application/pdf' }));
+    $('prevPdf').src = prevUrl + '#toolbar=0&navpanes=0&view=FitH';
+    $('prevCount').textContent = r.n + ' ' + (r.n === 1 ? 'záznam' : r.n >= 2 && r.n <= 4 ? 'záznamy' : 'záznamov') + ' v logu';
+    $('prevExport').disabled = false;
+    return;
+  }
   setExportFilter($('prevFlt').value);
   const n = expList().length;
   let text = '';
@@ -1361,12 +1381,12 @@ function openPreview() {
   $('prevModal').classList.remove('hidden');
   renderPreview();
 }
-function closePreview() { $('prevModal').classList.add('hidden'); }
+function closePreview() { prevSeq++; $('prevModal').classList.add('hidden'); $('prevPdf').removeAttribute('src'); if (prevUrl) { URL.revokeObjectURL(prevUrl); prevUrl = null; } }
 $('btnPreview').addEventListener('click', openPreview);
 $('prevClose').addEventListener('click', closePreview);
 $('prevKind').addEventListener('change', renderPreview);
 $('prevFlt').addEventListener('change', renderPreview);
-$('prevExport').addEventListener('click', () => { const k = $('prevKind').value; closePreview(); runExport(k); });
+$('prevExport').addEventListener('click', () => { const k = $('prevKind').value; closePreview(); runExport(k === 'pdf' ? 'rd:pdf' : k); });
 $('prevModal').addEventListener('mousedown', (e) => { if (e.target.id === 'prevModal') closePreview(); });
 document.addEventListener('keydown', (e) => { if (e.key === 'Escape' && !$('prevModal').classList.contains('hidden')) closePreview(); });
 

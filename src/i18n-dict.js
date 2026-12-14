@@ -4,6 +4,11 @@
 (function (root) {
   'use strict';
   const DICT = {
+  "Scenár s logmi (PDF)": "Script with logs (PDF)",
+  "Pripravujem náhľad PDF…": "Preparing the PDF preview…",
+  "v logu": "in the log",
+  "Náhľad PDF sa nepodarilo vytvoriť.": "The PDF preview could not be created.",
+
   "Náhľad exportu": "Export preview",
   "Náhľad exportu – ukáže, ako bude vyzerať súbor pred uložením": "Export preview – shows how the file will look before saving",
   "Formát": "Format",

@@ -584,6 +584,15 @@
     else status('Export zrušený.');
   }
 
+  // PDF preview (same output as the export, but returned as bytes for the preview window)
+  async function pdfPreview() {
+    const real = curSeq(); if (!real || !window.RDPrint) return null;
+    const q = real.rundown ? real : logOnlySeq(real);
+    const { doc, n } = buildDoc(q, true);
+    const r = await window.api.rundownPdfBytes({ html: window.RDPrint.html(doc, { logs: true }), watermark: doc.watermark || '' });
+    return r && r.ok ? { bytes: r.bytes, n } : { error: (r && r.error) || 'PDF sa nepodarilo vytvoriť.' };
+  }
+
   // ---------- new (empty) scene right during the shoot ----------
   function ensureRd() {
     const q = curSeq(), d = curDay(); if (!q || !d) return null;
@@ -680,7 +689,7 @@
   }
 
   window.api.onMenu((cmd) => { if (cmd === 'rundownBrowse') browse(); if (cmd === 'rundownOpen') openRundown(); if (cmd === 'rundownSave') saveRundown(); if (cmd === 'rundownPdf') exportPdf(); if (cmd === 'rundownNewScene') newScene(); });
-  window.rdOpen = openRundown; window.rdSave = saveRundown; window.rdPdf = exportPdf; window.rdNewScene = newScene;
+  window.rdOpen = openRundown; window.rdSave = saveRundown; window.rdPdf = exportPdf; window.rdPdfPreview = pdfPreview; window.rdNewScene = newScene;
   // a .rundown from the Finder (double-click / Open With / Dock) or the command line
   if (window.api.onRundownFile) window.api.onRundownFile((r) => openRundown(r));
   // dropped onto the window
