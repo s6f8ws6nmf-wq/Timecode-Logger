@@ -106,7 +106,7 @@
     const go = (i) => scenes[i] && setScene(scenes[i].id);
     const prev = el('button', { class: 'sc-nav', title: 'Predchádzajúca scéna (⌥↑)', disabled: idx <= 0 && !!cur, onclick: () => go(cur ? idx - 1 : 0) }, '‹');
     const next = el('button', { class: 'sc-nav', title: 'Ďalšia scéna (⌥↓)', disabled: idx >= scenes.length - 1, onclick: () => go(idx + 1) }, '›');
-    const crewSel = el('select', { class: 'sc-crew', title: 'Ktorý štáb logujete – pri delení štábu ukáže iba jeho scény', onchange: (e) => { LS.set('rdCrew', e.target.value); renderBar(); } },
+    const crewSel = el('select', { class: 'sc-crew', title: 'Ktorý štáb logujete – pri delení štábu ukáže iba jeho scény', onchange: (e) => { LS.set('rdCrew', e.target.value); crewChanged(); } },
       [['', 'Všetky štáby'], ['A', 'ŠTÁB A'], ['B', 'ŠTÁB B'], ['C', 'ŠTÁB C'], ['D', 'ŠTÁB D']].map(([v, t]) => el('option', { value: v, selected: LS.get('rdCrew', '') === v }, t)));
     const hide = el('button', { class: 'sc-nav sp-hide', title: 'Zbaliť panel scény', onclick: () => { LS.set('rdPanelMini', '1'); renderBar(); } }, '«');
     const plus = el('button', { class: 'sc-nav sp-plus', title: 'Nová prázdna scéna – vloží sa za aktuálnu (⌥⌘N)', onclick: newScene }, '+ Scéna');
@@ -232,6 +232,16 @@
     const b = sceneById(id);
     if (byClock) status(`⏱ Podľa času: ${b ? `${b.time} ${b.title}` : ''}`);
     else status((b ? `Scéna: ${b.title} – nové zápisy sa priradia k nej.` : 'Zápisy bez scény.') + (autoOff ? ' Prepínanie podľa času je vypnuté (zapnete ho tlačidlom ⏱).' : ''));
+  }
+  // switching crew A/B must not turn off the time-based scene switching: pick the scene of that crew by the clock (not by hand)
+  function crewChanged() {
+    const rd = rdDay(), d = curDay();
+    if (rd && d && d.rdAuto !== false) {
+      autoTick(true);
+      const list = scenesFor(rd).filter((b) => b.status !== 'cut');
+      if (list.length && !list.some((b) => b.id === d.scene)) setScene(list[0].id, true);
+    }
+    renderBar();
   }
   // the scene follows the clock: the last scene whose time (shifted by the day's late / early start) has come
   function autoTick(force) {
