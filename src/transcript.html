@@ -6,13 +6,13 @@
 <title>Živý prepis (beta) – Timecode Logger</title>
 <style>
 .beta{display:inline-block;font-size:10px;font-weight:800;letter-spacing:.06em;padding:2px 6px;border-radius:5px;background:#ff9f0a;color:#000;margin-left:10px;align-self:center}
-:root{--bg:#0d0f13;--panel:#181b21;--panel2:#232833;--line:#2e333d;--text:#eceef2;--muted:#8a919e;--tc:#3dff8a;--red:#ff3b30;--tag:#ffd60a;--blue:#0a84ff;--ai:#bf5af2;--green:#30d158}
+:root{--bg:#0d0f13;--panel:#181b21;--panel2:#232833;--line:#2e333d;--text:#eceef2;--muted:#8a919e;--tc:#3dff8a;--red:#ff3b30;--tag:#ffd60a;--blue:#2cc4b9;--ai:#bf5af2;--green:#30d158}
 *{box-sizing:border-box}
 html,body{margin:0;height:100%;background:var(--bg);color:var(--text);font-family:-apple-system,BlinkMacSystemFont,"Helvetica Neue",sans-serif;overflow:hidden}
 body{display:flex;flex-direction:column;user-select:none}
 button{font:inherit;color:var(--text);background:var(--panel2);border:1px solid var(--line);border-radius:8px;padding:6px 12px;cursor:pointer}
 button:hover{filter:brightness(1.2)}
-button.on{border-color:var(--blue);color:#7cc0ff}
+button.on{border-color:var(--blue);color:#6fe0d6}
 .top{display:flex;align-items:center;gap:10px;padding:8px 12px;background:var(--panel);border-bottom:1px solid var(--line)}
 .tc{font:700 36px "SF Mono",Menlo,monospace;color:var(--tc);text-shadow:0 0 14px rgba(61,255,138,.25)}
 .names{font-size:12px;color:var(--muted)}
@@ -31,7 +31,7 @@ button.on{border-color:var(--blue);color:#7cc0ff}
 .ln{display:flex;gap:12px;padding:6px 10px;border-radius:8px;cursor:pointer;font-size:19px;line-height:1.4}
 .ln:hover{background:var(--panel2)}
 .ln .t{font:14px "SF Mono",Menlo,monospace;color:var(--tc);flex:none;padding-top:4px;opacity:.8}
-.ln.near{background:rgba(10,132,255,.13);box-shadow:inset 3px 0 0 var(--blue)}
+.ln.near{background:rgba(44,196,185,.13);box-shadow:inset 3px 0 0 var(--blue)}
 .ln.used .t::after{content:' ✓';color:var(--green)}
 .ln.flash{animation:fl .6s}
 @keyframes fl{from{background:rgba(48,209,88,.35)}to{background:transparent}}
@@ -119,17 +119,17 @@ h3 > svg.ico, h4 > svg.ico{width:1em;height:1em;margin-right:.35em}
 .top > button:not(.log){order:4}
 /* ===== Svetlý režim: automaticky podľa systému, alebo vynútene cez <html data-theme="light|dark"> ===== */
 @media (prefers-color-scheme:light){
-:root:not([data-theme="dark"]){--bg:#f5f6f8;--panel:#ffffff;--panel2:#eef0f4;--line:#d5d9e1;--text:#0f172a;--muted:#5d6a7e;--tc:#0a8f4a;--tag:#9a6700;--blue:#0a6fd8;--ai:#8a35c9;--green:#15803d;color-scheme:light}
+:root:not([data-theme="dark"]){--bg:#f5f6f8;--panel:#ffffff;--panel2:#eef0f4;--line:#d5d9e1;--text:#0f172a;--muted:#5d6a7e;--tc:#0a8f4a;--tag:#9a6700;--blue:#0d8f86;--ai:#8a35c9;--green:#15803d;color-scheme:light}
 :root:not([data-theme="dark"]) .tc{color:#3dff8a}
-:root:not([data-theme="dark"]) button.on{color:#0a6fd8}
+:root:not([data-theme="dark"]) button.on{color:#0d8f86}
 :root:not([data-theme="dark"]) .side h4,:root:not([data-theme="dark"]) .sug .k{color:#8a35c9}
 :root:not([data-theme="dark"]) .conn{background:#eef0f4}
 :root:not([data-theme="dark"]) .csteps li.warn .i{color:#9a6700}
 :root:not([data-theme="dark"]) .dot{background:#9aa3b2}
 }
-:root[data-theme="light"]{--bg:#f5f6f8;--panel:#ffffff;--panel2:#eef0f4;--line:#d5d9e1;--text:#0f172a;--muted:#5d6a7e;--tc:#0a8f4a;--tag:#9a6700;--blue:#0a6fd8;--ai:#8a35c9;--green:#15803d;color-scheme:light}
+:root[data-theme="light"]{--bg:#f5f6f8;--panel:#ffffff;--panel2:#eef0f4;--line:#d5d9e1;--text:#0f172a;--muted:#5d6a7e;--tc:#0a8f4a;--tag:#9a6700;--blue:#0d8f86;--ai:#8a35c9;--green:#15803d;color-scheme:light}
 :root[data-theme="light"] .tc{color:#3dff8a}
-:root[data-theme="light"] button.on{color:#0a6fd8}
+:root[data-theme="light"] button.on{color:#0d8f86}
 :root[data-theme="light"] .side h4,:root[data-theme="light"] .sug .k{color:#8a35c9}
 :root[data-theme="light"] .conn{background:#eef0f4}
 :root[data-theme="light"] .csteps li.warn .i{color:#9a6700}

@@ -48,7 +48,7 @@
 .sl-approx{display:flex;align-items:center;gap:10px;margin:0 0 10px;padding:10px 12px;border:2px solid #ffd60a;border-radius:10px;font-size:15px;font-weight:800;color:#ffd60a;cursor:pointer;background:rgba(255,214,10,.08)}
 .sl-approx input{width:20px;height:20px}
 .sl-tcin{font:700 17px "SF Mono",Menlo,monospace;color:#3dff8a;margin-left:6px}
-.sl-btns .sl-done{flex:2;background:#0a84ff;border-color:#0a84ff;font-weight:800}
+.sl-btns .sl-done{flex:2;color:#06322f;background:#2cc4b9;border-color:#2cc4b9;font-weight:800}
 .sl-btns .sl-del{color:#ff6961}
 .sl-btns{display:flex;gap:8px;margin-top:16px}
 .sl-btns button{flex:1;height:44px;border-radius:10px;font-size:15px;background:#2a2f39;color:#fff;border:1px solid #3a404c}
