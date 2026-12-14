@@ -1,8 +1,8 @@
 {
-  "version": "2.0.19",
-  "notes": "• Vlajočko: označ zápis vlajkou – v PDF červená a zvýraznená poznámka",
+  "version": "2.0.20",
+  "notes": "• Priebeh aktualizácie v rohu okna – počas sťahovania sa dá ďalej logovať; reštart až keď sa vám hodí",
   "zip": {
-    "x64": "https://github.com/s6f8ws6nmf-wq/Timecode-Logger/releases/download/v2.0.19/Timecode-Logger-Intel.zip",
-    "arm64": "https://github.com/s6f8ws6nmf-wq/Timecode-Logger/releases/download/v2.0.19/Timecode-Logger-AppleSilicon.zip"
+    "x64": "https://github.com/s6f8ws6nmf-wq/Timecode-Logger/releases/download/v2.0.20/Timecode-Logger-Intel.zip",
+    "arm64": "https://github.com/s6f8ws6nmf-wq/Timecode-Logger/releases/download/v2.0.20/Timecode-Logger-AppleSilicon.zip"
   }
 }

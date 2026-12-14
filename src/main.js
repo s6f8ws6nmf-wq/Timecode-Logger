@@ -1362,16 +1362,6 @@ async function installUpdate(info, zipUrl) {
   if (appPath.startsWith('/Volumes/')) throw new Error('Aplikácia beží priamo z DMG. Najprv ju presuňte do priečinka Aplikácie.');
   try { fs.accessSync(path.dirname(appPath), fs.constants.W_OK); } catch (_) { throw new Error(`Nemám oprávnenie zapisovať do ${path.dirname(appPath)}.`); }
 
-  // unsaved work first
-  const dirty = await win.webContents.executeJavaScript('window.__isDirty && window.__isDirty()').catch(() => false);
-  if (dirty) {
-    const a = await dialog.showMessageBox(win, { type: 'warning', buttons: ['Uložiť a aktualizovať', 'Zrušiť'], defaultId: 0, cancelId: 1,
-      message: 'Projekt má neuložené zmeny.', detail: 'Pred aktualizáciou ho uložte.' });
-    if (a.response !== 0) return;
-    const ok = await win.webContents.executeJavaScript('window.__saveForClose()').catch(() => false);
-    if (!ok) return;
-  }
-
   updating = true;
   sendStatus(`Pripájam sa na GitHub, sťahujem verziu ${info.version}…`, 0);
   const work = fs.mkdtempSync(path.join(app.getPath('temp'), 'tcl-update-'));
@@ -1419,7 +1409,19 @@ async function installUpdate(info, zipUrl) {
     `open ${q(appPath)}`,
     `rm -rf ${q(work)}`
   ].join('\n') + '\n', { mode: 0o755 });
-  await dialog.showMessageBox(win, { type: 'info', buttons: ['Reštartovať'], message: `Verzia ${info.version} je pripravená.`, detail: 'Aplikácia sa teraz zavrie a o chvíľu sa spustí nová verzia.' });
+  win.webContents.send('menu', { status: `Verzia ${info.version} je pripravená.`, update: { text: '', pct: -1 } });
+  const rs = await dialog.showMessageBox(win, { type: 'info', buttons: ['Reštartovať teraz', 'Neskôr'], defaultId: 0, cancelId: 1, message: `Verzia ${info.version} je pripravená.`, detail: 'Môžete dopisovať logy a reštartovať, keď sa vám to hodí. Projekt sa pred reštartom uloží.' });
+  if (rs.response !== 0) { updating = false; try { fs.rmSync(work, { recursive: true, force: true }); } catch (_) {} return; }
+  // work is not blocked during the download; unsaved changes are saved only just before the restart
+  const dirty = await win.webContents.executeJavaScript('window.__isDirty && window.__isDirty()').catch(() => false);
+  if (dirty) {
+    const a = await dialog.showMessageBox(win, { type: 'warning', buttons: ['Uložiť a aktualizovať', 'Zrušiť'], defaultId: 0, cancelId: 1,
+      message: 'Projekt má neuložené zmeny.', detail: 'Pred aktualizáciou ho uložte.' });
+    if (a.response !== 0) { updating = false; return; }
+    const ok = await win.webContents.executeJavaScript('window.__saveForClose()').catch(() => false);
+    if (!ok) { updating = false; return; }
+  }
+
   spawn('/bin/sh', [script], { detached: true, stdio: 'ignore' }).unref();
   forceClose = true;
   if (relay) relay.stop();
