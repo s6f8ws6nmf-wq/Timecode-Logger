@@ -1755,13 +1755,14 @@ if (!aiPrefs.micDefault) {
   try { localStorage.setItem('aiPrefs', JSON.stringify(aiPrefs)); } catch (_) {}
 }
 // jazyk, ktorý má živý prepis počúvať (predvolene slovenčina)
-const speechLocale = () => (/^[a-z]{2}-[A-Z]{2}$/.test(aiPrefs.speechLang || '') ? aiPrefs.speechLang : 'sk-SK');
+const speechAuto = () => aiPrefs.speechLang === 'auto';
+const speechLocale = () => (/^[a-z]{2}-[A-Z]{2}$/.test(aiPrefs.speechLang || '') ? aiPrefs.speechLang : 'sk-SK');   // Apple nevie rozpoznať jazyk sám → pri „automaticky“ slovenčina
 function initSpeechLang() {
   const sel = $('aiLang'); if (!sel) return;
-  sel.value = speechLocale();
+  sel.value = speechAuto() ? 'auto' : speechLocale();
   sel.addEventListener('change', () => {
     aiPrefs.speechLang = sel.value; saveAiPrefs();
-    status(`Jazyk živého prepisu: ${sel.options[sel.selectedIndex].text}`);
+    status(`Jazyk živého prepisu: ${sel.options[sel.selectedIndex].text}` + (speechAuto() && (aiS.engine || aiPrefs.engine || 'apple') === 'apple' ? ' – Apple prepis jazyk nerozpozná, používa slovenčinu (automatika funguje pri Groq, OpenAI a offline)' : ''));
     if (aiS.running && aiS.engine === 'apple') window.api.applePrepare(speechLocale()).then((r) => { if (!r.ok) setAiState(r.error, 'err'); });
   });
 }
@@ -1945,7 +1946,7 @@ async function aiPump() {
   while (aiS.queue.length && aiS.busy < 2) {
     const job = aiS.queue.shift(); aiS.busy++; aiS.sent = (aiS.sent || 0) + 1; aiShowCounts();
     const prompt = [projectName(), sequenceName(), ...transcript.slice(-4).map((t) => t.text)].filter(Boolean).join(' ');
-    window.api.aiTranscribe({ wav: job.wav, prompt, language: speechLocale().slice(0, 2), locale: speechLocale(), engine: aiS.engine || aiPrefs.engine || 'apple' }).then((r) => {
+    window.api.aiTranscribe({ wav: job.wav, prompt, language: speechAuto() && (aiS.engine || aiPrefs.engine) !== 'apple' ? 'auto' : speechLocale().slice(0, 2), locale: speechLocale(), engine: aiS.engine || aiPrefs.engine || 'apple' }).then((r) => {
       if (r && r.rtf) aiS.rtf = r.rtf;
       aiS.busy--;
       if (!r.ok) {

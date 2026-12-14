@@ -4,6 +4,8 @@
 (function (root) {
   'use strict';
   const DICT = {
+  "Automaticky (Groq, OpenAI, offline)": "Automatic (Groq, OpenAI, offline)",
+
   "Jazyk reči": "Speech language",
   "Jazyk, ktorý má živý prepis počúvať – ak je nastavený iný, než sa hovorí, prepis píše nezmysly": "Language the live transcript should listen for – if it differs from what is spoken, the transcript is nonsense",
 

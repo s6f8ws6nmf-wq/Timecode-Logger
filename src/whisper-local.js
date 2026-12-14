@@ -89,7 +89,7 @@ function createLocalWhisper({ userData, resourcesPath, devVendorDir, fetchImpl, 
     if (!proc) return { ok: false, error: 'Offline prepis nebeží.', retry: true };
     const form = new FormData();
     form.append('file', new Blob([Buffer.from(wav)], { type: 'audio/wav' }), 'chunk.wav');
-    form.append('language', language || 'sk');
+    form.append('language', language || 'sk');          // 'auto' = rozpozná jazyk sám
     form.append('response_format', 'verbose_json');
     form.append('temperature', '0');
     if (prompt) form.append('prompt', String(prompt).slice(-300));

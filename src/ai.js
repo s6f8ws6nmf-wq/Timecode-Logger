@@ -87,7 +87,7 @@ function createAI({ file }) {
     const form = new FormData();
     form.append('file', new Blob([Buffer.from(wav)], { type: 'audio/wav' }), 'chunk.wav');
     form.append('model', mdl);
-    form.append('language', language || 'sk');
+    if (language !== 'auto') form.append('language', language || 'sk');          // 'auto' = Whisper rozpozná jazyk sám
     form.append('response_format', segmented ? 'verbose_json' : 'json');
     if (segmented) form.append('timestamp_granularities[]', 'segment');
     form.append('temperature', '0');

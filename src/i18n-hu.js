@@ -2,6 +2,8 @@
 (function (root) {
   const api = root.I18N_DICT || require("./i18n-dict");
   api.add("hu", {
+  "Automaticky (Groq, OpenAI, offline)": "Automatikus (Groq, OpenAI, offline)",
+
   "Jazyk reči": "Beszéd nyelve",
   "Jazyk, ktorý má živý prepis počúvať – ak je nastavený iný, než sa hovorí, prepis píše nezmysly": "A nyelv, amit az élő átirat hallgat – ha eltér a beszélttől, értelmetlen szöveget ír",
 

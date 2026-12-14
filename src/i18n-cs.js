@@ -2,6 +2,8 @@
 (function (root) {
   const api = root.I18N_DICT || require("./i18n-dict");
   api.add("cs", {
+  "Automaticky (Groq, OpenAI, offline)": "Automaticky (Groq, OpenAI, offline)",
+
   "Jazyk reči": "Jazyk řeči",
   "Jazyk, ktorý má živý prepis počúvať – ak je nastavený iný, než sa hovorí, prepis píše nezmysly": "Jazyk, který má živý přepis poslouchat – pokud je jiný než mluvený, přepis píše nesmysly",
 
