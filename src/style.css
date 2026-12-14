@@ -53,7 +53,7 @@ tr.new td{animation:newrow 1s}
 .c-tc{width:150px}
 .c-lab{width:130px}
 td input.labin{color:#ffd60a;font-weight:600;text-transform:none}
-.c-act{width:44px;text-align:right}
+.c-act{width:66px;white-space:nowrap;text-align:right}
 td input{width:100%;background:transparent;border:1px solid transparent;color:var(--text);font:inherit;padding:6px;border-radius:4px}
 td input:hover{border-color:var(--line)}
 td input:focus{outline:none;border-color:#0a84ff;background:var(--bg)}

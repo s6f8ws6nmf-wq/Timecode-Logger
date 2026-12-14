@@ -1,8 +1,8 @@
 {
-  "version": "2.0.25",
-  "notes": "• Delený štáb: prepínač štábu A/B nad scénou, zápisy dostanú značku štábu (farba v logu, A/B v PDF)",
+  "version": "2.0.26",
+  "notes": "• Log: stĺpec Poznámka vždy vyplní voľné miesto (aj keď skryjete Štítok); vlajka a ✕ vedľa seba",
   "zip": {
-    "x64": "https://github.com/s6f8ws6nmf-wq/Timecode-Logger/releases/download/v2.0.25/Timecode-Logger-Intel.zip",
-    "arm64": "https://github.com/s6f8ws6nmf-wq/Timecode-Logger/releases/download/v2.0.25/Timecode-Logger-AppleSilicon.zip"
+    "x64": "https://github.com/s6f8ws6nmf-wq/Timecode-Logger/releases/download/v2.0.26/Timecode-Logger-Intel.zip",
+    "arm64": "https://github.com/s6f8ws6nmf-wq/Timecode-Logger/releases/download/v2.0.26/Timecode-Logger-AppleSilicon.zip"
   }
 }

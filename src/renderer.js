@@ -600,9 +600,9 @@ const COL_DEF = { w: { n: 48, tc: 150, lab: 130 }, vis: { n: true, tc: true, lab
 const COL_NAMES = { n: '#', tc: 'Timecode', lab: 'Štítok' };
 let colCfg = (() => { try { const c = JSON.parse(localStorage.getItem('tcCols') || '{}'); return { w: { ...COL_DEF.w, ...(c.w || {}) }, vis: { ...COL_DEF.vis, ...(c.vis || {}) } }; } catch (_) { return JSON.parse(JSON.stringify(COL_DEF)); } })();
 function applyCols() {
-  let css = 'table.log{table-layout:fixed}';
+  let css = 'table.log{table-layout:auto}table.log th.c-note,table.log td.c-note{width:100%}';   // Poznámka vyplní všetko voľné miesto
   for (const k of Object.keys(COL_DEF.w)) {
-    css += colCfg.vis[k] ? `table.log th.c-${k},table.log td.c-${k}{width:${Math.round(colCfg.w[k])}px}` : `table.log th.c-${k},table.log td.c-${k}{display:none}`;
+    css += colCfg.vis[k] ? `table.log th.c-${k},table.log td.c-${k}{width:${Math.round(colCfg.w[k])}px;min-width:${Math.round(colCfg.w[k])}px;max-width:${Math.round(colCfg.w[k])}px}` : `table.log th.c-${k},table.log td.c-${k}{display:none}`;
   }
   let st = document.getElementById('colStyle');
   if (!st) { st = document.createElement('style'); st.id = 'colStyle'; document.head.appendChild(st); }
