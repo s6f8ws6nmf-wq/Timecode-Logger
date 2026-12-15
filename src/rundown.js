@@ -84,6 +84,11 @@
   function renderBar() {
     if (!bar) return;
     const rd = rdDay();
+    // the scenario arrives after the first table render (app start): draw the scene dividers now, not only after toggling the column option
+    if (rd && !document.querySelector('#rows tr.scene-sep') && document.querySelector('#rows tr[data-id]') && entries.some((e) => e.scene)) {
+      let on = true; try { on = localStorage.getItem('tcSceneSep') !== '0'; } catch (_) {}
+      if (on) window.renderTable();
+    }
     bar.classList.toggle('hidden', !rd);
     document.querySelector('.work').classList.toggle('has-scene', !!rd);
     if (!rd) { bar.innerHTML = ''; return; }
