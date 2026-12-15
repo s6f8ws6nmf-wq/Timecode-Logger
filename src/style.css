@@ -953,3 +953,5 @@ body.compact .tc-label{width:0;min-width:100%;overflow:hidden;white-space:nowrap
 #rows td.c-n[draggable=true]{cursor:grab}
 #rows tr.dragging{opacity:.45}
 #rows tr.scene-sep.drop-target td,#scenePanel .sp-head.drop-target{outline:2px dashed rgb(44,196,185);outline-offset:-2px;background:rgba(44,196,185,.18)}
+
+.sc-crewseg button.crew-add{padding:0 9px;font-weight:700}

@@ -25,14 +25,26 @@
   // for the iPhone app: the scenes of the open day + the current one; switching from the phone
   window.rdSceneList = () => {
     const rd = rdDay(), d = curDay(); if (!rd || !d) return { has: false, scene: '', scenes: [] };
-    const crews = hasSplit(rd) ? ['A', 'B', 'C', 'D'].filter((c) => rd.blocks.some((b) => b.crew === c)) : [];
+    const crews = crewList(rd);
     return { has: true, crews, crew: crews.length ? LS.get('rdCrew', '') : '', scene: d.scene || '', scenes: scenesFor(rd).map((b) => ({ id: b.id, time: b.time || '', title: b.title || '', cut: b.status === 'cut' })) };
   };
   window.rdCrewSet = (c) => { c = String(c || ''); if (c && !RDM.CREW_COLORS[c]) return false; LS.set('rdCrew', c); crewChanged(); return true; };
   window.rdSceneTitle = () => { const d = curDay(), b = d && d.scene && rdDay() ? sceneById(d.scene) : null; return b ? b.title || '' : ''; };
   window.rdSceneSet = (id) => { if (id && !sceneById(id)) return false; setScene(id || ''); return true; };
   const hasSplit = (rd) => !!rd && rd.blocks.some((b) => b.type === 'split');
-  window.rdCurrentCrew = () => { const rd = rdDay(); const c = LS.get('rdCrew', ''); return rd && hasSplit(rd) && RDM.CREW_COLORS[c] ? c : ''; };
+  // crews: those of the scenario (split block) + the ones added here with „+“ (kept on this device)
+  const CREW_IDS = ['A', 'B', 'C', 'D'];
+  const crewExtra = () => { try { const a = JSON.parse(LS.get('rdCrewExtra', '[]') || '[]'); return Array.isArray(a) ? a.filter((c) => CREW_IDS.includes(c)) : []; } catch (_) { return []; } };
+  const crewList = (rd) => { const ex = crewExtra(), cur = LS.get('rdCrew', ''); return CREW_IDS.filter((c) => (hasSplit(rd) && rd.blocks.some((b) => b.crew === c)) || ex.includes(c) || c === cur); };
+  function addCrew() {
+    const rd = rdDay(); if (!rd) return;
+    const have = crewList(rd), next = CREW_IDS.find((c) => !have.includes(c));
+    if (!next) { status('Viac ako štyri štáby (A–D) sa nedá pridať.'); return; }
+    LS.set('rdCrewExtra', JSON.stringify([...new Set([...crewExtra(), next])]));
+    LS.set('rdCrew', next); crewChanged();
+    status(`Pridaný štáb ${next} – nové zápisy dostanú jeho značku.`);
+  }
+  window.rdCurrentCrew = () => { const rd = rdDay(); const c = LS.get('rdCrew', ''); return rd && RDM.CREW_COLORS[c] && crewList(rd).includes(c) ? c : ''; };
   window.rdCrewColor = (c) => RDM.CREW_COLORS[c] || '';
   window.rdCurrentScene = () => { const d = curDay(); return d && d.scene && rdDay() ? d.scene : ''; };
 
@@ -116,9 +128,10 @@
     const go = (i) => scenes[i] && setScene(scenes[i].id);
     const prev = el('button', { class: 'sc-nav', title: 'Predchádzajúca scéna (⌥↑)', disabled: idx <= 0 && !!cur, onclick: () => go(cur ? idx - 1 : 0) }, '‹');
     const next = el('button', { class: 'sc-nav', title: 'Ďalšia scéna (⌥↓)', disabled: idx >= scenes.length - 1, onclick: () => go(idx + 1) }, '›');
-    const crewSel = hasSplit(rd) ? el('div', { class: 'sc-crewseg', title: 'Delený štáb – ku ktorému štábu zapisujete (zápisy dostanú jeho značku)' },
-      [['', 'Všetky'], ['A', 'A'], ['B', 'B'], ['C', 'C'], ['D', 'D']].filter(([v]) => !v || RDM.crewMap(rd) && rd.blocks.some((b) => b.crew === v) || v === LS.get('rdCrew', '')).map(([v, t]) =>
-        el('button', { class: LS.get('rdCrew', '') === v ? 'on' : '', style: v ? crewStyle(v) : '', onclick: () => { LS.set('rdCrew', v); crewChanged(); } }, t))) : null;
+    const crewSel = el('div', { class: 'sc-crewseg', title: 'Štáb – ku ktorému štábu zapisujete (zápisy dostanú jeho značku). + pridá ďalší štáb' },
+      [['', 'Všetky'], ...crewList(rd).map((c) => [c, c])].map(([v, t]) =>
+        el('button', { class: LS.get('rdCrew', '') === v ? 'on' : '', style: v ? crewStyle(v) : '', onclick: () => { LS.set('rdCrew', v); crewChanged(); } }, t)),
+      el('button', { class: 'crew-add', title: 'Pridať ďalší štáb (A–D)', onclick: addCrew }, '+'));
     const hide = el('button', { class: 'sc-nav sp-hide', title: 'Zbaliť panel scény', onclick: () => { LS.set('rdPanelMini', '1'); renderBar(); } }, '«');
     const plus = el('button', { class: 'sc-nav sp-plus', title: 'Nová prázdna scéna – vloží sa za aktuálnu (⌥⌘N)', onclick: newScene }, '+ Scéna');
     const timed = all.some((b) => tmin(b.time) != null);
