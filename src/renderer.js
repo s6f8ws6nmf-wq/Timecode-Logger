@@ -1247,7 +1247,9 @@ async function handleRemoteProject(m) {
       switchDay(q.id, d.id);
       status(`📱 ${m.by || 'Telefón'} otvoril: ${libPath()}`);
     } else if (m.action === 'setScene') {            // scene chosen on the iPhone → new entries (also from the phone) get it
-      if (typeof m.crew === 'string' && window.rdCrewSet) window.rdCrewSet(m.crew);
+      if (m.crewOp === 'add' && window.rdCrewAdd) window.rdCrewAdd();
+      else if (m.crewOp === 'remove' && typeof m.crew === 'string' && window.rdCrewRemove) window.rdCrewRemove(m.crew);
+      else if (typeof m.crew === 'string' && window.rdCrewSet) window.rdCrewSet(m.crew);
       if (typeof m.scene === 'string' && (!window.rdSceneSet || !window.rdSceneSet(m.scene))) return done({ ok: false, error: 'Scéna sa nenašla.' });
     } else if (m.action === 'newSeq') {
       if (!m.name) return done({ ok: false, error: 'Zadajte názov sekvencie.' });

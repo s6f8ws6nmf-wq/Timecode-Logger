@@ -26,8 +26,10 @@
   window.rdSceneList = () => {
     const rd = rdDay(), d = curDay(); if (!rd || !d) return { has: false, scene: '', scenes: [] };
     const crews = crewList(rd);
-    return { has: true, crews, crew: crews.length ? LS.get('rdCrew', '') : '', scene: d.scene || '', scenes: scenesFor(rd).map((b) => ({ id: b.id, time: b.time || '', title: b.title || '', cut: b.status === 'cut' })) };
+    return { has: true, crews, removable: crews.filter((c) => !scenarioCrew(rd, c)), crew: crews.length ? LS.get('rdCrew', '') : '', scene: d.scene || '', scenes: scenesFor(rd).map((b) => ({ id: b.id, time: b.time || '', title: b.title || '', cut: b.status === 'cut' })) };
   };
+  window.rdCrewAdd = () => { addCrew(); return true; };
+  window.rdCrewRemove = (c) => { removeCrew(String(c || '')); return true; };
   window.rdCrewSet = (c) => { c = String(c || ''); if (c && !RDM.CREW_COLORS[c]) return false; LS.set('rdCrew', c); crewChanged(); return true; };
   window.rdSceneTitle = () => { const d = curDay(), b = d && d.scene && rdDay() ? sceneById(d.scene) : null; return b ? b.title || '' : ''; };
   window.rdSceneSet = (id) => { if (id && !sceneById(id)) return false; setScene(id || ''); return true; };
