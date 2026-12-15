@@ -36,6 +36,15 @@
   const CREW_IDS = ['A', 'B', 'C', 'D'];
   const crewExtra = () => { try { const a = JSON.parse(LS.get('rdCrewExtra', '[]') || '[]'); return Array.isArray(a) ? a.filter((c) => CREW_IDS.includes(c)) : []; } catch (_) { return []; } };
   const crewList = (rd) => { const ex = crewExtra(), cur = LS.get('rdCrew', ''); return CREW_IDS.filter((c) => (hasSplit(rd) && rd.blocks.some((b) => b.crew === c)) || ex.includes(c) || c === cur); };
+  const scenarioCrew = (rd, c) => hasSplit(rd) && rd.blocks.some((b) => b.crew === c);
+  function removeCrew(c) {
+    const rd = rdDay(); if (!rd || scenarioCrew(rd, c)) return;
+    LS.set('rdCrewExtra', JSON.stringify(crewExtra().filter((x) => x !== c)));
+    if (LS.get('rdCrew', '') === c) LS.set('rdCrew', '');
+    crewChanged();
+    const n = entries.filter((e) => e.crew === c).length;
+    status(`Štáb ${c} odobraný` + (n ? ` – ${n} zápisov si značku štábu ponecháva.` : '.'));
+  }
   function addCrew() {
     const rd = rdDay(); if (!rd) return;
     const have = crewList(rd), next = CREW_IDS.find((c) => !have.includes(c));
@@ -131,7 +140,9 @@
     const crewSel = el('div', { class: 'sc-crewseg', title: 'Štáb – ku ktorému štábu zapisujete (zápisy dostanú jeho značku). + pridá ďalší štáb' },
       [['', 'Všetky'], ...crewList(rd).map((c) => [c, c])].map(([v, t]) =>
         el('button', { class: LS.get('rdCrew', '') === v ? 'on' : '', style: v ? crewStyle(v) : '', onclick: () => { LS.set('rdCrew', v); crewChanged(); } }, t)),
-      el('button', { class: 'crew-add', title: 'Pridať ďalší štáb (A–D)', onclick: addCrew }, '+'));
+      el('button', { class: 'crew-add', title: 'Pridať ďalší štáb (A–D)', onclick: addCrew }, '+'),
+      // an added crew (not one from the scenario) can be removed again: „−“ shows up while it is selected
+      (() => { const c = LS.get('rdCrew', ''); return c && crewExtra().includes(c) && !scenarioCrew(rd, c) ? el('button', { class: 'crew-add crew-del', title: `Odobrať štáb ${c} (zápisy si značku ponechajú)`, onclick: () => removeCrew(c) }, '−') : null; })());
     const hide = el('button', { class: 'sc-nav sp-hide', title: 'Zbaliť panel scény', onclick: () => { LS.set('rdPanelMini', '1'); renderBar(); } }, '«');
     const plus = el('button', { class: 'sc-nav sp-plus', title: 'Nová prázdna scéna – vloží sa za aktuálnu (⌥⌘N)', onclick: newScene }, '+ Scéna');
     const timed = all.some((b) => tmin(b.time) != null);
