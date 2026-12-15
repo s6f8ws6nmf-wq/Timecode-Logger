@@ -304,9 +304,11 @@
   }
   function html(p, opts) {
     opts = Object.assign({}, opts || {}, { p });
-    let body = opts.only ? '' : header(p) + people(p);
-    for (const d of p.days) if ((!opts.day || opts.day === d.id) && (d.blocks.length || opts.day)) body += day(d, opts);
-    const pr = opts.only || opts.day ? [] : RD.propsList(p);
+    // opts.part (PDF per part, each with its own footer): 'head' = title block + people, 'day:<id>' = one day, 'props' = props list
+    const part = opts.part || '';
+    let body = opts.only || (part && part !== 'head') ? '' : header(p) + people(p);
+    if (part !== 'head' && part !== 'props') for (const d of p.days) if ((part ? part === 'day:' + d.id : (!opts.day || opts.day === d.id) && (d.blocks.length || opts.day))) body += day(d, opts);
+    const pr = opts.only || opts.day || (part && part !== 'props') ? [] : RD.propsList(p);
     if (pr.length) body += `<div class="day props"><h2 class="bar">REKVIZITY</h2><table class="pt"><tr><th></th><th>Rekvizita</th><th>Počet</th><th>Kedy</th><th>Kto zabezpečí</th><th>Poznámka</th></tr>${pr.map((r) => `<tr><td class="ok">${r.done ? '✓' : '☐'}</td><td><b>${esc(r.name)}</b></td><td>${esc(r.qty)}</td><td>${esc(r.when)}</td><td>${esc(r.who)}</td><td>${esc(r.note)}</td></tr>`).join('')}</table></div>`;
     const out = `<!DOCTYPE html><html lang="sk"><head><meta charset="utf-8"><title>${esc(RD.fileBase(p))}</title><style>@page{size:A4}${CSS}${blockCss()}</style></head><body>${body}</body></html>`;
     const c = RD.themeColor(p);       // chosen header colour replaces the navy (and its light tint)

@@ -647,6 +647,14 @@
     if (r && r.ok) { q.rundownFile = r.path; watched = ''; watch(); setDirty(true); status(`Scenár s ${n} zápismi uložený – otvorí ho aj Rundown Companion.`); }
     else if (r && r.error) status('Uloženie zlyhalo: ' + r.error);
   }
+  // PDF in parts (title block, every day, props) – each page gets the footer „scenár · deň“; merged in main.js
+  function pdfParts(doc) {
+    const base = [doc.show, doc.title].filter(Boolean).join(' · ') || 'Scenár';
+    const parts = [{ html: window.RDPrint.html(doc, { logs: true, part: 'head' }), footer: base }];
+    for (const d of doc.days) if (d.blocks.length) parts.push({ html: window.RDPrint.html(doc, { logs: true, part: 'day:' + d.id }), footer: base + ' · ' + [d.label, d.title].filter(Boolean).join(' – ') });
+    if (RDM.propsList(doc).length) parts.push({ html: window.RDPrint.html(doc, { logs: true, part: 'props' }), footer: base + ' · REKVIZITY' });
+    return parts;
+  }
   // archív Rundown Companion: kópia scenára s logmi + PDF v <knižnica>/ARCHIVE/<scenár>/ (pôvodný súbor ostáva)
   async function archiveRundown() {
     const real = curSeq(); if (!real) return;
@@ -655,8 +663,9 @@
     const name = RDM.fileBase(doc).replace(/_\d{8}_\d{4}$/, '');
     status('Ukladám do archívu Rundown Companion…');
     let html = '';
-    try { if (window.RDPrint) html = window.RDPrint.html(buildDoc(q, true).doc, { logs: true }); } catch (_) {}
-    const r = await window.api.rundownArchive({ text: JSON.stringify(doc, null, 1), html, name, show: doc.show || '', watermark: doc.watermark || '' });
+    let parts = [];
+    try { if (window.RDPrint) { const pd = buildDoc(q, true).doc; html = window.RDPrint.html(pd, { logs: true }); parts = pdfParts(pd); } } catch (_) {}
+    const r = await window.api.rundownArchive({ text: JSON.stringify(doc, null, 1), html, name, parts, show: doc.show || '', watermark: doc.watermark || '' });
     if (r && r.ok) status(`Archivované (${n} zápisov): ${r.path}`);
     else status('Archivácia zlyhala: ' + ((r && r.error) || 'neznáma chyba'));
   }
@@ -667,7 +676,7 @@
     const { doc, n } = buildDoc(q, true);
     status('Pripravujem PDF scenára s logmi…');
     const dir = q.rundownFile ? q.rundownFile.replace(/[\/\\][^\/\\]*$/, '') : '';
-    const r = await window.api.rundownPdf({ html: window.RDPrint.html(doc, { logs: true }), name: RDM.fileBase(doc) + '.pdf', watermark: doc.watermark || '', dir });
+    const r = await window.api.rundownPdf({ html: window.RDPrint.html(doc, { logs: true }), parts: pdfParts(doc), name: RDM.fileBase(doc) + '.pdf', watermark: doc.watermark || '', dir });
     if (r && r.ok) status(`PDF scenára s logmi uložené (${n} zápisov).`);
     else if (r && r.error) status('PDF zlyhalo: ' + r.error);
     else status('Export zrušený.');
@@ -678,7 +687,7 @@
     const real = curSeq(); if (!real || !window.RDPrint) return null;
     const q = real.rundown ? real : logOnlySeq(real);
     const { doc, n } = buildDoc(q, true);
-    const r = await window.api.rundownPdfBytes({ html: window.RDPrint.html(doc, { logs: true }), watermark: doc.watermark || '' });
+    const r = await window.api.rundownPdfBytes({ html: window.RDPrint.html(doc, { logs: true }), parts: pdfParts(doc), watermark: doc.watermark || '' });
     return r && r.ok ? { bytes: r.bytes, n } : { error: (r && r.error) || 'PDF sa nepodarilo vytvoriť.' };
   }
 

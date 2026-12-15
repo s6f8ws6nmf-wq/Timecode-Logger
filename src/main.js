@@ -672,8 +672,8 @@ ipcMain.handle('rundown-patch', (_e, { path: f, patch }) => {
   } catch (err) { return { ok: false, error: err.message }; }
 });
 // scenario with logs → PDF (the same print layout as Rundown Companion: print.js)
-async function makeRundownPdf(html, watermark) {
-  const tmp = path.join(os.tmpdir(), 'tcl-rundown-' + Date.now() + '.html');
+async function pdfOfHtml(html, watermark, footer) {
+  const tmp = path.join(os.tmpdir(), 'tcl-rundown-' + Date.now() + '-' + Math.random().toString(36).slice(2, 6) + '.html');
   fs.writeFileSync(tmp, html);
   const pw = new BrowserWindow({ show: false });
   try {
@@ -684,17 +684,28 @@ async function makeRundownPdf(html, watermark) {
       pageSize: 'A4', printBackground: true, displayHeaderFooter: true,
       margins: { top: 0.55, bottom: 0.55, left: 0.39, right: 0.39 },
       headerTemplate: `<div style="width:100%;font-family:Arial,Helvetica;font-size:8px;font-weight:bold;color:#B01C1C;padding-left:10mm">${esc(watermark)}</div>`,
-      footerTemplate: '<div style="width:100%;font-family:Arial,Helvetica;font-size:8px;color:#888;padding-left:10mm">STRANA <span class="pageNumber"></span> z <span class="totalPages"></span></div>',
+      footerTemplate: `<div style="width:100%;box-sizing:border-box;font-family:Arial,Helvetica;font-size:8px;color:#888;padding:0 10mm;display:flex;justify-content:space-between"><span>${esc(footer)}</span><span>STRANA <span class="pageNumber"></span> z <span class="totalPages"></span></span></div>`,
     });
   } finally { pw.destroy(); fs.unlink(tmp, () => {}); }
 }
+// parts = [{ html, footer }] – every part (title block, each day, props) is printed with its own footer (scenario · day) and merged
+async function makeRundownPdf(html, watermark, parts) {
+  if (!Array.isArray(parts) || !parts.length) return pdfOfHtml(html, watermark, '');
+  const { PDFDocument } = require('pdf-lib');
+  const out = await PDFDocument.create();
+  for (const pt of parts) {
+    const src = await PDFDocument.load(await pdfOfHtml(pt.html, watermark, pt.footer));
+    for (const pg of await out.copyPages(src, src.getPageIndices())) out.addPage(pg);
+  }
+  return Buffer.from(await out.save());
+}
 // preview: the same PDF as the export, returned as bytes (shown in the "Náhľad exportu" window)
-ipcMain.handle('rundown-pdf-bytes', async (_e, { html, watermark }) => {
-  try { return { ok: true, bytes: await makeRundownPdf(html, watermark) }; } catch (err) { return { ok: false, error: err.message }; }
+ipcMain.handle('rundown-pdf-bytes', async (_e, { html, watermark, parts }) => {
+  try { return { ok: true, bytes: await makeRundownPdf(html, watermark, parts) }; } catch (err) { return { ok: false, error: err.message }; }
 });
-ipcMain.handle('rundown-pdf', async (_e, { html, name, watermark, dir }) => {
+ipcMain.handle('rundown-pdf', async (_e, { html, name, watermark, dir, parts }) => {
   try {
-    const pdf = await makeRundownPdf(html, watermark);
+    const pdf = await makeRundownPdf(html, watermark, parts);
     const r = process.env.TCL_RUNDOWN_PDF ? { filePath: process.env.TCL_RUNDOWN_PDF }
       : await dialog.showSaveDialog(win, { title: 'Exportovať scenár s logmi (PDF)', defaultPath: path.join(exportDirFor() || (dir && fs.existsSync(dir) ? dir : rundownDir()), name || 'scenar.pdf'), filters: [{ name: 'PDF', extensions: ['pdf'] }] });
     if (r.canceled || !r.filePath) return { ok: false };
@@ -704,7 +715,7 @@ ipcMain.handle('rundown-pdf', async (_e, { html, name, watermark, dir }) => {
   } catch (err) { return { ok: false, error: err.message }; }
 });
 // Export do archívu Rundown Companion: <RUNDOWN APPS>/01 LIBRARY/<knižnica>/ARCHIVE/<scenár>/<scenár>.rundown (+ EXPORT/<scenár>.pdf)
-ipcMain.handle('rundown-archive', async (_e, { text, html, name, show, watermark }) => {
+ipcMain.handle('rundown-archive', async (_e, { text, html, name, show, watermark, parts }) => {
   try {
     const root = appsRoot();
     if (!root) return { ok: false, error: 'Nenašiel som priečinok RUNDOWN APPS – nastavte ho v Nastaveniach › Scenáre.' };
@@ -718,7 +729,7 @@ ipcMain.handle('rundown-archive', async (_e, { text, html, name, show, watermark
     if (html) {
       fs.mkdirSync(path.join(dir, 'EXPORT'), { recursive: true });
       pdf = path.join(dir, 'EXPORT', clean + '.pdf');
-      fs.writeFileSync(pdf, await makeRundownPdf(html, watermark));
+      fs.writeFileSync(pdf, await makeRundownPdf(html, watermark, parts));
     }
     ncSoon();
     log.info('rundown', `archív: ${file}`);
