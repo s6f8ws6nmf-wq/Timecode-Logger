@@ -2453,10 +2453,11 @@ function fitTc() {
   }
   const cs = getComputedStyle(wrap);
   const w = wrap.clientWidth - parseFloat(cs.paddingLeft) - parseFloat(cs.paddingRight) - 4;
-  const compact = document.body.classList.contains('compact');
+  // compact: the timecode is the size of ordinary text and its box hugs it (CSS: body.compact .tc)
+  if (document.body.classList.contains('compact')) { el.style.fontSize = ''; return; }
   // the timecode fills the width of its box; the box is widened by dragging its right edge (tcGrip)
   const narrow = window.innerWidth <= 900;
-  const size = Math.max(20, Math.min(w / tcRatio, narrow ? Math.min(compact ? 30 : 40, window.innerWidth * 0.065) : (compact ? 60 : 220)));
+  const size = Math.max(20, Math.min(w / tcRatio, narrow ? Math.min(40, window.innerWidth * 0.065) : 220));
   el.style.fontSize = Math.floor(size) + 'px';
 }
 // widen the timecode box by dragging its right edge (remembered; double-click = default)

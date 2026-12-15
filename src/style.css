@@ -934,3 +934,17 @@ th .col-rs{width:6px}
 #btnAi.on{background:transparent;border-color:rgb(44,196,185);color:rgb(44,196,185)}
 :root:not([data-theme="dark"]) #btnAi:not(.on),:root[data-theme="light"] #btnAi:not(.on){color:#06322f}
 :root:not([data-theme="dark"]) #btnAi.on,:root[data-theme="light"] #btnAi.on{color:#0d8f86;border-color:#0d8f86}
+
+/* Kompaktné zobrazenie (2.0.44): timecode = veľkosť textu, box sa prispôsobí a tlačidlá v rade sa zmenšia */
+body.compact .tc-panel .tc-wrap{width:auto;flex:none;padding:6px 12px;padding-right:12px}
+body.compact .tc{font-size:14px;line-height:1.2}
+body.compact .tc-label{font-size:10px}
+body.compact .tc-grip{display:none}
+body.compact .tc-panel .tc-menu-ico{top:4px;right:4px;width:20px;height:20px}
+body.compact .log-btn{font-size:13px;padding:4px 12px;min-height:0;border-radius:8px}
+body.compact .log-btn small{display:none}
+body.compact .tc-panel > .slate-btn{width:34px}
+body.compact .tc-panel > .slate-btn svg.ico{width:16px;height:16px}
+body.compact .quick-wrap .quick-edit{width:24px;height:24px}
+body.compact .qbtn{height:28px;font-size:12px;min-width:64px;padding:0 8px}
+body.compact .tc-label{width:0;min-width:100%;overflow:hidden;white-space:nowrap;text-overflow:ellipsis;display:block}
