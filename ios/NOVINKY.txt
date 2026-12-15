@@ -1,1 +1,1 @@
-• Akcentová farba je tyrkysová namiesto modrej (tlačidlá, zvýraznenia, prepínače)
+• Štáb: tlačidlo + pridá ďalší štáb, − ho odoberie (pridaný štáb); prepínanie štábov z iPhonu teraz naozaj prepne štáb na Macu

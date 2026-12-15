@@ -15,6 +15,7 @@ struct SceneList: Decodable {
     var scenes: [SceneItem]?
     var crews: [String]?
     var crew: String?
+    var removable: [String]?
     var error: String?
 }
 
@@ -25,6 +26,12 @@ extension Store {
     }
     func chooseCrew(_ c: String) async -> Bool {
         do { let r: ActionResult = try await macAPI("POST", "/api/scene", body: ["crew": c, "by": myName]); return r.ok } catch { return false }
+    }
+    func addCrew() async -> Bool {
+        do { let r: ActionResult = try await macAPI("POST", "/api/scene", body: ["crewOp": "add", "by": myName]); return r.ok } catch { return false }
+    }
+    func removeCrew(_ c: String) async -> Bool {
+        do { let r: ActionResult = try await macAPI("POST", "/api/scene", body: ["crewOp": "remove", "crew": c, "by": myName]); return r.ok } catch { return false }
     }
     func chooseScene(_ id: String) async -> Bool {
         do { let r: ActionResult = try await macAPI("POST", "/api/scene", body: ["scene": id, "by": myName]); return r.ok } catch { return false }
@@ -37,13 +44,15 @@ struct SceneBar: View {
     @State private var current = ""
     @State private var crews: [String] = []
     @State private var crew = ""
+    @State private var hasRd = false
+    @State private var removable: [String] = []
     @State private var showPicker = false
 
     private var currentItem: SceneItem? { scenes.first { $0.id == current } }
 
     var body: some View {
         VStack(spacing: 6) {
-            if !store.isLocal && !crews.isEmpty {
+            if !store.isLocal && hasRd {
                 HStack(spacing: 6) {
                     Text(LK("ŠTÁB")).font(.caption2.weight(.bold)).foregroundColor(.secondary)
                     ForEach([""] + crews, id: \.self) { c in
@@ -52,6 +61,17 @@ struct SceneBar: View {
                                 .background(crew == c ? (c.isEmpty ? Color.tclAccent : Color.crew(c)) : Color.panel2)
                                 .foregroundColor(crew == c ? (c.isEmpty ? .white : .black) : .primary)
                                 .clipShape(RoundedRectangle(cornerRadius: 9))
+                        }
+                    }
+                    Button { Task { _ = await store.addCrew(); await reload() } } label: {
+                        Image(systemName: "plus").font(.subheadline.weight(.bold)).frame(minWidth: 28).padding(.vertical, 6).padding(.horizontal, 8)
+                            .background(Color.panel2).foregroundColor(.primary).clipShape(RoundedRectangle(cornerRadius: 9))
+                    }
+                    // a crew added with „+“ can be removed again while it is selected (crews of the scenario cannot)
+                    if !crew.isEmpty && removable.contains(crew) {
+                        Button { let c = crew; Task { _ = await store.removeCrew(c); await reload() } } label: {
+                            Image(systemName: "minus").font(.subheadline.weight(.bold)).frame(minWidth: 28).padding(.vertical, 6).padding(.horizontal, 8)
+                                .background(Color.panel2).foregroundColor(.primary).clipShape(RoundedRectangle(cornerRadius: 9))
                         }
                     }
                     Spacer()
@@ -89,6 +109,8 @@ struct SceneBar: View {
         current = r.scene ?? ""
         crews = r.has == true ? (r.crews ?? []) : []
         crew = r.crew ?? ""
+        hasRd = r.has == true
+        removable = r.has == true ? (r.removable ?? []) : []
     }
 
     private func pickCrew(_ c: String) {
