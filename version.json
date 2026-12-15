@@ -1,8 +1,8 @@
 {
-  "version": "2.0.48",
-  "notes": "• Štáb: tlačidlo + pridá ďalší štáb (A–D), prepínač štábu je vždy v paneli scény",
+  "version": "2.0.49",
+  "notes": "• Windows: automatická aktualizácia (sťahovanie, inštalácia a reštart ako na Macu)",
   "zip": {
-    "x64": "https://github.com/s6f8ws6nmf-wq/Timecode-Logger/releases/download/v2.0.48/Timecode-Logger-Intel.zip",
-    "arm64": "https://github.com/s6f8ws6nmf-wq/Timecode-Logger/releases/download/v2.0.48/Timecode-Logger-AppleSilicon.zip"
+    "x64": "https://github.com/s6f8ws6nmf-wq/Timecode-Logger/releases/download/v2.0.49/Timecode-Logger-Intel.zip",
+    "arm64": "https://github.com/s6f8ws6nmf-wq/Timecode-Logger/releases/download/v2.0.49/Timecode-Logger-AppleSilicon.zip"
   }
 }

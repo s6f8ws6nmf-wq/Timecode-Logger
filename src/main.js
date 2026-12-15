@@ -198,6 +198,7 @@ function buildMenu() {
         { label: 'Uložiť diagnostiku na plochu…', click: () => saveDiagnostics() },
         { label: 'Zobraziť logy vo Finderi', click: () => shell.openPath(log.dir) },
         { type: 'separator' },
+        ...(isMac ? [] : [{ label: 'Skontrolovať aktualizácie…', click: () => checkForUpdates(true) }]),
         { label: 'Aktualizovať iPhone appku (Sideloadly)…', click: () => iosUpdateFromMenu() },
         { type: 'separator' },
         { label: 'Návod (INSTALACIA.txt)', click: () => shell.openExternal('https://github.com/s6f8ws6nmf-wq/Timecode-Logger/blob/main/download/INSTALACIA.txt') },
@@ -1353,7 +1354,7 @@ async function checkForUpdates(manual) {
     try {
       const rel = await ghApi('/repos/s6f8ws6nmf-wq/Timecode-Logger/releases/latest');
       const zip = (n) => ((rel.assets || []).find((x) => x.name === `Timecode-Logger-${n}.zip`) || {}).browser_download_url;
-      info = { version: String(rel.tag_name || '').replace(/^v/, ''), notes: rel.body || '', zip: { x64: zip('Intel'), arm64: zip('AppleSilicon') } };
+      info = { version: String(rel.tag_name || '').replace(/^v/, ''), notes: rel.body || '', zip: { x64: zip('Intel'), arm64: zip('AppleSilicon'), win: zip('Windows') } };
       if (!info.version) throw new Error('bez vydania');
     } catch (e) {
       log.warn('update', 'releases: ' + e.message);
@@ -1378,7 +1379,7 @@ async function checkForUpdates(manual) {
   }
   if (updateShown && !manual) return;
   updateShown = true;
-  const zipUrl = process.platform === 'darwin' ? (info.zip && info.zip[process.arch === 'arm64' ? 'arm64' : 'x64']) : null;   // Windows: stiahne sa inštalátor
+  const zipUrl = info.zip && (process.platform === 'win32' ? info.zip.win : process.platform === 'darwin' ? info.zip[process.arch === 'arm64' ? 'arm64' : 'x64'] : null);
   const r = await dialog.showMessageBox(win, {
     type: 'info',
     buttons: zipUrl ? ['Aktualizovať teraz', 'Neskôr'] : ['Stiahnuť novú verziu', 'Neskôr'],
@@ -1393,8 +1394,8 @@ async function checkForUpdates(manual) {
   installUpdate(info, zipUrl).catch((err) => {
     log.error('update', 'zlyhala: ' + (err.message || err));
     updating = false; if (win) win.setProgressBar(-1); sendStatus('', -1);
-    dialog.showMessageBox(win, { type: 'warning', buttons: ['Stiahnuť DMG', 'Zrušiť'], defaultId: 0, cancelId: 1,
-      message: 'Automatická aktualizácia sa nepodarila.', detail: String(err.message || err) + '\n\nMôžete si stiahnuť DMG a nainštalovať ho ručne.' })
+    dialog.showMessageBox(win, { type: 'warning', buttons: [process.platform === 'win32' ? 'Stiahnuť inštalátor' : 'Stiahnuť DMG', 'Zrušiť'], defaultId: 0, cancelId: 1,
+      message: 'Automatická aktualizácia sa nepodarila.', detail: String(err.message || err) + (process.platform === 'win32' ? '\n\nMôžete si stiahnuť inštalátor a nainštalovať ho ručne.' : '\n\nMôžete si stiahnuť DMG a nainštalovať ho ručne.') })
       .then((x) => { if (x.response === 0) openGh(DMG_URL(process.arch)); });
   });
 }
@@ -1403,11 +1404,16 @@ function sendStatus(text, pct) { if (win) win.webContents.send('menu', { status:
 
 async function installUpdate(info, zipUrl) {
   const { execFile, spawn } = require('child_process');
-  const run = (cmd, args) => new Promise((res, rej) => execFile(cmd, args, (e, so, se) => (e ? rej(new Error(se || e.message)) : res(so))));
-  const appPath = path.resolve(app.getPath('exe'), '..', '..', '..');
-  if (process.platform !== 'darwin' || !appPath.endsWith('.app')) throw new Error('Aplikácia nebeží z balíka .app.');
-  if (appPath.startsWith('/Volumes/')) throw new Error('Aplikácia beží priamo z DMG. Najprv ju presuňte do priečinka Aplikácie.');
-  try { fs.accessSync(path.dirname(appPath), fs.constants.W_OK); } catch (_) { throw new Error(`Nemám oprávnenie zapisovať do ${path.dirname(appPath)}.`); }
+  const run = (cmd, args) => new Promise((res, rej) => execFile(cmd, args, { windowsHide: true }, (e, so, se) => (e ? rej(new Error(se || e.message)) : res(so))));
+  const WIN = process.platform === 'win32';
+  // Windows: the app folder itself (Timecode Logger.exe + resources) is replaced; Mac: the .app bundle
+  const appPath = WIN ? path.dirname(app.getPath('exe')) : path.resolve(app.getPath('exe'), '..', '..', '..');
+  if (!app.isPackaged && WIN) throw new Error('Aplikácia nebeží z inštalácie.');
+  if (!WIN) {
+    if (process.platform !== 'darwin' || !appPath.endsWith('.app')) throw new Error('Aplikácia nebeží z balíka .app.');
+    if (appPath.startsWith('/Volumes/')) throw new Error('Aplikácia beží priamo z DMG. Najprv ju presuňte do priečinka Aplikácie.');
+  }
+  try { fs.accessSync(WIN ? appPath : path.dirname(appPath), fs.constants.W_OK); } catch (_) { throw new Error(`Nemám oprávnenie zapisovať do ${WIN ? appPath : path.dirname(appPath)}.`); }
 
   updating = true;
   sendStatus(`Pripájam sa na GitHub, sťahujem verziu ${info.version}…`, 0);
@@ -1434,28 +1440,48 @@ async function installUpdate(info, zipUrl) {
   sendStatus('Rozbaľujem a pripravujem novú verziu…', 100);
   const dest = path.join(work, 'new');
   fs.mkdirSync(dest);
-  try { await run('/usr/bin/ditto', ['-x', '-k', zipFile, dest]); }
-  catch (_) { await run('/usr/bin/unzip', ['-q', '-o', zipFile, '-d', dest]); }
-  const newApp = path.join(dest, 'Timecode Logger.app');
-  if (!fs.existsSync(path.join(newApp, 'Contents', 'MacOS', 'Timecode Logger'))) throw new Error('Stiahnutý balík je neúplný.');
-  await run('/usr/bin/xattr', ['-cr', newApp]).catch(() => {});
-  win.setProgressBar(-1);
-
-  // replace the app after we quit, then start the new one
-  const script = path.join(work, 'install.sh');
+  let newApp, script;
   const q = (p) => "'" + p.replace(/'/g, "'\\''") + "'";
-  fs.writeFileSync(script, [
-    '#!/bin/sh',
-    `while kill -0 ${process.pid} 2>/dev/null; do sleep 0.3; done`,
-    `rm -rf ${q(appPath + '.old')}`,
-    `if mv ${q(appPath)} ${q(appPath + '.old')} && mv ${q(newApp)} ${q(appPath)}; then`,
-    `  rm -rf ${q(appPath + '.old')}`,
-    'else',
-    `  [ -d ${q(appPath)} ] || mv ${q(appPath + '.old')} ${q(appPath)}`,
-    'fi',
-    `open ${q(appPath)}`,
-    `rm -rf ${q(work)}`
-  ].join('\n') + '\n', { mode: 0o755 });
+  const qp = (p) => "'" + p.replace(/'/g, "''") + "'";
+  if (WIN) {
+    try { await run('tar', ['-xf', zipFile, '-C', dest]); }
+    catch (_) { await run('powershell.exe', ['-NoProfile', '-NonInteractive', '-Command', `Expand-Archive -LiteralPath ${qp(zipFile)} -DestinationPath ${qp(dest)} -Force`]); }
+    newApp = path.join(dest, 'Timecode Logger');
+    if (!fs.existsSync(path.join(newApp, 'Timecode Logger.exe'))) throw new Error('Stiahnutý balík je neúplný.');
+    try { fs.unlinkSync(zipFile); } catch (_) {}
+    win.setProgressBar(-1);
+    // after we quit, a PowerShell script copies the new files over the app folder and starts it again
+    script = path.join(work, 'install.ps1');
+    const logf = path.join(app.getPath('userData'), 'update.log');
+    fs.writeFileSync(script, ['$ErrorActionPreference = "Continue"', `Start-Transcript -Path ${qp(logf)} -Force | Out-Null`,
+      `$n = 0; while (Get-Process -Id ${process.pid} -ErrorAction SilentlyContinue) { Start-Sleep -Milliseconds 300; $n++; if ($n -gt 200) { Stop-Process -Id ${process.pid} -Force -ErrorAction SilentlyContinue } }`,
+      'Start-Sleep -Milliseconds 500',
+      `robocopy ${qp(newApp)} ${qp(appPath)} /E /R:10 /W:1 /NFL /NDL /NP`, 'if ($LASTEXITCODE -lt 8) { "OK" } else { "FAILED $LASTEXITCODE" }',
+      `Start-Process -FilePath ${qp(path.join(appPath, 'Timecode Logger.exe'))}`, 'Stop-Transcript | Out-Null',
+      `Remove-Item -Recurse -Force ${qp(work)} -ErrorAction SilentlyContinue`].join('\r\n') + '\r\n');
+  } else {
+    try { await run('/usr/bin/ditto', ['-x', '-k', zipFile, dest]); }
+    catch (_) { await run('/usr/bin/unzip', ['-q', '-o', zipFile, '-d', dest]); }
+    newApp = path.join(dest, 'Timecode Logger.app');
+    if (!fs.existsSync(path.join(newApp, 'Contents', 'MacOS', 'Timecode Logger'))) throw new Error('Stiahnutý balík je neúplný.');
+    await run('/usr/bin/xattr', ['-cr', newApp]).catch(() => {});
+    win.setProgressBar(-1);
+
+    // replace the app after we quit, then start the new one
+    script = path.join(work, 'install.sh');
+    fs.writeFileSync(script, [
+      '#!/bin/sh',
+      `while kill -0 ${process.pid} 2>/dev/null; do sleep 0.3; done`,
+      `rm -rf ${q(appPath + '.old')}`,
+      `if mv ${q(appPath)} ${q(appPath + '.old')} && mv ${q(newApp)} ${q(appPath)}; then`,
+      `  rm -rf ${q(appPath + '.old')}`,
+      'else',
+      `  [ -d ${q(appPath)} ] || mv ${q(appPath + '.old')} ${q(appPath)}`,
+      'fi',
+      `open ${q(appPath)}`,
+      `rm -rf ${q(work)}`
+    ].join('\n') + '\n', { mode: 0o755 });
+  }
   win.webContents.send('menu', { status: `Verzia ${info.version} je pripravená.`, update: { text: '', pct: -1 } });
   const rs = await dialog.showMessageBox(win, { type: 'info', buttons: ['Reštartovať teraz', 'Neskôr'], defaultId: 0, cancelId: 1, message: `Verzia ${info.version} je pripravená.`, detail: 'Môžete dopisovať logy a reštartovať, keď sa vám to hodí. Projekt sa pred reštartom uloží.' });
   if (rs.response !== 0) { updating = false; try { fs.rmSync(work, { recursive: true, force: true }); } catch (_) {} return; }
@@ -1469,7 +1495,8 @@ async function installUpdate(info, zipUrl) {
     if (!ok) { updating = false; return; }
   }
 
-  spawn('/bin/sh', [script], { detached: true, stdio: 'ignore' }).unref();
+  if (WIN) spawn('powershell.exe', ['-NoProfile', '-ExecutionPolicy', 'Bypass', '-WindowStyle', 'Hidden', '-File', script], { detached: true, stdio: 'ignore', windowsHide: true }).unref();
+  else spawn('/bin/sh', [script], { detached: true, stdio: 'ignore' }).unref();
   forceClose = true;
   if (relay) relay.stop();
   if (phone) phone.stop();
