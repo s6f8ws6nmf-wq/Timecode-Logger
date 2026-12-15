@@ -314,6 +314,8 @@
     origRenderTable.apply(this, arguments);
     updateCount();
     if (!rdDay() && !(curSeq() && curSeq().rundown)) return;
+    // the number cell of every row is the drag handle (drop on a scene divider or on the scene panel)
+    document.getElementById('rows').querySelectorAll('tr[data-id] td.c-n').forEach((td) => { td.draggable = true; td.title = 'Presuňte na scénu'; });
     try { if (localStorage.getItem('tcSceneSep') === '0') return; } catch (_) {}      // „Oddeľovače scén“ vypnuté v Stĺpcoch
     const tbody = document.getElementById('rows');
     let last = null;
@@ -322,11 +324,49 @@
       if (sc !== last) {
         const row = tbody.querySelector(`tr[data-id="${e.id}"]`);
         const b = sceneById(sc);
-        if (row) row.before(el('tr', { class: 'scene-sep' }, el('td', { colspan: 5 }, b ? `${b.type === 'tmz' ? 'TMZ · ' : ''}${b.title}` : 'BEZ SCÉNY')));
+        if (row) { const sep = el('tr', { class: 'scene-sep' }, el('td', { colspan: 5 }, b ? `${b.type === 'tmz' ? 'TMZ · ' : ''}${b.title}` : 'BEZ SCÉNY')); sep.dataset.scene = sc; row.before(sep); }
         last = sc;
       }
     }
   };
+  // drag & drop: the number cell of a log row moves the entry to a scene – drop it on a scene divider in the log
+  // or on the scene panel (= the scene being shot now). Changes entry.scene, the scene count and the saved scenario follow.
+  let dragId = null;
+  document.addEventListener('dragstart', (ev) => {
+    const td = ev.target.closest && ev.target.closest('#rows tr[data-id] td.c-n'); if (!td) return;
+    dragId = td.closest('tr').dataset.id;
+    ev.dataTransfer.effectAllowed = 'move'; ev.dataTransfer.setData('text/plain', dragId);
+    td.closest('tr').classList.add('dragging');
+  });
+  const dropZone = (t) => t && t.closest && t.closest('#rows tr.scene-sep, #scenePanel .sp-head');
+  document.addEventListener('dragover', (ev) => {
+    if (dragId == null) return;
+    const z = dropZone(ev.target); if (!z) return;
+    ev.preventDefault(); ev.dataTransfer.dropEffect = 'move';
+    document.querySelectorAll('.drop-target').forEach((x) => { if (x !== z) x.classList.remove('drop-target'); });
+    z.classList.add('drop-target');
+  });
+  document.addEventListener('dragleave', (ev) => { const z = dropZone(ev.target); if (z && !z.contains(ev.relatedTarget)) z.classList.remove('drop-target'); });
+  document.addEventListener('drop', (ev) => {
+    if (dragId == null) return;
+    const z = dropZone(ev.target); if (!z) return;
+    ev.preventDefault();
+    let sc;
+    if (z.classList.contains('scene-sep')) sc = z.dataset.scene || '';
+    else { const d = curDay(); if (!d || !d.scene) { status('Najprv vyberte scénu, do ktorej točíte.'); return; } sc = d.scene; }
+    const e = entries.find((x) => x.id === Number(dragId) || String(x.id) === String(dragId));
+    dragId = null;
+    if (!e || (e.scene || '') === sc) return;
+    const was = e.scene ? (sceneById(e.scene) || {}).title : '';
+    e.scene = sc || undefined; e.m = Date.now();
+    setDirty(true); render(e.id);
+    const b = sceneById(sc);
+    status(`Zápis presunutý do scény ${b ? b.title : 'bez scény'}` + (was ? ` (z ${was})` : ''));
+  });
+  document.addEventListener('dragend', () => {
+    dragId = null;
+    document.querySelectorAll('.dragging,.drop-target').forEach((x) => x.classList.remove('dragging', 'drop-target'));
+  });
   const origRenderLibUi = window.renderLibUi;
   window.renderLibUi = function () { origRenderLibUi.apply(this, arguments); renderBar(); watch(); autoTick(false); };
   let watched = '';

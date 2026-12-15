@@ -1,8 +1,8 @@
 {
-  "version": "2.0.44",
-  "notes": "• Kompaktné zobrazenie: timecode má veľkosť textu a tlačidlá v rade sa zmenšia",
+  "version": "2.0.45",
+  "notes": "• Zápisy v logu sa dajú presúvať drag and dropom do scény (číslo riadku na oddeľovač scény alebo panel scény)",
   "zip": {
-    "x64": "https://github.com/s6f8ws6nmf-wq/Timecode-Logger/releases/download/v2.0.44/Timecode-Logger-Intel.zip",
-    "arm64": "https://github.com/s6f8ws6nmf-wq/Timecode-Logger/releases/download/v2.0.44/Timecode-Logger-AppleSilicon.zip"
+    "x64": "https://github.com/s6f8ws6nmf-wq/Timecode-Logger/releases/download/v2.0.45/Timecode-Logger-Intel.zip",
+    "arm64": "https://github.com/s6f8ws6nmf-wq/Timecode-Logger/releases/download/v2.0.45/Timecode-Logger-AppleSilicon.zip"
   }
 }

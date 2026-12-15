@@ -948,3 +948,8 @@ body.compact .tc-panel > .slate-btn svg.ico{width:16px;height:16px}
 body.compact .quick-wrap .quick-edit{width:24px;height:24px}
 body.compact .qbtn{height:28px;font-size:12px;min-width:64px;padding:0 8px}
 body.compact .tc-label{width:0;min-width:100%;overflow:hidden;white-space:nowrap;text-overflow:ellipsis;display:block}
+
+/* drag & drop zápisov do scén (2.0.45) */
+#rows td.c-n[draggable=true]{cursor:grab}
+#rows tr.dragging{opacity:.45}
+#rows tr.scene-sep.drop-target td,#scenePanel .sp-head.drop-target{outline:2px dashed rgb(44,196,185);outline-offset:-2px;background:rgba(44,196,185,.18)}
