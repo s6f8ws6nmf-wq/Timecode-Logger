@@ -423,26 +423,40 @@ if (window.Slate) {
 }
 
 // ---------- live connection to the Mac ----------
+// one state from the Mac (live event or poll) → view
+let lastStateAt = 0, lastSig = '';
+function applyState(s) {
+  lastStateAt = Date.now();
+  const labelsChanged = JSON.stringify(s.labels) !== JSON.stringify(state.labels);
+  if (s.projectId && state.projectId && s.projectId !== state.projectId) { sentLogs = {}; deleted = []; store.set('tcl_deleted', deleted); }
+  state = s;
+  setRate(s.fps || '25');
+  const known = new Set((s.entries || []).map((e) => e.uid));
+  for (const k of Object.keys(sentLogs)) if (known.has(k)) delete sentLogs[k];
+  store.set('tcl_sent', sentLogs);
+  store.set('tcl_state', { ...s, entries: (s.entries || []).slice(-300) });
+  if (!synced) clockDelta = s.now - Date.now();   // rough until the precise sync finishes
+  renderNames(); if (labelsChanged) renderQuick(); renderList();
+}
+// the share link goes through the internet (tunnel / proxies can hold back the live stream): also ask for the state every few seconds
+async function pollState() {
+  if (document.visibilityState !== 'visible' || !token) return;
+  try {
+    const r = await fetch(api('/api/state'), { cache: 'no-store' });
+    if (!r.ok) return;
+    const s = await r.json();
+    const sig = JSON.stringify([s.project, s.sequence, s.day, s.projectId, s.labels, s.fps, (s.entries || []).map((e) => [e.uid, e.tc, e.label, e.note, e.flag, e.crew])]);
+    if (sig === lastSig) return;
+    lastSig = sig; applyState(s);
+  } catch (_) {}
+}
+setInterval(pollState, 4000);
 let es = null;
 function connect() {
   if (!token) { showFatal(); return; }
   if (es) es.close();
   es = new EventSource(api('/api/events'));
-  es.addEventListener('state', (ev) => {
-    try {
-      const s = JSON.parse(ev.data);
-      const labelsChanged = JSON.stringify(s.labels) !== JSON.stringify(state.labels);
-      if (s.projectId && state.projectId && s.projectId !== state.projectId) { sentLogs = {}; deleted = []; store.set('tcl_deleted', deleted); }
-      state = s;
-      setRate(s.fps || '25');
-      const known = new Set((s.entries || []).map((e) => e.uid));
-      for (const k of Object.keys(sentLogs)) if (known.has(k)) delete sentLogs[k];
-      store.set('tcl_sent', sentLogs);
-      store.set('tcl_state', { ...s, entries: (s.entries || []).slice(-300) });
-      if (!synced) clockDelta = s.now - Date.now();   // rough until the precise sync finishes
-      renderNames(); if (labelsChanged) renderQuick(); renderList();
-    } catch (_) {}
-  });
+  es.addEventListener('state', (ev) => { try { applyState(JSON.parse(ev.data)); } catch (_) {} });
   es.onopen = () => { online = true; updateConn(); syncTime(); flush(); };
   es.onerror = () => { online = false; updateConn(); };
 }
