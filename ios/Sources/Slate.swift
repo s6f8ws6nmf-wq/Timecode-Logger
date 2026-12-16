@@ -21,6 +21,9 @@ struct SlateSettings: Codable, Equatable {
     var bOn = false
     var bTake = 1
     var auto = true
+    /// read out the ticked cameras / takes before the beeps (default on)
+    var say: Bool?
+    var sayOn: Bool { say ?? true }
     var cams: [SlateCam] = ["A", "B", "C", "D"].map { SlateCam(name: $0, on: true) }
     /// "slate" = set up, then the digital slate · "log" = write KLAPKA right away, then tick cameras / takes
     var mode: String?
@@ -42,6 +45,15 @@ struct SlateSettings: Codable, Equatable {
         return r
     }
     var camsOn: [String] { cams.filter { $0.on }.map { $0.name } }
+    /// what the voice says: „Kamera A, B, C. Zvuk A, 7. Zvuk B, 4.“
+    var announceText: String {
+        var p: [String] = []
+        let cs = camsOn.map { $0.trimmingCharacters(in: .whitespaces) }.filter { !$0.isEmpty }
+        if !cs.isEmpty { p.append(L("Kamera") + " " + cs.joined(separator: ", ")) }
+        if aOn { p.append(L("Zvuk A") + ", \(aTake)") }
+        if bOn { p.append(L("Zvuk B") + ", \(bTake)") }
+        return p.joined(separator: ". ")
+    }
     var note: String { noteText(approx: false) }
     /// logged by hand (no beeps / flashes) → approximate, the log says so
     var noteApprox: String { noteText(approx: true) }
@@ -103,6 +115,9 @@ struct SlateSetupView: View {
                     takeRow(L("Zvuk A"), on: $s.aOn, take: $s.aTake)
                     takeRow(L("Zvuk B"), on: $s.bOn, take: $s.bTake)
                     Toggle(LK("Po klapke zvýšiť take o 1"), isOn: $s.auto)
+                    if logged == nil {
+                        Toggle(LK("Pred klapkou nahlas povedať, čo je zakliknuté"), isOn: Binding(get: { s.sayOn }, set: { s.say = $0 }))
+                    }
                 }
                 Section(header: Text(LK("Kamery na pľaci"))) {
                     ForEach($s.cams) { $c in
@@ -186,11 +201,12 @@ struct SlateSetupView: View {
 
 // MARK: run
 
-final class SlateRunner: NSObject, ObservableObject {
+final class SlateRunner: NSObject, ObservableObject, AVSpeechSynthesizerDelegate {
     enum Phase { case count, flash, clap }
     @Published var phase: Phase = .count
     @Published var tcText = ""
     @Published var left = 3
+    @Published var announcing = false
     var clapTc = ""
     var onClap: ((String) -> Void)?
     var onDone: (() -> Void)?
@@ -203,6 +219,35 @@ final class SlateRunner: NSObject, ObservableObject {
     private var flashOff: CFTimeInterval = 0
     private var frames: () -> Double = { 0 }
     private var clapped = false
+
+    private var synth: AVSpeechSynthesizer?
+    private var afterSpeech: (() -> Void)?
+    private var speechTimer: Timer?
+
+    /// the voice reads what is ticked, then `then` starts the beeps (cancel() cuts it short)
+    func announce(_ text: String, then: @escaping () -> Void) {
+        let session = AVAudioSession.sharedInstance()
+        try? session.setCategory(.playback, mode: .spokenAudio, options: [])
+        try? session.setActive(true)
+        let u = AVSpeechUtterance(string: text)
+        let langs = ["sk": "sk-SK", "hu": "hu-HU", "pl": "pl-PL", "de": "de-DE", "cs": "cs-CZ", "en": "en-US"]
+        u.voice = AVSpeechSynthesisVoice(language: langs[Lang.code] ?? "en-US")
+        u.volume = 1; u.rate = AVSpeechUtteranceDefaultSpeechRate * 0.95
+        let s = AVSpeechSynthesizer(); s.delegate = self; synth = s
+        announcing = true
+        afterSpeech = then
+        // a voice that never reports the end must not block the slate
+        speechTimer = Timer.scheduledTimer(withTimeInterval: min(20, 2.5 + Double(text.count) * 0.12), repeats: false) { [weak self] _ in self?.speechEnded() }
+        s.speak(u)
+    }
+    private func speechEnded() {
+        speechTimer?.invalidate(); speechTimer = nil
+        guard let f = afterSpeech else { return }
+        afterSpeech = nil; announcing = false
+        f()
+    }
+    func speechSynthesizer(_ synthesizer: AVSpeechSynthesizer, didFinish utterance: AVSpeechUtterance) { DispatchQueue.main.async { self.speechEnded() } }
+    func speechSynthesizer(_ synthesizer: AVSpeechSynthesizer, didCancel utterance: AVSpeechUtterance) { }
 
     func start(exactFrames: @escaping () -> Double) {
         frames = exactFrames
@@ -232,6 +277,8 @@ final class SlateRunner: NSObject, ObservableObject {
     }
 
     func cancel() {
+        afterSpeech = nil; speechTimer?.invalidate(); speechTimer = nil; announcing = false
+        synth?.stopSpeaking(at: .immediate)
         link?.invalidate(); link = nil
         if !clapped { player?.stop() }
     }
@@ -329,7 +376,9 @@ struct SlateRunView: View {
                         }
                     }
                     .foregroundColor(runner.phase == .clap ? .black : Color(white: 0.85))
-                    if runner.phase == .count {
+                    if runner.announcing {
+                        Text(L("Hlásim…")).font(.title3.weight(.semibold)).foregroundColor(.gray)
+                    } else if runner.phase == .count {
                         Text(L("Klapka o") + " \(runner.left) s").font(.title3.weight(.semibold)).foregroundColor(.gray)
                     }
                     Text(runner.tcText)
@@ -367,7 +416,11 @@ struct SlateRunView: View {
                 UINotificationFeedbackGenerator().notificationOccurred(.success)
             }
             runner.onDone = { finish() }
-            DispatchQueue.main.asyncAfter(deadline: .now() + 0.35) { runner.start(exactFrames: { store.exactFrames() }) }
+            DispatchQueue.main.asyncAfter(deadline: .now() + 0.35) {
+                let go = { runner.start(exactFrames: { store.exactFrames() }) }
+                let text = settings.announceText
+                if settings.sayOn && !text.isEmpty { runner.announce(text, then: go) } else { go() }
+            }
         }
     }
 

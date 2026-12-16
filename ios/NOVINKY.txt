@@ -1,1 +1,1 @@
-• Štáb: tlačidlo + pridá ďalší štáb, − ho odoberie (pridaný štáb); prepínanie štábov z iPhonu teraz naozaj prepne štáb na Macu
+• Klapka: pred pípnutím hlas prečíta, čo je zakliknuté (napr. „Kamera A, B, C. Zvuk A, 7. Zvuk B, 4.“) – dá sa vypnúť v nastavení klapky
