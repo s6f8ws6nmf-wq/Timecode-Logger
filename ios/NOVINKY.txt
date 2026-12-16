@@ -1,1 +1,1 @@
-• Klapka: pred pípnutím hlas prečíta, čo je zakliknuté (napr. „Kamera A, B, C. Zvuk A, 7. Zvuk B, 4.“) – dá sa vypnúť v nastavení klapky
+• Klapka: obrazovka sa otáča do oboch strán na šírku (vľavo aj vpravo); ikonou zámku v rohu sa dá otočenie zamknúť

@@ -172,6 +172,7 @@ let EN: [String: String] = [
     "ZVUK B": "SOUND B",
     "Zvuk A": "Sound A",
     "Hlásim…": "Announcing…",
+    "Zamknúť otočenie": "Lock rotation",
     "Pred klapkou nahlas povedať, čo je zakliknuté": "Say out loud what is ticked before the slate",
     "Zvuk B": "Sound B",
     "Kamery": "Cameras",

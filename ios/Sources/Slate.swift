@@ -81,6 +81,15 @@ enum Orientation {
         for w in scene.windows { w.rootViewController?.setNeedsUpdateOfSupportedInterfaceOrientations() }
         scene.requestGeometryUpdate(.iOS(interfaceOrientations: mask)) { _ in }
     }
+    /// mask of the orientation the screen is in right now (for the lock)
+    static var currentMask: UIInterfaceOrientationMask {
+        let scene = UIApplication.shared.connectedScenes.first(where: { $0 is UIWindowScene }) as? UIWindowScene
+        switch scene?.interfaceOrientation {
+        case .landscapeLeft: return .landscapeLeft
+        case .landscapeRight: return .landscapeRight
+        default: return .landscape
+        }
+    }
 }
 
 // MARK: setup screen
@@ -358,6 +367,7 @@ struct SlateRunView: View {
     @State private var prevVolume: Float = AVAudioSession.sharedInstance().outputVolume
     @State private var volume: Float?
     @State private var finished = false
+    @State private var rotLocked = false
 
     var body: some View {
         let white = runner.phase != .count
@@ -399,6 +409,22 @@ struct SlateRunView: View {
                 .padding(.horizontal, 24)
             }
             VolumeSetter(level: volume).frame(width: 1, height: 1)
+            VStack {
+                HStack {
+                    Spacer()
+                    Button {
+                        rotLocked.toggle()
+                        Orientation.set(rotLocked ? Orientation.currentMask : .landscape)
+                    } label: {
+                        Image(systemName: rotLocked ? "lock.rotation" : "lock.open.rotation")
+                            .font(.system(size: 20, weight: .semibold))
+                            .foregroundColor(runner.phase == .clap ? .black : Color(white: 0.7))
+                            .padding(12)
+                    }
+                    .accessibilityLabel(L("Zamknúť otočenie"))
+                }
+                Spacer()
+            }
         }
         .statusBarHidden(true)
         .persistentSystemOverlays(.hidden)
@@ -406,7 +432,7 @@ struct SlateRunView: View {
         .onTapGesture { if runner.phase != .clap { finish() } }      // tap = cancel before the clap
         .onAppear {
             UIApplication.shared.isIdleTimerDisabled = true
-            Orientation.set(.landscapeRight)
+            Orientation.set(.landscape)
             prevVolume = AVAudioSession.sharedInstance().outputVolume
             volume = 1.0                                                  // phone volume to 100 %
             runner.onClap = { tc in
