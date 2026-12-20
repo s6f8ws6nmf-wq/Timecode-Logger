@@ -543,13 +543,13 @@
     const q = real.rundown ? real : logOnlySeq(real);
     const { doc, n, patch } = makePatch(q);
     if (!real.rundown) {   // no scenario: a new file next to the library, nothing is linked
-      const r = await window.api.saveRundown({ text: JSON.stringify(doc, null, 1), patch, name: RDM.fileBase(doc).replace(/_\d{8}_\d{4}$/, '') + '.rundown' });
-      if (r && r.ok) status(`Log (${n} zápisov) uložený ako scenár .rundown – otvoríte ho v Rundown Companion.`);
+      const r = await window.api.saveRundown({ text: JSON.stringify(doc, null, 1), patch, name: RDM.fileBase(doc).replace(/_\d{8}_\d{4}$/, '') + '.rundownlog' });
+      if (r && r.ok) status(`Log (${n} zápisov) uložený ako .rundownlog – otvoríte ho v Rundown Companion (Logger › Import).`);
       else if (r && r.error) status('Uloženie zlyhalo: ' + r.error);
       return;
     }
-    const r = await window.api.saveRundown({ text: JSON.stringify(doc, null, 1), patch, defaultPath: q.rundownFile, name: RDM.fileBase(doc).replace(/_\d{8}_\d{4}$/, '') + '.rundown' });
-    if (r && r.ok) { q.rundownFile = r.path; watched = ''; watch(); setDirty(true); status(`Scenár s ${n} zápismi uložený – otvorí ho aj Rundown Companion.`); }
+    const r = await window.api.saveRundown({ text: JSON.stringify(doc, null, 1), patch, defaultPath: q.rundownFile ? q.rundownFile.replace(/\.(rundown|json)$/i, '') + '.rundownlog' : undefined, name: RDM.fileBase(doc).replace(/_\d{8}_\d{4}$/, '') + '.rundownlog' });
+    if (r && r.ok) { status(`Scenár s ${n} zápismi uložený ako .rundownlog – originál scenára ostal nedotknutý, v Rundown Companion ho načítate cez Logger › Import.`); }
     else if (r && r.error) status('Uloženie zlyhalo: ' + r.error);
   }
   async function exportPdf() {

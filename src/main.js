@@ -122,7 +122,7 @@ function buildMenu() {
         { label: 'Prehliadač scenárov…', accelerator: 'CmdOrCtrl+Shift+B', click: () => send('rundownBrowse') },
         { label: 'Nová scéna…', accelerator: 'CmdOrCtrl+Alt+N', click: () => send('rundownNewScene') },
         { label: 'Exportovať scenár s logmi do PDF…', click: () => send('rundownPdf') },
-        { label: 'Uložiť scenár s logmi z výroby (.rundown)…', click: () => send('rundownSave') },
+        { label: 'Uložiť scenár s logmi z výroby (.rundownlog)…', click: () => send('rundownSave') },
         { type: 'separator' },
         { label: 'Uložiť teraz (ukladá sa aj samo)', accelerator: 'CmdOrCtrl+S', click: () => send('save') },
         { type: 'separator' },
@@ -329,7 +329,7 @@ ipcMain.handle('lib-open', async () => {
   const r = await dialog.showOpenDialog(win, {
     title: 'Otvoriť knižnicu (alebo importovať starý projekt .tclog / TXT)',
     properties: ['openFile'],
-    filters: [{ name: 'Knižnica, scenár (Rundown Companion), starý projekt alebo TXT', extensions: ['tclib', 'rundown', 'tclog', 'json', 'txt', 'csv', 'tsv', 'edl'] }]
+    filters: [{ name: 'Knižnica, scenár (Rundown Companion), starý projekt alebo TXT', extensions: ['tclib', 'rundown', 'rundownlog', 'tclog', 'json', 'txt', 'csv', 'tsv', 'edl'] }]
   });
   if (r.canceled || !r.filePaths.length) return { ok: false };
   if (isRundownFile(r.filePaths[0])) return { ok: true, rundown: true, path: r.filePaths[0], text: fs.readFileSync(r.filePaths[0], 'utf8') };
@@ -408,7 +408,7 @@ ipcMain.handle('rundown-root-pick', async () => {
 });
 ipcMain.handle('rundown-open', async () => {
   const r = process.env.TCL_RUNDOWN_OPEN ? { filePaths: [process.env.TCL_RUNDOWN_OPEN] }   // tests: no dialog
-    : await dialog.showOpenDialog(win, { title: 'Natiahnuť scenár z Rundown Companion', defaultPath: rundownDir(), properties: ['openFile'], filters: [{ name: 'Scenár (.rundown)', extensions: ['rundown', 'json'] }] });
+    : await dialog.showOpenDialog(win, { title: 'Natiahnuť scenár z Rundown Companion', defaultPath: rundownDir(), properties: ['openFile'], filters: [{ name: 'Scenár (.rundown, .rundownlog)', extensions: ['rundown', 'rundownlog', 'json'] }] });
   if (r.canceled || !r.filePaths.length) return { ok: false };
   try { return { ok: true, path: r.filePaths[0], text: fs.readFileSync(r.filePaths[0], 'utf8') }; } catch (err) { return { ok: false, error: err.message }; }
 });
@@ -497,7 +497,7 @@ function writeAtomic(file, text) {
   fs.renameSync(tmp, file);
 }
 ipcMain.handle('rundown-save', async (_e, { text, patch, defaultPath, name }) => {
-  const r = process.env.TCL_RUNDOWN_SAVE ? { filePath: process.env.TCL_RUNDOWN_SAVE } : await dialog.showSaveDialog(win, { title: 'Uložiť scenár s logmi', defaultPath: defaultPath || path.join(rundownDir(), name || 'scenar.rundown'), filters: [{ name: 'Scenár (.rundown)', extensions: ['rundown'] }] });
+  const r = process.env.TCL_RUNDOWN_SAVE ? { filePath: process.env.TCL_RUNDOWN_SAVE } : await dialog.showSaveDialog(win, { title: 'Uložiť scenár s logmi', defaultPath: defaultPath || path.join(rundownDir(), name || 'scenar.rundownlog'), filters: [{ name: 'Scenár s logmi z výroby (.rundownlog)', extensions: ['rundownlog'] }] });
   if (r.canceled || !r.filePath) return { ok: false };
   try {
     let out = text, mode = 'new';
@@ -516,7 +516,7 @@ ipcMain.handle('rundown-save', async (_e, { text, patch, defaultPath, name }) =>
 // .rundown from the Finder (double-click, Open With, the Dock), the command line or dropped into the window
 const isRundownFile = (p) => {
   if (typeof p !== 'string' || !fs.existsSync(p)) return false;
-  if (/\.rundown$/i.test(p)) return true;
+  if (/\.(rundown|rundownlog)$/i.test(p)) return true;
   if (!/\.json$/i.test(p)) return false;
   try { return readJson(p).format === 'rundown-companion'; } catch (_) { return false; }
 };
@@ -529,13 +529,13 @@ function deliverRundown(p) {
   } else pendingRundown.push(p);
 }
 app.on('open-file', (e, p) => { e.preventDefault(); deliverRundown(p); });       // registered before 'ready'
-for (const a of process.argv.slice(1)) if (!a.startsWith('-') && /\.rundown$/i.test(a)) { const p = path.resolve(a); if (isRundownFile(p)) pendingRundown.push(p); }
+for (const a of process.argv.slice(1)) if (!a.startsWith('-') && /\.(rundown|rundownlog)$/i.test(a)) { const p = path.resolve(a); if (isRundownFile(p)) pendingRundown.push(p); }
 ipcMain.handle('rundown-pending', () => {
   rendererReady = true;
   if (pendingRundown.length) log.info('rundown', 'otvorené z Findera / príkazového riadka: ' + pendingRundown.join(', '));
   return pendingRundown.splice(0).filter((p) => fs.existsSync(p)).map((p) => ({ path: p, text: fs.readFileSync(p, 'utf8') }));
 });
-ipcMain.handle('rundown-read', (_e, p) => { try { if (!isRundownFile(p)) return { ok: false, error: 'Toto nie je scenár (.rundown).' }; return { ok: true, path: p, text: fs.readFileSync(p, 'utf8') }; } catch (err) { return { ok: false, error: err.message }; } });
+ipcMain.handle('rundown-read', (_e, p) => { try { if (!isRundownFile(p)) return { ok: false, error: 'Toto nie je scenár (.rundown ani .rundownlog).' }; return { ok: true, path: p, text: fs.readFileSync(p, 'utf8') }; } catch (err) { return { ok: false, error: err.message }; } });
 // the scenario files changed (edited in Rundown Companion, synced by iCloud) → the scene panel updates
 const rundownWatched = new Set();
 ipcMain.handle('rundown-watch', (_e, { path: f, paths }) => {
@@ -664,7 +664,7 @@ ipcMain.handle('marker-menu', (_e, { x, y, day, seq, filter, hasRundown }) => ne
     { label: 'Celá knižnica – priečinok za každú sekvenciu', submenu: exportItems('lib', pick) },
     { type: 'separator' },
     { label: hasRundown ? 'Scenár s logmi – PDF…' : 'Log ako scenár – PDF…', click: () => pick('rd:pdf') },
-    { label: hasRundown ? 'Scenár s logmi – súbor pre Rundown Companion (.rundown)…' : 'Log ako scenár – súbor pre Rundown Companion (.rundown)…', click: () => pick('rd:save') }
+    { label: hasRundown ? 'Scenár s logmi – súbor pre Rundown Companion (.rundownlog)…' : 'Log ako scenár – súbor pre Rundown Companion (.rundownlog)…', click: () => pick('rd:save') }
   ]));
   m.popup({ window: win, x: Math.round(x), y: Math.round(y), callback: () => setTimeout(() => resolve(picked), 0) });
 }));

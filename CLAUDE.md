@@ -127,3 +127,4 @@ Cieľový Mac používateľa: 12" MacBook (Intel Core M, macOS 11.7 Big Sur) –
 - 2.0.7 RUNDOWN APPS: `appsRoot()` (pref `rundownRoot`, prefs Rundown Companion `projectsDir`, iCloud/~/Documents `RUNDOWN APPS`) → `rundownDir()` = `<root>/01 LIBRARY`.
   Prehliadač scenárov je zoskupený podľa knižnice (`rundown-list` vráti `lib`, preskakuje ARCHIVE/CASTING/EXPORT). Exporty (PDF, TXT/XLSX cez `export-txt`) sa ukladajú
   do `<scenár>/EXPORT` (`exportDirFor`, kontext cez `rundown-ctx` z `watch()` v rundown.js). Staré rozloženie funguje ďalej, nič sa nepresúva.
+- Prípona `.rundownlog` (od 2.0.8, nevydané): „Uložiť scenár s logmi z výroby“ ukladá samostatný súbor `.rundownlog` (rovnaký JSON ako `.rundown`), originál scenára sa NEMENÍ; `.rundownlog` sa otvorí/natiahne ako `.rundown` (`isRundownFile`, Info.extra.plist typ sk.creativision.rundownlog). Automatický zápis do prepojeného `.rundown` (rundownAuto) ostal. Rundown Companion ho berie cez Logger › Import.
