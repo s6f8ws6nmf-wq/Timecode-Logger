@@ -1,3 +1,3 @@
-• Farebný podklad pod sklom je späť
+• Predvolené pozadie iOS (svetlý aj tmavý režim)
 • Sklo iOS 26: priesvitné tlačidlá, karty a zoznamy
 • Nový vzhľad: matné sklo (svetlý aj tmavý režim)

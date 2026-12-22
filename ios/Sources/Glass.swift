@@ -1,7 +1,7 @@
 import SwiftUI
 import UIKit
 
-// Sklo: farebný podklad a na ňom priesvitné plochy. iOS 26 = skutočné systémové sklo (glassEffect, treba Xcode 26),
+// Sklo: predvolené pozadie iOS a na ňom sklenené plochy. iOS 26 = skutočné systémové sklo (glassEffect, treba Xcode 26),
 // staršie iOS = tenké rozostrenie s leskom a svetlou hranou.
 // Pri zapnutom „Znížiť priehľadnosť“ v iPhone systém plochy sám zmení na nepriehľadné.
 
@@ -35,23 +35,9 @@ enum GlassLook {
     }
 }
 
-/// Podklad pod sklom – dve jemné farebné svetlá podľa farieb appky.
+/// Podklad = predvolené pozadie iOS (svetlý aj tmavý režim). Farebné svetlá používateľ odmietol.
 struct GlassBackdrop: View {
-    @Environment(\.colorScheme) private var scheme
-    var body: some View {
-        let k = scheme == .dark ? 0.85 : 1.0
-        GeometryReader { g in
-            let r = max(g.size.width, g.size.height)
-            ZStack {
-                GlassLook.base
-                RadialGradient(colors: [GlassTint.a.opacity(0.62 * k), .clear], center: .topLeading, startRadius: 0, endRadius: r * 0.72)
-                RadialGradient(colors: [GlassTint.b.opacity(0.58 * k), .clear], center: .bottomTrailing, startRadius: 0, endRadius: r * 0.78)
-                RadialGradient(colors: [GlassTint.c.opacity(0.38 * k), .clear], center: UnitPoint(x: 1, y: 0.28), startRadius: 0, endRadius: r * 0.5)
-            }
-        }
-        .ignoresSafeArea()
-        .accessibilityHidden(true)
-    }
+    var body: some View { Color(UIColor.systemGroupedBackground).ignoresSafeArea().accessibilityHidden(true) }
 }
 
 extension View {
@@ -87,27 +73,12 @@ private struct GlassPane<S: Shape>: ViewModifier {
     }
 }
 
-private struct GlassRows: ViewModifier {
-    func body(content: Content) -> some View { content.listRowBackground(ZStack { Rectangle().fill(.ultraThinMaterial).opacity(0.55); GlassLook.pane }) }
-}
-
-/// Zoznam a formulár s riadkami zo skla.
+/// Zoznam a formulár v predvolenom vzhľade iOS.
 struct GlassList<Content: View>: View {
     @ViewBuilder let content: () -> Content
-    var body: some View {
-        List { Group { content() }.modifier(GlassRows()) }.scrollContentBackground(.hidden).background(GlassBackdrop())
-    }
+    var body: some View { List { content() } }
 }
 struct GlassForm<Content: View>: View {
     @ViewBuilder let content: () -> Content
-    var body: some View {
-        Form { Group { content() }.modifier(GlassRows()) }.scrollContentBackground(.hidden).background(GlassBackdrop())
-    }
-}
-
-/// Farby podkladu (tyrkysová appky).
-enum GlassTint {
-    static let a = Color(red: 0.17, green: 0.77, blue: 0.73)
-    static let b = Color(red: 0.16, green: 0.42, blue: 0.86)
-    static let c = Color(red: 0.45, green: 0.36, blue: 0.86)
+    var body: some View { Form { content() } }
 }
