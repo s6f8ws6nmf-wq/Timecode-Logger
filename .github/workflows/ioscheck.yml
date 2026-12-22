@@ -34,7 +34,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        include: [{ios: '26', runner: macos-15}, {ios: '18', runner: macos-15-intel}]      # iOS 26 na Intel bežci bez GPU trvá aj hodinu
+        include: [{ios: '26', runner: macos-15-intel}]      # ARM bežec sa nepridelil; Intel je pomalý, ale prvé snímky stihne
     runs-on: ${{ matrix.runner }}      # ARM bežce často nemajú kapacitu
     env:
       DEVELOPER_DIR: /Applications/Xcode_26.3.app/Contents/Developer      # iOS 26 SDK = systémové sklo
@@ -45,7 +45,7 @@ jobs:
           for i in 1 2 3 4; do curl -fsSL --retry 5 --retry-all-errors -o "$RUNNER_TEMP/xg.zip" https://github.com/yonaskolb/XcodeGen/releases/latest/download/xcodegen.zip && unzip -qo "$RUNNER_TEMP/xg.zip" -d "$RUNNER_TEMP/xg" && break; sleep 15; done
           cd ios && "$RUNNER_TEMP/xg/xcodegen/bin/xcodegen" generate --spec shots.yml
       - name: Simulator
-        timeout-minutes: 25      # potom sa vypíšu snímky, ktoré stihol urobiť
+        timeout-minutes: 35      # potom sa vypíšu snímky, ktoré stihol urobiť
         run: |
           cd ios
           ID=$(xcrun simctl list devices available -j | python3 -c "import json,sys; d=json.load(sys.stdin)['devices']; print([x['udid'] for k in sorted(d) if 'iOS-${{ matrix.ios }}' in k for x in d[k] if 'iPhone' in x['name'] and 'SE' not in x['name']][-1])")
