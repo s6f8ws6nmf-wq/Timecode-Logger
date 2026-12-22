@@ -226,10 +226,20 @@
 <div id="setModal" class="modal hidden">
   <div class="modal-box set-box">
     <h2 id="setTitle" data-i="sliders">Nastavenia</h2>
+    <div class="set-cols">
     <div id="setTabs" class="set-tabs">
-      <button data-tab="gen">Všeobecné</button><button data-tab="quick">Rýchle tlačidlá</button><button data-tab="ai">Živý prepis</button>
-      <button data-tab="tc">Timecode</button><button data-tab="slate">Klapka</button><button data-tab="scripts">Scenáre</button><button data-tab="cloud">Nextcloud</button><button data-tab="phone">Telefón</button><button data-tab="help">Pomoc</button>
+      <button data-tab="gen"><i class="set-ic" style="background:#7A8090" data-i="sliders"></i><span>Všeobecné</span></button>
+      <button data-tab="scripts"><i class="set-ic" style="background:#5B5BD6" data-i="library"></i><span>Scenáre</span></button>
+      <button data-tab="cloud"><i class="set-ic" style="background:#2F80ED" data-i="globe"></i><span>Nextcloud</span></button>
+      <button data-tab="ai"><i class="set-ic" style="background:#A24BD8" data-i="mic"></i><span>Živý prepis</span></button>
+      <button data-tab="phone"><i class="set-ic" style="background:#1F9D6B" data-i="phone"></i><span>Telefón</span></button>
+      <button data-tab="tc"><i class="set-ic" style="background:#12A9A0" data-i="clock"></i><span>Timecode</span></button>
+      <button data-tab="slate"><i class="set-ic" style="background:#C99700" data-i="clapper"></i><span>Klapka</span></button>
+      <button data-tab="quick"><i class="set-ic" style="background:#E0793F" data-i="pin"></i><span>Rýchle tlačidlá</span></button>
+      <button data-tab="help"><i class="set-ic" style="background:#8A6D4B" data-i="doc"></i><span>Pomoc</span></button>
     </div>
+    <div class="set-main">
+    <h3 class="set-h" id="setH"></h3>
     <div class="set-pages">
       <section class="set-page" data-page="gen">
         <label class="set-field"><span>Jazyk aplikácie</span><select id="setLang"><option value="sk">Slovenčina</option><option value="en">English</option><option value="hu">Magyar</option><option value="pl">Polski</option><option value="de">Deutsch</option><option value="cs">Čeština</option></select></label>
@@ -339,6 +349,8 @@
         <div class="set-row wrap"><button id="setDiag" class="small" data-i="doc">Uložiť diagnostiku na plochu</button><button id="setLogs" class="small" data-i="folder">Zobraziť logy</button><button id="setGuide" class="small">Návod</button><button id="setMail" class="small">Napísať vývojárovi</button></div>
         <p class="hint" id="setAbout">Timecode Logger · © CREATIVISION s. r. o. · info@creativision.sk</p>
       </section>
+    </div>
+    </div>
     </div>
     <div class="modal-btns"><button id="setCancel">Zrušiť</button><button id="setOk" class="primary">Uložiť</button></div>
   </div>

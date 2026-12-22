@@ -921,7 +921,9 @@ function setRenderLabels() {
   });
 }
 function setTab(t) {
+  if (!document.querySelector(`#setTabs [data-tab="${t}"]`)) t = 'gen';
   document.querySelectorAll('#setTabs button').forEach((b) => b.classList.toggle('on', b.dataset.tab === t));
+  $('setH').textContent = document.querySelector(`#setTabs [data-tab="${t}"] span`).textContent;
   document.querySelectorAll('#setModal .set-page').forEach((p) => p.classList.toggle('on', p.dataset.page === t));
   try { localStorage.setItem('setTab', t); } catch (_) {}
 }
