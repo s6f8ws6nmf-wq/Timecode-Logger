@@ -9,6 +9,7 @@ jobs:
   check:
     runs-on: macos-15-intel
     env:
+      DEVELOPER_DIR: /Applications/Xcode_26.3.app/Contents/Developer      # iOS 26 SDK = systémové sklo
       GIT_LFS_SKIP_SMUDGE: "1"
     steps:
       - uses: actions/checkout@v4
@@ -30,7 +31,13 @@ jobs:
 
   # snímky obrazovky zo simulátora (vymyslené údaje) – vypíšu sa do logu ako base64, bez artefaktov (kvóta)
   shots:
-    runs-on: macos-15
+    strategy:
+      fail-fast: false
+      matrix:
+        ios: ['26', '18']
+    runs-on: macos-15-intel      # ARM bežce často nemajú kapacitu
+    env:
+      DEVELOPER_DIR: /Applications/Xcode_26.3.app/Contents/Developer      # iOS 26 SDK = systémové sklo
     steps:
       - uses: actions/checkout@v4
       - name: Generate Xcode project
@@ -40,7 +47,8 @@ jobs:
       - name: Simulator
         run: |
           cd ios
-          ID=$(xcrun simctl list devices available -j | python3 -c "import json,sys; d=json.load(sys.stdin)['devices']; print([x['udid'] for k in sorted(d) if 'iOS' in k for x in d[k] if 'iPhone' in x['name'] and 'SE' not in x['name']][-1])")
+          ID=$(xcrun simctl list devices available -j | python3 -c "import json,sys; d=json.load(sys.stdin)['devices']; print([x['udid'] for k in sorted(d) if 'iOS-${{ matrix.ios }}' in k for x in d[k] if 'iPhone' in x['name'] and 'SE' not in x['name']][-1])")
+          echo "SHOTS simulátor $ID"; xcrun simctl list runtimes
           xcrun simctl boot "$ID" || true
           xcrun simctl bootstatus "$ID" -b | tail -n 2
           for t in 1 2; do xcodebuild test -project Shots.xcodeproj -scheme Shots -destination "id=$ID" -derivedDataPath build CODE_SIGNING_ALLOWED=NO 2>&1 | grep -E "error:|SHOTS|TEST |failed|passed" | tail -n 60 || true; ls /tmp/shots/*.png >/dev/null 2>\&1 && break; done
@@ -48,4 +56,4 @@ jobs:
         if: always()
         run: |
           cd /tmp/shots
-          for f in *.png; do sips -Z 1100 -s format jpeg -s formatOptions 60 "$f" --out s.jpg > /dev/null; echo "@@SHOT ${f%.png}"; base64 -i s.jpg | fold -w 4000; echo "@@END"; done
+          for f in *.png; do sips -Z 1100 -s format jpeg -s formatOptions 60 "$f" --out s.jpg > /dev/null; echo "@@SHOT ios${{ matrix.ios }}-${f%.png}"; base64 -i s.jpg | fold -w 4000; echo "@@END"; done

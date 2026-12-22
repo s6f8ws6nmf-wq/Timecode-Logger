@@ -21,6 +21,7 @@ jobs:
   build:
     runs-on: ${{ github.event.inputs.runner || 'macos-15-intel' }}
     env:
+      DEVELOPER_DIR: /Applications/Xcode_26.3.app/Contents/Developer      # iOS 26 SDK = systémové sklo
       GIT_LFS_SKIP_SMUDGE: "1"   # do not download the big DMG files
     steps:
       - uses: actions/checkout@v4

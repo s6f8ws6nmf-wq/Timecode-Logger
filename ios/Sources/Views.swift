@@ -460,7 +460,7 @@ struct MainView: View {
 
     private var tcDisplay: some View {
         VStack(spacing: 0) {
-            Text(TC.label + " · " + Ltail(store.syncText)).font(.caption2).foregroundColor(.secondary).textCase(.uppercase).lineLimit(1)
+            Text(TC.label + " · " + Ltail(store.syncText)).font(.caption2).foregroundColor(.white.opacity(0.62)).textCase(.uppercase).lineLimit(1)
             TimelineView(.periodic(from: .now, by: 0.02)) { _ in
                 Text(TC.string(store.currentFrames()))
                     .font(.system(size: 40, weight: .bold, design: .monospaced))
@@ -471,10 +471,10 @@ struct MainView: View {
         }
         .padding(.vertical, 8).padding(.horizontal, 10)
         .frame(maxWidth: .infinity)
-        .background(ZStack { Rectangle().fill(.regularMaterial); Color.black.opacity(0.88) }.environment(\.colorScheme, .dark))      // displej TC ostáva tmavý – čitateľný aj na slnku
+        .background(ZStack { Rectangle().fill(.ultraThinMaterial); Color.black.opacity(0.78) }.environment(\.colorScheme, .dark))      // displej TC ostáva tmavý – čitateľný aj na slnku
         .clipShape(RoundedRectangle(cornerRadius: 18, style: .continuous))
         .overlay(RoundedRectangle(cornerRadius: 18, style: .continuous).stroke(Color.white.opacity(0.16)))
-        .overlay(alignment: .topTrailing) { Image(systemName: "slider.horizontal.3").font(.caption).foregroundColor(.secondary).padding(8) }
+        .overlay(alignment: .topTrailing) { Image(systemName: "slider.horizontal.3").font(.caption).foregroundColor(.white.opacity(0.62)).padding(8) }
     }
 
     private var list: some View {
