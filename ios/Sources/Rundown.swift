@@ -16,6 +16,15 @@ struct RScene: Identifiable, Equatable {
 struct RLink: Codable, Equatable {
     var name: String
     var bookmark: Data
+    var own: Bool?          // file received from Rundown Companion (Documents/Rundown)
+}
+
+/// scenario sent from Rundown Companion on this iPhone, waiting for the user's choice
+struct RIncoming: Identifiable {
+    let id = UUID()
+    let title: String
+    let data: Data
+    let scenes: Int
 }
 
 private struct RState: Codable {
@@ -28,6 +37,8 @@ final class RundownStore: ObservableObject {
     static let shared = RundownStore()
     @Published private var st = RState()
     @Published var message = ""
+    @Published var incoming: RIncoming?
+    static var inbox: URL { FileManager.default.urls(for: .documentDirectory, in: .userDomainMask)[0].appendingPathComponent("Rundown", isDirectory: true) }
     private var saveItem: DispatchWorkItem?
 
     private var stateURL: URL { FileManager.default.urls(for: .documentDirectory, in: .userDomainMask)[0].appendingPathComponent("rundown-links.json") }
@@ -44,6 +55,9 @@ final class RundownStore: ObservableObject {
 
     // MARK: file access
     private func resolve(_ l: RLink) -> URL? {
+        // scenario sent from Rundown Companion lives in our Documents (the container path changes with every app update)
+        let own = Self.inbox.appendingPathComponent(l.name)
+        if l.own == true { return FileManager.default.fileExists(atPath: own.path) ? own : nil }
         var stale = false
         return try? URL(resolvingBookmarkData: l.bookmark, options: [], relativeTo: nil, bookmarkDataIsStale: &stale)
     }
@@ -79,6 +93,35 @@ final class RundownStore: ObservableObject {
             message = ""
             return true
         } catch { message = error.localizedDescription; return false }
+    }
+
+    // MARK: scenario from Rundown Companion – tclogger://scenario?n=<title>&d=<base64url(zlib(JSON))>
+    /// nothing is stored here; the user first chooses where the scenario belongs (any app can open the URL)
+    func receive(_ url: URL) {
+        guard url.scheme == "tclogger", url.host == "scenario", let q = URLComponents(url: url, resolvingAgainstBaseURL: false)?.queryItems else { return }
+        var b = (q.first { $0.name == "d" }?.value ?? "").replacingOccurrences(of: "-", with: "+").replacingOccurrences(of: "_", with: "/")
+        while b.count % 4 != 0 { b += "=" }
+        guard b.count < 4_000_000, let z = Data(base64Encoded: b), let d = try? (z as NSData).decompressed(using: .zlib) as Data,
+              let j = (try? JSONSerialization.jsonObject(with: d)) as? [String: Any], (j["format"] as? String) == "rundown-companion", let days = j["days"] as? [[String: Any]] else {
+            message = L("Scenár z Rundown Companion sa nepodarilo prečítať."); return
+        }
+        let n = days.reduce(0) { $0 + ((($1["blocks"] as? [Any]) ?? []).count) }
+        let t = ((j["title"] as? String) ?? "").trimmingCharacters(in: .whitespacesAndNewlines)
+        incoming = RIncoming(title: t.isEmpty ? L("Scenár") : String(t.prefix(80)), data: d, scenes: n)
+    }
+
+    /// stores the scenario and links it to the sequence; logs already written into an older copy of the same scenario are written again
+    func accept(_ i: RIncoming, seq: LSeq) {
+        let safe = i.title.components(separatedBy: CharacterSet(charactersIn: "/\\:?%*|\"<>")).joined(separator: "-")
+        let name = safe + " " + String(seq.id.suffix(6)) + ".rundown"
+        do {
+            try FileManager.default.createDirectory(at: Self.inbox, withIntermediateDirectories: true)
+            try i.data.write(to: Self.inbox.appendingPathComponent(name), options: .atomic)
+            st.links[seq.id] = RLink(name: name, bookmark: Data(), own: true); persist()
+            message = ""
+            save(seq: seq)
+        } catch { message = error.localizedDescription }
+        incoming = nil
     }
 
     // MARK: scenes
@@ -231,6 +274,7 @@ struct LocalSceneBar: View {
                     .background(Color.panel2).clipShape(RoundedRectangle(cornerRadius: 12))
                 }
                 .onAppear { reload() }
+                .onChange(of: rd.link(c.seq.id)) { _ in reload() }
                 .sheet(isPresented: $showPicker) { picker(c.seq, c.day, cur) }
             }
         }

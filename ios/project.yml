@@ -31,6 +31,9 @@ targets:
         UILaunchScreen: {}
         UIRequiresFullScreen: true
         LSApplicationQueriesSchemes: [sidestore, altstore]
+        CFBundleURLTypes:
+          - CFBundleURLName: sk.timecodelogger.companion
+            CFBundleURLSchemes: [tclogger]
         NSBonjourServices: [_tclogger._tcp]
         UISupportedInterfaceOrientations: [UIInterfaceOrientationPortrait, UIInterfaceOrientationLandscapeLeft, UIInterfaceOrientationLandscapeRight]
         NSCameraUsageDescription: "Fotoaparát slúži na naskenovanie QR kódu z Macu a na prečítanie timecodu z displeja (Tentacle, klapka)."

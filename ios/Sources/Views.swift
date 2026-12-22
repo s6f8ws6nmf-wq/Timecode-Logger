@@ -17,6 +17,7 @@ struct TCLoggerApp: App {
             .id(store.lang)            // rebuild all texts when the language changes
             .environmentObject(store)
             .themed()
+            .onOpenURL { RundownStore.shared.receive($0) }
         }
         .onChange(of: phase) { p in if p == .active { store.appBecameActive() } }
     }
@@ -247,6 +248,17 @@ struct MainView: View {
                 if let c = store.curIdx() { _ = rdStore.attach(url: url, seqId: store.libs[c.0].sequences[c.1].id) }
             }
         }
+        .confirmationDialog(rdStore.incoming.map { L("Scenár z Rundown Companion") + ": " + $0.title } ?? "", isPresented: Binding(get: { rdStore.incoming != nil }, set: { if !$0 { rdStore.incoming = nil } }), titleVisibility: .visible, presenting: rdStore.incoming) { i in
+            if let c = store.curIdx() {
+                let q = store.libs[c.0].sequences[c.1]
+                Button(L("Pripojiť k sekvencii") + " " + q.name) { rdStore.accept(i, seq: q) }
+            }
+            Button(LK("Nová sekvencia s názvom scenára")) { acceptAsNew(i) }
+            Button(LK("Zrušiť"), role: .cancel) { rdStore.incoming = nil }
+        } message: { i in Text(L("Počet scén") + ": \(i.scenes)") }
+        .alert(LK("Scenár"), isPresented: Binding(get: { !rdStore.message.isEmpty && rdStore.incoming == nil && store.curIdx().map({ rdStore.link(store.libs[$0.0].sequences[$0.1].id) == nil }) ?? true }, set: { if !$0 { rdStore.message = "" } })) {
+            Button("OK", role: .cancel) {}
+        } message: { Text(rdStore.message) }
         .fullScreenCover(isPresented: $showCamTC) { CameraTCView().environmentObject(store) }
         .sheet(isPresented: $showSlateSetup) { SlateSetupView { showSlateRun = true }.environmentObject(store) }
         .sheet(item: $slateLogged) { l in SlateSetupView(logged: l).environmentObject(store) }
@@ -270,6 +282,21 @@ struct MainView: View {
         .confirmationDialog(toDelete.map { L("Vymazať zápis") + " \($0.tc)?" } ?? "", isPresented: Binding(get: { toDelete != nil }, set: { if !$0 { toDelete = nil } }), titleVisibility: .visible) {
             Button(LK("Vymazať"), role: .destructive) { if let e = toDelete { store.delete(uid: e.uid) }; toDelete = nil }
         } message: { Text(LK("Zápis sa vymaže aj na Macu.")) }
+    }
+
+    /// scenario from Rundown Companion → new sequence in the open iPhone library (or in the first one / a new library)
+    private func acceptAsNew(_ i: RIncoming) {
+        let libId: String, seqId: String, dayId: String
+        if let l = store.localLib ?? store.libs.first {
+            guard let n = store.addLocalSeq(libId: l.id, name: i.title, date: Date()) else { return }
+            libId = l.id; seqId = n.0; dayId = n.1
+        } else {
+            libId = store.createLocalLib(name: L("Moja knižnica"), seqName: i.title, date: Date())
+            guard let q = store.libs.first(where: { $0.id == libId })?.sequences.first, let d = q.days.first else { return }
+            seqId = q.id; dayId = d.id
+        }
+        store.openLocal(libId: libId, seq: seqId, day: dayId)
+        if let q = store.libs.first(where: { $0.id == libId })?.sequences.first(where: { $0.id == seqId }) { rdStore.accept(i, seq: q) }
     }
 
     // after a delete: "Vrátiť" brings the entry back (10 s; also in the … menu)

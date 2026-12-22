@@ -19,6 +19,12 @@ func Ltail(_ s: String) -> String {
 }
 
 let EN: [String: String] = [
+    "Scenár z Rundown Companion": "Script from Rundown Companion",
+    "Scenár z Rundown Companion sa nepodarilo prečítať.": "The script from Rundown Companion could not be read.",
+    "Pripojiť k sekvencii": "Link to sequence",
+    "Nová sekvencia s názvom scenára": "New sequence named after the script",
+    "Počet scén": "Number of scenes",
+    "Scenár": "Script",
     "Vzhľad": "Appearance",
     "Vlajočko – červená poznámka v PDF": "Flag – note shown in red in the PDF",
     "ŠTÁB": "CREW",

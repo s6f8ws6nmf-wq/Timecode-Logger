@@ -2,6 +2,12 @@ import Foundation
 // Preklady pre iPhone (hu, pl, de, cs). Kľúč = slovenský text. Chýbajúce → angličtina (EN) → slovenčina.
 let TR: [String: [String: String]] = [
   "hu": [
+    "Scenár z Rundown Companion": "Forgatókönyv a Rundown Companionból",
+    "Scenár z Rundown Companion sa nepodarilo prečítať.": "A Rundown Companion forgatókönyve nem olvasható.",
+    "Pripojiť k sekvencii": "Csatolás ehhez a sorozathoz:",
+    "Nová sekvencia s názvom scenára": "Új sorozat a forgatókönyv nevével",
+    "Počet scén": "Jelenetek száma",
+    "Scenár": "Forgatókönyv",
     "Vzhľad": "Megjelenés",
     "Vlajočko – červená poznámka v PDF": "Zászló – piros megjegyzés a PDF-ben",
     "ŠTÁB": "STÁB",
@@ -286,6 +292,12 @@ let TR: [String: [String: String]] = [
     "Poradie sa nepodarilo uložiť na Macu.": "A sorrendet nem sikerült elmenteni a Macen.",
   ],
   "pl": [
+    "Scenár z Rundown Companion": "Scenariusz z Rundown Companion",
+    "Scenár z Rundown Companion sa nepodarilo prečítať.": "Nie udało się odczytać scenariusza z Rundown Companion.",
+    "Pripojiť k sekvencii": "Połącz z sekwencją",
+    "Nová sekvencia s názvom scenára": "Nowa sekwencja o nazwie scenariusza",
+    "Počet scén": "Liczba scen",
+    "Scenár": "Scenariusz",
     "Vzhľad": "Wygląd",
     "Vlajočko – červená poznámka v PDF": "Flaga – czerwona notatka w PDF",
     "ŠTÁB": "EKIPA",
@@ -570,6 +582,12 @@ let TR: [String: [String: String]] = [
     "Poradie sa nepodarilo uložiť na Macu.": "Nie udało się zapisać kolejności na Macu.",
   ],
   "de": [
+    "Scenár z Rundown Companion": "Skript aus Rundown Companion",
+    "Scenár z Rundown Companion sa nepodarilo prečítať.": "Das Skript aus Rundown Companion konnte nicht gelesen werden.",
+    "Pripojiť k sekvencii": "Mit Sequenz verknüpfen:",
+    "Nová sekvencia s názvom scenára": "Neue Sequenz mit dem Namen des Skripts",
+    "Počet scén": "Anzahl der Szenen",
+    "Scenár": "Skript",
     "Vzhľad": "Darstellung",
     "Vlajočko – červená poznámka v PDF": "Markieren – rote Notiz im PDF",
     "ŠTÁB": "TEAM",
@@ -853,6 +871,12 @@ let TR: [String: [String: String]] = [
     "Poradie sa nepodarilo uložiť na Macu.": "Die Reihenfolge konnte auf dem Mac nicht gespeichert werden.",
   ],
   "cs": [
+    "Scenár z Rundown Companion": "Scénář z Rundown Companion",
+    "Scenár z Rundown Companion sa nepodarilo prečítať.": "Scénář z Rundown Companion se nepodařilo přečíst.",
+    "Pripojiť k sekvencii": "Připojit k sekvenci",
+    "Nová sekvencia s názvom scenára": "Nová sekvence s názvem scénáře",
+    "Počet scén": "Počet scén",
+    "Scenár": "Scénář",
     "Vzhľad": "Vzhled",
     "Vlajočko – červená poznámka v PDF": "Vlajka – červená poznámka v PDF",
     "ŠTÁB": "ŠTÁB",
