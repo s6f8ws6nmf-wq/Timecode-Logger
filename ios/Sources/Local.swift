@@ -464,7 +464,7 @@ struct LocalLibView: View {
 
     var body: some View {
         if let l = store.libs.first(where: { $0.id == libId }) {
-            List {
+            GlassList {
                 Section(header: Text(LK("Sekvencie"))) {
                     ForEach(l.sequences.reversed()) { q in
                         NavigationLink(value: LibRoute.localSeq(libId, q.id)) {
@@ -541,7 +541,7 @@ struct LocalSeqView: View {
 
     var body: some View {
         if let l = store.libs.first(where: { $0.id == libId }), let q = l.sequences.first(where: { $0.id == seqId }) {
-            List {
+            GlassList {
                 if let e = error { Section { Text(e).foregroundColor(.orange).font(.footnote) } }
                 Section(header: Text(LK("Výrobné dni")), footer: Text(LK("Ťuknutím na deň doň budete zapisovať."))) {
                     ForEach(q.days.reversed()) { d in
@@ -617,7 +617,7 @@ struct NewLocalView: View {
 
     var body: some View {
         NavigationView {
-            Form {
+            GlassForm {
                 Section(footer: Text(LK("Vytvorí sa v iPhone a hneď doň budete zapisovať. Neskôr ju môžete prepojiť s Macom."))) {
                     switch item {
                     case .library:
@@ -684,7 +684,7 @@ struct EditDayView: View {
 
     var body: some View {
         NavigationView {
-            Form {
+            GlassForm {
                 Section {
                     TextField(LK("Názov dňa (napr. Deň 2)"), text: $label)
                     DatePicker(L("Dátum"), selection: $date, displayedComponents: .date)

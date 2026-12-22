@@ -14,7 +14,7 @@ struct AboutView: View {
 
     var body: some View {
         NavigationView {
-            List {
+            GlassList {
                 Section {
                     VStack(spacing: 10) {
                         Image("AboutIcon").resizable().frame(width: 96, height: 96)

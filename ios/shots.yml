@@ -1,0 +1,17 @@
+include: [project.yml]
+name: Shots
+targets:
+  ShotsUI:
+    type: bundle.ui-testing
+    platform: iOS
+    sources: [shots/Shots.swift]
+    dependencies: [{target: TCLogger}]
+    settings:
+      base:
+        PRODUCT_BUNDLE_IDENTIFIER: sk.timecodelogger.shots
+        GENERATE_INFOPLIST_FILE: "YES"
+        TEST_TARGET_NAME: TCLogger
+schemes:
+  Shots:
+    build: {targets: {TCLogger: all, ShotsUI: [test]}}
+    test: {targets: [ShotsUI]}

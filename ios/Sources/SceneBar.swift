@@ -58,20 +58,18 @@ struct SceneBar: View {
                     ForEach([""] + crews, id: \.self) { c in
                         Button { pickCrew(c) } label: {
                             Text(c.isEmpty ? L("Všetky") : c).font(.subheadline.weight(.bold)).frame(minWidth: 40).padding(.vertical, 6).padding(.horizontal, 10)
-                                .background(crew == c ? (c.isEmpty ? Color.tclAccent : Color.crew(c)) : Color.panel2)
-                                .foregroundColor(crew == c ? (c.isEmpty ? .white : .black) : .primary)
-                                .clipShape(RoundedRectangle(cornerRadius: 9))
+                                .foregroundColor(crew == c ? (c.isEmpty ? .white : .black) : .primary).glass(10, tint: crew == c ? (c.isEmpty ? Color.tclAccent : Color.crew(c)) : .clear)
                         }
                     }
                     Button { Task { _ = await store.addCrew(); await reload() } } label: {
                         Image(systemName: "plus").font(.subheadline.weight(.bold)).frame(minWidth: 28).padding(.vertical, 6).padding(.horizontal, 8)
-                            .background(Color.panel2).foregroundColor(.primary).clipShape(RoundedRectangle(cornerRadius: 9))
+                            .foregroundColor(.primary).glass(9)
                     }
                     // a crew added with „+“ can be removed again while it is selected (crews of the scenario cannot)
                     if !crew.isEmpty && removable.contains(crew) {
                         Button { let c = crew; Task { _ = await store.removeCrew(c); await reload() } } label: {
                             Image(systemName: "minus").font(.subheadline.weight(.bold)).frame(minWidth: 28).padding(.vertical, 6).padding(.horizontal, 8)
-                                .background(Color.panel2).foregroundColor(.primary).clipShape(RoundedRectangle(cornerRadius: 9))
+                                .foregroundColor(.primary).glass(9)
                         }
                     }
                     Spacer()
@@ -90,7 +88,7 @@ struct SceneBar: View {
                     }
                     .foregroundColor(.primary)
                     .padding(.horizontal, 12).padding(.vertical, 8)
-                    .background(Color.panel2).clipShape(RoundedRectangle(cornerRadius: 12))
+                    .glass(12)
                 }
                 .sheet(isPresented: $showPicker) { picker }
             }
@@ -120,7 +118,7 @@ struct SceneBar: View {
 
     private var picker: some View {
         NavigationView {
-            List {
+            GlassList {
                 Button { pick("") } label: { row(title: L("Zápisy bez scény"), time: "", on: current.isEmpty, cut: false) }
                 ForEach(scenes) { s in
                     Button { pick(s.id) } label: { row(title: s.title, time: s.time ?? "", on: s.id == current, cut: s.cut == true) }

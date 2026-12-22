@@ -7,6 +7,7 @@ import UniformTypeIdentifiers
 struct TCLoggerApp: App {
     @UIApplicationDelegateAdaptor(AppDelegate.self) private var appDelegate
     @StateObject private var store = Store()
+    init() { GlassLook.bars() }
     @Environment(\.scenePhase) private var phase
 
     var body: some Scene {
@@ -95,7 +96,7 @@ struct PairView: View {
             }
             .padding(22)
         }
-        .background(Color.bg.ignoresSafeArea())
+        .background(GlassBackdrop())
         .sheet(isPresented: $scanning) {
             ScannerSheet { code in scanning = false; pair(code) }
         }
@@ -235,7 +236,7 @@ struct MainView: View {
             list
         }
         .padding(.horizontal, 12)
-        .background(Color.bg.ignoresSafeArea())
+        .background(GlassBackdrop())
         .overlay(alignment: .bottom) { undoBanner }
         .sheet(item: $editing) { t in EditSheet(target: t).environmentObject(store) }
         .sheet(isPresented: $showConnections) { ConnectionsView().environmentObject(store) }
@@ -313,7 +314,7 @@ struct MainView: View {
                 }
             }
             .padding(.leading, 16).padding(.trailing, 8).padding(.vertical, 8)
-            .background(Color.panel2).clipShape(RoundedRectangle(cornerRadius: 16))
+            .glass(16)
             .shadow(color: .black.opacity(0.5), radius: 12)
             .padding(.horizontal, 12).padding(.bottom, 10)
             .transition(.move(edge: .bottom).combined(with: .opacity))
@@ -374,9 +375,7 @@ struct MainView: View {
     private func iconShape(_ name: String) -> some View {
         Image(systemName: name).font(.system(size: 15, weight: .medium)).foregroundColor(.primary)
             .frame(width: 36, height: 36)
-            .background(Color.panel)
-            .clipShape(RoundedRectangle(cornerRadius: 10))
-            .overlay(RoundedRectangle(cornerRadius: 10).stroke(Color.primary.opacity(0.12)))
+            .glass(10)
     }
     /// ikona Nastavení – tri posuvníky (ako v paneli Živý prepis na Macu)
     private static var settingsSymbol: String { "slider.horizontal.3" }
@@ -472,9 +471,9 @@ struct MainView: View {
         }
         .padding(.vertical, 8).padding(.horizontal, 10)
         .frame(maxWidth: .infinity)
-        .background(Color.black)
-        .clipShape(RoundedRectangle(cornerRadius: 16))
-        .overlay(RoundedRectangle(cornerRadius: 16).stroke(Color.white.opacity(0.1)))
+        .background(ZStack { Rectangle().fill(.regularMaterial); Color.black.opacity(0.88) }.environment(\.colorScheme, .dark))      // displej TC ostáva tmavý – čitateľný aj na slnku
+        .clipShape(RoundedRectangle(cornerRadius: 18, style: .continuous))
+        .overlay(RoundedRectangle(cornerRadius: 18, style: .continuous).stroke(Color.white.opacity(0.16)))
         .overlay(alignment: .topTrailing) { Image(systemName: "slider.horizontal.3").font(.caption).foregroundColor(.secondary).padding(8) }
     }
 
@@ -529,10 +528,9 @@ struct Row: View {
             if let s = status { Label(L(s.1), systemImage: s.0).font(.caption2).foregroundColor(e.delivery == "pending" ? .orange : .secondary) }
         }
         .padding(.horizontal, 12).padding(.vertical, 9)
-        .background(e.isSlate ? Color.tag.opacity(0.16) : (e.flag == true ? Color.red.opacity(0.14) : Color.panel))
-        .clipShape(RoundedRectangle(cornerRadius: 12))
-        .overlay(RoundedRectangle(cornerRadius: 12).stroke(e.isSlate ? Color.tagFill : .clear, lineWidth: 2))
-        .overlay(RoundedRectangle(cornerRadius: 12).stroke(e.delivery == "pending" ? Color.orange : .clear, style: StrokeStyle(lineWidth: 1, dash: [4])))
+        .glass(14, tint: e.isSlate ? Color.tag.opacity(0.16) : (e.flag == true ? Color.red.opacity(0.14) : .clear))
+        .overlay(RoundedRectangle(cornerRadius: 14, style: .continuous).stroke(e.isSlate ? Color.tagFill : .clear, lineWidth: 2))
+        .overlay(RoundedRectangle(cornerRadius: 14, style: .continuous).stroke(e.delivery == "pending" ? Color.orange : .clear, style: StrokeStyle(lineWidth: 1, dash: [4])))
     }
     private var status: (String, String)? {
         switch e.delivery {
@@ -547,11 +545,11 @@ struct Row: View {
 struct BigButton: ButtonStyle {
     var color: Color
     var textColor: Color = .white
+    var clear = false            // bezfarebné sklo (rýchle tlačidlá)
     func makeBody(configuration: Configuration) -> some View {
         configuration.label
             .foregroundColor(textColor)
-            .background(color.brightness(configuration.isPressed ? 0.15 : 0))
-            .clipShape(RoundedRectangle(cornerRadius: 14))
+            .glass(16, tint: clear ? Color.primary.opacity(configuration.isPressed ? 0.12 : 0) : color.opacity(configuration.isPressed ? 0.7 : 0.88))
             .scaleEffect(configuration.isPressed ? 0.97 : 1)
     }
 }
@@ -590,16 +588,14 @@ struct EditSheet: View {
                         ForEach(EditSheet.nudges, id: \.title) { item in
                             Button(item.title) { nudge(item) }
                                 .font(.subheadline.bold()).frame(maxWidth: .infinity, minHeight: 36)
-                                .background(Color.panel2).foregroundColor(.primary)
-                                .clipShape(RoundedRectangle(cornerRadius: 9))
+                                .foregroundColor(.primary).glass(10)
                         }
                     }
                     HStack(spacing: 6) {
                         ForEach(EditSheet.nudges2, id: \.title) { item in
                             Button(item.title) { nudge(item) }
                                 .font(.subheadline.bold()).frame(maxWidth: .infinity, minHeight: 32)
-                                .background(Color.panel2.opacity(0.7)).foregroundColor(.primary)
-                                .clipShape(RoundedRectangle(cornerRadius: 9))
+                                .foregroundColor(.primary).glass(10)
                         }
                     }
                 }
@@ -609,9 +605,7 @@ struct EditSheet: View {
                             Button(l.isEmpty ? L("bez štítka") : l) { label = l }
                                 .font(.subheadline.bold())
                                 .padding(.horizontal, 12).padding(.vertical, 8)
-                                .background(label == l ? Color.tagFill : Color.panel2)
-                                .foregroundColor(label == l ? .black : .primary)
-                                .clipShape(RoundedRectangle(cornerRadius: 10))
+                                .foregroundColor(label == l ? .black : .primary).glass(11, tint: label == l ? Color.tagFill : .clear)
                         }
                     }
                 }
@@ -621,8 +615,7 @@ struct EditSheet: View {
                     .lineLimit(3...8)
                     .font(.title3)
                     .padding(12)
-                    .background(Color.primary.opacity(0.06))
-                    .clipShape(RoundedRectangle(cornerRadius: 12))
+                    .glass(14)
                     .focused($focused)
                     .submitLabel(.done)
                     .onSubmit(saveAndClose)
@@ -633,7 +626,7 @@ struct EditSheet: View {
                 .buttonStyle(.bordered).tint(.red)
             }
             .padding()
-            .background(Color.bg.ignoresSafeArea())
+            .background(GlassBackdrop())
             .confirmationDialog(LK("Vymazať tento zápis?"), isPresented: $askDelete, titleVisibility: .visible) {
                 Button(LK("Vymazať"), role: .destructive) { store.delete(uid: target.id); dismiss() }
             } message: { Text(LK("Zápis sa vymaže aj na Macu.")) }
@@ -691,7 +684,7 @@ struct ConnectionsView: View {
 
     var body: some View {
         NavigationView {
-            List {
+            GlassList {
                 Section(footer: Text(LK("Ťuknutím prepnete. Potiahnutím doľava odstránite. Zápisy sa ukladajú zvlášť pre každý projekt."))) {
                     ForEach(store.connections) { c in
                         Button {
@@ -738,7 +731,7 @@ struct SettingsView: View {
 
     var body: some View {
         NavigationView {
-            Form {
+            GlassForm {
                 Section(footer: Text(LK("Vaše meno uvidia ostatní pri vašich zápisoch."))) {
                     TextField(LK("Meno"), text: $name).textInputAutocapitalization(.words)
                 }
@@ -861,7 +854,7 @@ struct QuickButton: View {
             Text(label).font(.system(size: 14, weight: .bold)).lineLimit(1).minimumScaleFactor(0.6)
                 .frame(maxWidth: .infinity, minHeight: 38)
         }
-        .buttonStyle(BigButton(color: .panel2, textColor: .primary))
+        .buttonStyle(BigButton(color: .panel2, textColor: .primary, clear: true))
         .opacity(dimmed ? 0.35 : 1)
     }
 }

@@ -105,7 +105,7 @@ struct FoundMacsSection: View {
                         Button(LK("Pripojiť")) { Task { await connect(f) } }.buttonStyle(.borderedProminent).tint(Color.tclAccent).disabled(waiting != nil)
                     }
                 }
-                .padding(12).background(Color.panel).clipShape(RoundedRectangle(cornerRadius: 12))
+                .padding(12).glass(12)
             }
             if waiting != nil {
                 Text(L("Na Macu kliknite „Povoliť“. Kód:") + " \(code)").font(.callout.bold()).foregroundColor(.tcGreen)
@@ -178,7 +178,7 @@ struct CodePairSection: View {
             HStack {
                 TextField("000 000", text: $code)
                     .keyboardType(.numberPad).font(.system(size: 26, weight: .bold, design: .monospaced))
-                    .padding(.horizontal, 12).padding(.vertical, 8).background(Color.panel).clipShape(RoundedRectangle(cornerRadius: 10))
+                    .padding(.horizontal, 12).padding(.vertical, 8).glass(10)
                 if busy { ProgressView().padding(.horizontal, 8) }
                 else {
                     Button(LK("Pripojiť")) { Task { await go() } }

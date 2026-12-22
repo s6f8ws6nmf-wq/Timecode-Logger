@@ -144,8 +144,7 @@ struct UpdateBanner: View {
                     .buttonStyle(.plain)
             }
             .padding(10)
-            .background(Color.panel2)
-            .clipShape(RoundedRectangle(cornerRadius: 12))
+            .glass(12)
             .sheet(item: $ipa) { item in ShareSheet(items: [item.url]) }
         }
     }

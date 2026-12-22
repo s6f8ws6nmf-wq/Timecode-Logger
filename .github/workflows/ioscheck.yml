@@ -28,3 +28,24 @@ jobs:
             -sdk iphoneos -destination 'generic/platform=iOS' -derivedDataPath build \
             CODE_SIGNING_ALLOWED=NO CODE_SIGNING_REQUIRED=NO CODE_SIGN_IDENTITY="" build | tail -n 80
 
+  # snímky obrazovky zo simulátora (vymyslené údaje) – vypíšu sa do logu ako base64, bez artefaktov (kvóta)
+  shots:
+    runs-on: macos-15-intel
+    steps:
+      - uses: actions/checkout@v4
+      - name: Generate Xcode project
+        run: |
+          for i in 1 2 3 4; do curl -fsSL --retry 5 --retry-all-errors -o "$RUNNER_TEMP/xg.zip" https://github.com/yonaskolb/XcodeGen/releases/latest/download/xcodegen.zip && unzip -qo "$RUNNER_TEMP/xg.zip" -d "$RUNNER_TEMP/xg" && break; sleep 15; done
+          cd ios && "$RUNNER_TEMP/xg/xcodegen/bin/xcodegen" generate --spec shots.yml
+      - name: Simulator
+        run: |
+          cd ios
+          ID=$(xcrun simctl list devices available -j | python3 -c "import json,sys; d=json.load(sys.stdin)['devices']; print([x['udid'] for k in sorted(d) if 'iOS' in k for x in d[k] if 'iPhone' in x['name'] and 'SE' not in x['name']][-1])")
+          xcrun simctl boot "$ID" || true
+          xcrun simctl bootstatus "$ID" -b | tail -n 2
+          xcodebuild test -project Shots.xcodeproj -scheme Shots -destination "id=$ID" -derivedDataPath build CODE_SIGNING_ALLOWED=NO 2>&1 | grep -E "error:|SHOTS|TEST |failed|passed" | tail -n 60 || true
+      - name: Print
+        if: always()
+        run: |
+          cd /tmp/shots
+          for f in *.png; do sips -Z 1100 -s format jpeg -s formatOptions 60 "$f" --out s.jpg > /dev/null; echo "@@SHOT ${f%.png}"; base64 -i s.jpg | fold -w 4000; echo "@@END"; done

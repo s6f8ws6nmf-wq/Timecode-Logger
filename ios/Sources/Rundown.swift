@@ -271,7 +271,7 @@ struct LocalSceneBar: View {
                     }
                     .foregroundColor(.primary)
                     .padding(.horizontal, 12).padding(.vertical, 8)
-                    .background(Color.panel2).clipShape(RoundedRectangle(cornerRadius: 12))
+                    .glass(12)
                 }
                 .onAppear { reload() }
                 .onChange(of: rd.link(c.seq.id)) { _ in reload() }
@@ -287,7 +287,7 @@ struct LocalSceneBar: View {
 
     private func picker(_ seq: LSeq, _ day: LDay, _ cur: String) -> some View {
         NavigationView {
-            List {
+            GlassList {
                 Button { choose(day.id, "") } label: { row(L("Zápisy bez scény"), "", cur.isEmpty, false) }
                 ForEach(scenes) { s in
                     Button { choose(day.id, s.id) } label: { row(s.title, s.time, s.id == cur, s.cut) }

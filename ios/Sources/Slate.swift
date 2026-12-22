@@ -107,7 +107,7 @@ struct SlateSetupView: View {
 
     var body: some View {
         NavigationView {
-            Form {
+            GlassForm {
                 if let l = logged {
                     Section {
                         HStack {

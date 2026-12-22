@@ -213,7 +213,7 @@ struct ProjectsView: View {
 
     var body: some View {
         NavigationStack(path: $path) {
-            List {
+            GlassList {
                 errorSection
                 Section(header: Text(LK("V tomto iPhone")), footer: Text(LK("Knižnice v iPhone fungujú aj bez Macu. Prepojená knižnica sa sama synchronizuje s Macom."))) {
                     ForEach(store.libs.reversed()) { l in
@@ -298,7 +298,7 @@ struct ProjectsView: View {
         switch r {
         case .sequence(let id):
             if let q = tree?.sequences.first(where: { $0.id == id }) {
-                List {
+                GlassList {
                     errorSection
                     Section(header: Text(LK("Výrobné dni")), footer: Text(LK("Ťuknutím na deň ho otvoríte – prepne sa aj Mac a zápisy pôjdu tam. Ikonou dokumentu si pozriete zápisy dňa a môžete ich exportovať."))) {
                         ForEach(q.days) { d in
@@ -441,7 +441,7 @@ struct DayDetailView: View {
     @State private var shareURL: ShareItem?
 
     var body: some View {
-        List {
+        GlassList {
             if let e = error { Section { Text(e).foregroundColor(.orange).font(.footnote) } }
             Section(header: Text(detail.map { "\($0.sequence) › \($0.label) · \(Fmt.day($0.date))" } ?? day.label)) {
                 if isCurrent {
@@ -538,7 +538,7 @@ struct NewItemView: View {
 
     var body: some View {
         NavigationView {
-            Form {
+            GlassForm {
                 Section(footer: Text(L(isDay ? "Mac sa prepne na nový deň a zápisy pôjdu tam." : "Sekvencia = jedna výroba. Vytvorí sa s prvým výrobným dňom a Mac sa na ňu prepne."))) {
                     if isDay {
                         TextField(LK("Názov dňa (napr. Deň 2)"), text: $label)
