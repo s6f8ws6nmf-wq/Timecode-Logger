@@ -17,6 +17,7 @@ struct RLink: Codable, Equatable {
     var name: String
     var bookmark: Data
     var own: Bool?          // file received from Rundown Companion (Documents/Rundown)
+    var cloud: String?      // path of the file in the cloud (RUNDOWN APPS/…); logs are written back there
 }
 
 /// scenario sent from Rundown Companion on this iPhone, waiting for the user's choice
@@ -25,6 +26,7 @@ struct RIncoming: Identifiable {
     let title: String
     let data: Data
     let scenes: Int
+    var cloud: String? = nil
 }
 
 private struct RState: Codable {
@@ -117,9 +119,9 @@ final class RundownStore: ObservableObject {
         do {
             try FileManager.default.createDirectory(at: Self.inbox, withIntermediateDirectories: true)
             try i.data.write(to: Self.inbox.appendingPathComponent(name), options: .atomic)
-            st.links[seq.id] = RLink(name: name, bookmark: Data(), own: true); persist()
+            st.links[seq.id] = RLink(name: name, bookmark: Data(), own: true, cloud: i.cloud); persist()
             message = ""
-            save(seq: seq)
+            saveNow(seq: seq)
         } catch { message = error.localizedDescription }
         incoming = nil
     }
@@ -151,9 +153,35 @@ final class RundownStore: ObservableObject {
     func scheduleSave(seq: LSeq) {
         guard st.links[seq.id] != nil else { return }
         saveItem?.cancel()
-        let w = DispatchWorkItem { [weak self] in self?.save(seq: seq) }
+        let w = DispatchWorkItem { [weak self] in self?.saveNow(seq: seq) }
         saveItem = w
         DispatchQueue.main.asyncAfter(deadline: .now() + 3, execute: w)
+    }
+
+    /// writes the log; a scenario from the cloud is first refreshed from there, patched and uploaded again
+    func saveNow(seq: LSeq) {
+        guard let l = st.links[seq.id], let path = l.cloud, let dav = CloudStore.shared.dav else { _ = save(seq: seq); return }
+        Task { @MainActor [self] in
+            let url = Self.inbox.appendingPathComponent(l.name)
+            do {
+                let fresh = try await dav.get(path)
+                try? FileManager.default.createDirectory(at: Self.inbox, withIntermediateDirectories: true)
+                try fresh.write(to: url, options: .atomic)
+                guard save(seq: seq) else { return }
+                let out = try Data(contentsOf: url)
+                if out != fresh { try await dav.put(path, out) }
+                message = ""
+            } catch {
+                _ = save(seq: seq)                                  // offline: the log stays in the local copy and goes up with the next save
+                message = L("Cloud") + ": " + error.localizedDescription
+            }
+        }
+    }
+
+    /// newest copy of a cloud scenario before the scenes are listed
+    func refreshCloud(seqId: String) async {
+        guard let l = st.links[seqId], let path = l.cloud, let dav = CloudStore.shared.dav, let d = try? await dav.get(path) else { return }
+        try? d.write(to: Self.inbox.appendingPathComponent(l.name), options: .atomic)
     }
 
     @discardableResult
@@ -283,6 +311,7 @@ struct LocalSceneBar: View {
     private func reload() {
         guard let c = ctx else { return }
         scenes = rd.scenes(seqId: c.seq.id, date: c.day.date)
+        Task { await rd.refreshCloud(seqId: c.seq.id); scenes = rd.scenes(seqId: c.seq.id, date: c.day.date) }
     }
 
     private func picker(_ seq: LSeq, _ day: LDay, _ cur: String) -> some View {
@@ -293,7 +322,7 @@ struct LocalSceneBar: View {
                     Button { choose(day.id, s.id) } label: { row(s.title, s.time, s.id == cur, s.cut) }
                 }
                 Section {
-                    Button { _ = rd.save(seq: seq) } label: { Label(LK("Uložiť logy do scenára"), systemImage: "square.and.arrow.down") }
+                    Button { rd.saveNow(seq: seq) } label: { Label(LK("Uložiť logy do scenára"), systemImage: "square.and.arrow.down") }
                     Button(role: .destructive) { rd.unlink(seq.id); showPicker = false } label: { Label(LK("Odpojiť scenár"), systemImage: "link.badge.plus") }
                     if !rd.message.isEmpty { Text(rd.message).font(.footnote).foregroundColor(.red) }
                 }

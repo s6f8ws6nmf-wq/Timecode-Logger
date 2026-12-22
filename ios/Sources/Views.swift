@@ -195,6 +195,7 @@ struct MainView: View {
     @State private var showSlateRun = false
     @State private var showAbout = false
     @State private var showRundownPick = false
+    @State private var showCloud = false
     @ObservedObject private var rdStore = RundownStore.shared
     @State private var slateLogged: SlateLogged?
 
@@ -243,6 +244,12 @@ struct MainView: View {
         .sheet(isPresented: $showProjects) { ProjectsView().environmentObject(store) }
         .sheet(isPresented: $showSettings) { SettingsView(onOpen: openFromSettings).environmentObject(store) }
         .sheet(isPresented: $showAbout) { AboutView() }
+        .sheet(isPresented: $showCloud) {
+            CloudBrowserView { title, data, path in
+                let n = ((try? JSONSerialization.jsonObject(with: data)) as? [String: Any]).map { ($0["days"] as? [[String: Any]] ?? []).reduce(0) { $0 + (($1["blocks"] as? [Any]) ?? []).count } } ?? 0
+                DispatchQueue.main.asyncAfter(deadline: .now() + 0.4) { rdStore.incoming = RIncoming(title: title, data: data, scenes: n, cloud: path) }
+            }
+        }
         .sheet(isPresented: $showRundownPick) {
             RundownPickerView { url in
                 showRundownPick = false
@@ -391,6 +398,7 @@ struct MainView: View {
             case "connections": showConnections = true
             case "camtc": showCamTC = true
             case "rundown": showRundownPick = true
+            case "cloud": showCloud = true
             case "about": showAbout = true
             case "clear": store.clearHistory()
             case "undo": store.undoDelete()
@@ -771,6 +779,7 @@ struct SettingsView: View {
                     Button { onOpen("connections") } label: { Label(LK("Pripojenia…"), systemImage: "link") }
                     Button { onOpen("camtc") } label: { Label(LK("TC z kamery (pre celý projekt)…"), systemImage: "camera.viewfinder") }
                     if store.isLocal { Button { onOpen("rundown") } label: { Label(LK("Scenár (.rundown)…"), systemImage: "doc.text") } }
+                    if store.isLocal { Button { onOpen("cloud") } label: { Label(LK("Scenár z cloudu (Rundown Companion)…"), systemImage: "cloud") } }
                 }
                 Section(header: Text(LK("Export"))) {
                     Picker(LK("Čo exportovať"), selection: $store.exportFilter) {

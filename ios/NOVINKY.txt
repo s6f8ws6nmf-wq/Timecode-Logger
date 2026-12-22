@@ -1,3 +1,2 @@
-• Predvolené pozadie iOS (svetlý aj tmavý režim)
-• Sklo iOS 26: priesvitné tlačidlá, karty a zoznamy
-• Nový vzhľad: matné sklo (svetlý aj tmavý režim)
+• Cloud ako v Rundown Companion: Nastavenia › Prepojenie › „Scenár z cloudu“ – naskenuj ten istý QR (Rundown Companion › Spárovať iPhone), vyber knižnicu a scenár a loguj priamo k nemu; logy sa zapisujú späť do scenára v cloude
+• Logovanie bez knižnice a pripojenie k Macu fungujú ďalej
