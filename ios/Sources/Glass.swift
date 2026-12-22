@@ -1,14 +1,14 @@
 import SwiftUI
 import UIKit
 
-// Sklo: farebný podklad a na ňom priesvitné plochy. iOS 26 = skutočné systémové sklo (glassEffect, treba Xcode 26),
+// Sklo: pokojný sivý podklad a na ňom sklenené plochy. iOS 26 = skutočné systémové sklo (glassEffect, treba Xcode 26),
 // staršie iOS = tenké rozostrenie s leskom a svetlou hranou.
 // Pri zapnutom „Znížiť priehľadnosť“ v iPhone systém plochy sám zmení na nepriehľadné.
 
 private func dynColor(_ light: UIColor, _ dark: UIColor) -> Color { Color(UIColor { $0.userInterfaceStyle == .dark ? dark : light }) }
 
 enum GlassLook {
-    static let base = dynColor(UIColor(red: 0.925, green: 0.935, blue: 0.957, alpha: 1), UIColor(red: 0.045, green: 0.052, blue: 0.075, alpha: 1))
+    static let base = dynColor(UIColor(red: 0.937, green: 0.937, blue: 0.953, alpha: 1), UIColor(white: 0.04, alpha: 1))
     /// svetlá hrana skla: hore jasná, dole sa stráca
     static let edgeTop = dynColor(UIColor(white: 1, alpha: 0.95), UIColor(white: 1, alpha: 0.24))
     static let edgeLow = dynColor(UIColor(white: 0, alpha: 0.10), UIColor(white: 1, alpha: 0.07))
@@ -35,23 +35,9 @@ enum GlassLook {
     }
 }
 
-/// Podklad pod sklom – dve jemné farebné svetlá podľa farieb appky.
+/// Podklad pod sklom – pokojný, bez farebných prechodov (používateľ: „farieb jak nasraných“). Farbu nesie iba obsah.
 struct GlassBackdrop: View {
-    @Environment(\.colorScheme) private var scheme
-    var body: some View {
-        let k = scheme == .dark ? 0.85 : 1.0
-        GeometryReader { g in
-            let r = max(g.size.width, g.size.height)
-            ZStack {
-                GlassLook.base
-                RadialGradient(colors: [GlassTint.a.opacity(0.62 * k), .clear], center: .topLeading, startRadius: 0, endRadius: r * 0.72)
-                RadialGradient(colors: [GlassTint.b.opacity(0.58 * k), .clear], center: .bottomTrailing, startRadius: 0, endRadius: r * 0.78)
-                RadialGradient(colors: [GlassTint.c.opacity(0.38 * k), .clear], center: UnitPoint(x: 1, y: 0.28), startRadius: 0, endRadius: r * 0.5)
-            }
-        }
-        .ignoresSafeArea()
-        .accessibilityHidden(true)
-    }
+    var body: some View { GlassLook.base.ignoresSafeArea().accessibilityHidden(true) }
 }
 
 extension View {
@@ -103,11 +89,4 @@ struct GlassForm<Content: View>: View {
     var body: some View {
         Form { Group { content() }.modifier(GlassRows()) }.scrollContentBackground(.hidden).background(GlassBackdrop())
     }
-}
-
-/// Farby podkladu (tyrkysová appky).
-enum GlassTint {
-    static let a = Color(red: 0.17, green: 0.77, blue: 0.73)
-    static let b = Color(red: 0.16, green: 0.42, blue: 0.86)
-    static let c = Color(red: 0.45, green: 0.36, blue: 0.86)
 }
