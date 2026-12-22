@@ -964,7 +964,7 @@ body.compact .tc-label{width:0;min-width:100%;overflow:hidden;white-space:nowrap
 .set-box .set-tabs button{display:flex;align-items:center;justify-content:flex-start;gap:9px;width:100%;min-height:32px;padding:4px 8px;border:0;border-radius:8px;color:var(--text);font-size:13px;text-align:left}
 .set-box .set-tabs button:hover{background:var(--panel2)}
 .set-box .set-tabs button.on{background:#0d8f86;color:#fff}
-.set-ic{display:inline-flex;align-items:center;justify-content:center;width:22px;height:22px;border-radius:6px;color:#fff;flex:none}.set-ic svg.ico{width:14px;height:14px;margin:0}
+.set-ic{display:inline-flex;align-items:center;justify-content:center;width:20px;height:20px;color:var(--muted);flex:none}.set-ic svg.ico{width:16px;height:16px;margin:0}.set-box .set-tabs button.on .set-ic{color:inherit}
 .set-main{display:flex;flex-direction:column;min-width:0;min-height:0;padding-left:16px}
 .set-main .set-h{margin:0 0 10px;font-size:16px}
 .set-box.only .set-cols{display:flex}.set-box.only .set-tabs,.set-box.only .set-h{display:none}.set-box.only .set-main{padding:0;flex:1}
