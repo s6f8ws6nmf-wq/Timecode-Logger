@@ -920,6 +920,32 @@ function setRenderLabels() {
     row.append(n, inp, del); box.appendChild(row);
   });
 }
+// hľadanie v nastaveniach: ukáže všetky zhody zo všetkých sekcií pod sebou, každú pod názvom jej sekcie
+const setFold = (s) => String(s || '').normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase();
+function setSearch() {
+  const box = document.querySelector('#setModal .set-box'), words = setFold($('setFind').value).trim().split(/\s+/).filter(Boolean), on = words.length > 0;
+  box.classList.toggle('finding', on);
+  box.querySelectorAll('.nohit').forEach((x) => x.classList.remove('nohit'));
+  box.querySelectorAll('.set-page').forEach((x) => x.classList.remove('hit'));
+  if (!on) { setTab(document.querySelector('#setTabs .was') ? document.querySelector('#setTabs .was').dataset.tab : 'gen'); return; }
+  document.querySelectorAll('#setTabs button').forEach((b) => { if (b.classList.contains('on')) { document.querySelectorAll('#setTabs .was').forEach((x) => x.classList.remove('was')); b.classList.add('was'); } b.classList.remove('on'); });
+  $('setH').textContent = window.I18N ? I18N.t('Výsledky hľadania') : 'Výsledky hľadania';
+  let n = 0;
+  box.querySelectorAll('.set-page').forEach((p) => {
+    const tab = document.querySelector(`#setTabs [data-tab="${p.dataset.page}"] span`).textContent, kids = [...p.children];
+    p.dataset.name = tab;
+    const txt = (el) => setFold(el.textContent + ' ' + [el, ...el.querySelectorAll('[placeholder],[title]')].map((x) => (x.placeholder || '') + ' ' + (x.title || '')).join(' '));
+    const has = (t) => words.every((w) => t.includes(w)), whole = has(setFold(tab)), show = new Set();
+    let h3 = null, all = false;
+    for (const el of kids) {
+      if (el.tagName === 'H3') { h3 = el; all = has(txt(el)); if (all) show.add(el); continue; }
+      if (whole || all || has(txt(el))) { show.add(el); if (h3) show.add(h3); }
+    }
+    kids.forEach((el) => el.classList.toggle('nohit', !show.has(el)));
+    if (show.size) { p.classList.add('hit'); n++; }
+  });
+  box.classList.toggle('nothing', !n);
+}
 function setTab(t) {
   if (!document.querySelector(`#setTabs [data-tab="${t}"]`)) t = 'gen';
   document.querySelectorAll('#setTabs button').forEach((b) => b.classList.toggle('on', b.dataset.tab === t));
@@ -978,11 +1004,14 @@ async function openSettings(tab, only) {
   $('setModal').querySelector('.set-box').classList.toggle('only', !!only);
   $('setTitle').lastChild.textContent = only ? 'Nastavenia živého prepisu' : 'Nastavenia';
   let t = tab; if (!t) { try { t = localStorage.getItem('setTab'); } catch (_) {} }
+  $('setFind').value = ''; document.querySelector('#setModal .set-box').classList.remove('finding', 'nothing'); document.querySelectorAll('#setModal .nohit').forEach((x) => x.classList.remove('nohit'));
   setTab(t || 'gen');
   $('setModal').classList.remove('hidden');
 }
 function closeSettings() { $('setModal').classList.add('hidden'); }
-document.querySelectorAll('#setTabs button').forEach((b) => b.addEventListener('click', () => setTab(b.dataset.tab)));
+document.querySelectorAll('#setTabs button').forEach((b) => b.addEventListener('click', () => { if ($('setFind').value) { document.querySelectorAll('#setTabs .was').forEach((x) => x.classList.remove('was')); b.classList.add('was'); $('setFind').value = ''; setSearch(); } setTab(b.dataset.tab); }));
+$('setFind').addEventListener('input', setSearch);
+$('setFind').addEventListener('keydown', (e) => { if (e.key === 'Escape' && $('setFind').value) { e.stopPropagation(); e.preventDefault(); $('setFind').value = ''; setSearch(); } });
 $('setSrc').addEventListener('change', setShowFields);
 $('setEngine').addEventListener('change', setShowFields);
 $('setLabelAdd').addEventListener('click', () => { setDraft.push(''); setRenderLabels(); const ins = $('setLabels').querySelectorAll('input'); ins[ins.length - 1].focus(); });

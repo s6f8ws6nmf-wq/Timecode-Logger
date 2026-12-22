@@ -1,0 +1,11 @@
+/* rozbaľovacie menu (selectmenu.js) */
+html select:not([multiple]){appearance:none;-webkit-appearance:none;box-sizing:border-box;min-height:28px;padding:4px 28px 4px 10px;border:1px solid color-mix(in srgb,var(--text) 16%,transparent);border-radius:8px;font:inherit;font-size:13px;font-weight:500;color:var(--text);text-overflow:ellipsis;cursor:pointer;outline:none;
+  background:color-mix(in srgb,var(--text) 6%,var(--panel)) url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 12 16' fill='none' stroke='%238a93a3' stroke-width='1.7' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M3 6l3-3 3 3M3 10l3 3 3-3'/%3E%3C/svg%3E") no-repeat right 9px center/10px 14px}
+html select:not([multiple]):hover{background-color:color-mix(in srgb,var(--text) 11%,var(--panel))}
+html select:not([multiple]):focus-visible,html select.selm-open{border-color:#0d8f86;box-shadow:0 0 0 3px color-mix(in srgb,#0d8f86 28%,transparent)}
+html select:disabled{opacity:.5;cursor:default}
+.selm{position:fixed;z-index:99999;box-sizing:border-box;max-width:min(520px,calc(100vw - 16px));overflow:auto;padding:5px;border-radius:11px;border:1px solid color-mix(in srgb,var(--text) 14%,transparent);background:color-mix(in srgb,var(--panel) 97%,transparent);backdrop-filter:blur(26px) saturate(1.5);box-shadow:0 12px 34px rgba(0,0,0,.3);color:var(--text);font-size:13px;user-select:none}
+.selm-i{position:relative;padding:5px 14px 5px 26px;border-radius:7px;line-height:18px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;cursor:default}
+.selm-i.on{background:#0d8f86;color:#fff}.selm-i.off{opacity:.45}
+.selm-i.sel::before{content:"";position:absolute;left:10px;top:8px;width:5px;height:9px;border:solid currentColor;border-width:0 2px 2px 0;transform:rotate(42deg)}
+.selm-g{padding:7px 10px 3px;font-size:11px;font-weight:600;color:var(--muted)}

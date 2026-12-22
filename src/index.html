@@ -5,6 +5,7 @@
 <meta http-equiv="Content-Security-Policy" content="default-src 'self'; img-src 'self' data: https:; media-src 'self' blob: https: http:; frame-src https://www.youtube.com https://www.youtube-nocookie.com blob:; style-src 'self' 'unsafe-inline'; script-src 'self'">
 <title>Timecode Logger</title>
 <link rel="stylesheet" href="style.css">
+<link rel="stylesheet" href="selectmenu.css">
 </head>
 <body>
 <header class="top">
@@ -227,6 +228,7 @@
   <div class="modal-box set-box">
     <h2 id="setTitle" data-i="sliders">Nastavenia</h2>
     <div class="set-cols">
+    <div class="set-side"><input type="search" id="setFind" class="set-find" placeholder="Hľadať v nastaveniach…" spellcheck="false">
     <div id="setTabs" class="set-tabs">
       <button data-tab="gen"><i class="set-ic" data-i="sliders"></i><span>Všeobecné</span></button>
       <button data-tab="scripts"><i class="set-ic" data-i="library"></i><span>Scenáre</span></button>
@@ -237,7 +239,7 @@
       <button data-tab="slate"><i class="set-ic" data-i="clapper"></i><span>Klapka</span></button>
       <button data-tab="quick"><i class="set-ic" data-i="pin"></i><span>Rýchle tlačidlá</span></button>
       <button data-tab="help"><i class="set-ic" data-i="doc"></i><span>Pomoc</span></button>
-    </div>
+    </div></div>
     <div class="set-main">
     <h3 class="set-h" id="setH"></h3>
     <div class="set-pages">
@@ -396,6 +398,7 @@
 <script src="i18n-hu.js"></script><script src="i18n-pl.js"></script><script src="i18n-de.js"></script><script src="i18n-cs.js"></script>
 <script src="i18n.js"></script>
 <script src="icons.js"></script>
+<script src="selectmenu.js"></script>
 <script src="libsync.js"></script>
 <script src="mobile/slate.js"></script>
 <script src="rundown-model.js"></script>

@@ -4,6 +4,8 @@
 (function (root) {
   'use strict';
   const DICT = {
+  "Hľadať v nastaveniach…": "Search settings…",
+  "Výsledky hľadania": "Search results",
   "Archivovať scenár s logmi (archív Rundown Companion)…": "Archive script with logs (Rundown Companion archive)…",
   "Archivovať scenár s logmi – archív Rundown Companion…": "Archive script with logs – Rundown Companion archive…",
 

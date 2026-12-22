@@ -506,6 +506,8 @@
  "Nextcloud: projekty aktualizované.": "Nextcloud: Projekte aktualisiert.",
  "Prehliadač projektov…": "Projekt-Browser…",
  "Prehliadač projektov… (⇧⌘B)": "Projekt-Browser… (⇧⌘B)",
+ "Hľadať v nastaveniach…": "In Einstellungen suchen…",
+ "Výsledky hľadania": "Suchergebnisse",
  "Hľadať scenár…": "Drehbuch suchen…",
  "Všetky": "Alle",
  "Archív": "Archiv",
