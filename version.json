@@ -1,8 +1,8 @@
 {
-  "version": "2.0.52",
-  "notes": "• iPhone môže pridať (+) a odobrať (−) štáb; prepnutie štábu z iPhonu sa teraz správne prenesie na Mac",
+  "version": "2.0.53",
+  "notes": "• Nastavenia v štýle macOS: menu vľavo, okruhy v sivých kartách, vyhľadávanie\n• Nové rozbaľovacie menu",
   "zip": {
-    "x64": "https://github.com/s6f8ws6nmf-wq/Timecode-Logger/releases/download/v2.0.52/Timecode-Logger-Intel.zip",
-    "arm64": "https://github.com/s6f8ws6nmf-wq/Timecode-Logger/releases/download/v2.0.52/Timecode-Logger-AppleSilicon.zip"
+    "x64": "https://github.com/s6f8ws6nmf-wq/Timecode-Logger/releases/download/v2.0.53/Timecode-Logger-Intel.zip",
+    "arm64": "https://github.com/s6f8ws6nmf-wq/Timecode-Logger/releases/download/v2.0.53/Timecode-Logger-AppleSilicon.zip"
   }
 }
