@@ -988,3 +988,9 @@ body.compact .tc-label{width:0;min-width:100%;overflow:hidden;white-space:nowrap
 .set-box .nohit{display:none!important}
 .set-box.nothing .set-pages::after{content:"–";color:var(--muted)}
 @media (max-width:620px){.set-box:not(.only) .set-side{border-right:0;padding:10px 10px 0}}
+/* okruhy nastavení = sivé karty ako v Rundown Companion */
+.set-card{padding:14px 16px;margin:0 0 10px;border-radius:12px;border:1px solid var(--line);background:color-mix(in srgb,var(--text) 3%,var(--panel))}
+.set-card>:first-child{margin-top:0}.set-card>:last-child{margin-bottom:0}
+.set-page .set-card h3{margin:0 0 10px;font-size:14px;font-weight:700;color:var(--text);text-transform:none;letter-spacing:0}
+.set-card input:not([type=checkbox]):not([type=radio]):not([type=range]):not([type=color]),.set-card textarea{padding:6px 9px;border-radius:7px;border:1px solid var(--line);background:var(--panel);color:var(--text);font:inherit;font-size:13px}
+.set-card input:focus,.set-card textarea:focus{outline:2px solid #2cc4b9;outline-offset:0}

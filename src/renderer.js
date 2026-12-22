@@ -920,6 +920,14 @@ function setRenderLabels() {
     row.append(n, inp, del); box.appendChild(row);
   });
 }
+// okruhy nastavení = sivé karty: nadpis h3 a všetko po ďalší nadpis (HTML ostáva jednoduché, karty sa poskladajú raz)
+document.querySelectorAll('#setModal .set-page').forEach((p) => {
+  let card = null;
+  for (const el of [...p.children]) {
+    if (!card || (el.tagName === 'H3' && card.children.length)) { card = document.createElement('div'); card.className = 'set-card'; p.insertBefore(card, el); }
+    card.append(el);
+  }
+});
 // hľadanie v nastaveniach: ukáže všetky zhody zo všetkých sekcií pod sebou, každú pod názvom jej sekcie
 const setFold = (s) => String(s || '').normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase();
 function setSearch() {
@@ -932,16 +940,19 @@ function setSearch() {
   $('setH').textContent = window.I18N ? I18N.t('Výsledky hľadania') : 'Výsledky hľadania';
   let n = 0;
   box.querySelectorAll('.set-page').forEach((p) => {
-    const tab = document.querySelector(`#setTabs [data-tab="${p.dataset.page}"] span`).textContent, kids = [...p.children];
+    const tab = document.querySelector(`#setTabs [data-tab="${p.dataset.page}"] span`).textContent, kids = [...p.querySelectorAll('.set-card > *')];
     p.dataset.name = tab;
     const txt = (el) => setFold(el.textContent + ' ' + [el, ...el.querySelectorAll('[placeholder],[title]')].map((x) => (x.placeholder || '') + ' ' + (x.title || '')).join(' '));
     const has = (t) => words.every((w) => t.includes(w)), whole = has(setFold(tab)), show = new Set();
     let h3 = null, all = false;
+    let card = null;
     for (const el of kids) {
+      if (el.parentElement !== card) { card = el.parentElement; h3 = null; all = false; }
       if (el.tagName === 'H3') { h3 = el; all = has(txt(el)); if (all) show.add(el); continue; }
       if (whole || all || has(txt(el))) { show.add(el); if (h3) show.add(h3); }
     }
     kids.forEach((el) => el.classList.toggle('nohit', !show.has(el)));
+    p.querySelectorAll('.set-card').forEach((c) => c.classList.toggle('nohit', ![...c.children].some((x) => show.has(x))));
     if (show.size) { p.classList.add('hit'); n++; }
   });
   box.classList.toggle('nothing', !n);
