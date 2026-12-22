@@ -62,6 +62,7 @@
     'Nový výrobný deň v tejto sekvencii (⌘N)': 'New shoot day in this sequence (⌘N)',
     'Deň': 'Day',
     'Otvoriť knižnicu (⌘O)': 'Open library (⌘O)',
+    'Natiahnuť': 'Load',
     'Knižnica…': 'Library…',
     'čas dňa': 'time of day',
     'Kompaktné / veľké zobrazenie timecodu': 'Compact / large timecode',

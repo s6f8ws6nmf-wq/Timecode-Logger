@@ -2,6 +2,7 @@
 (function (root) {
   const api = root.I18N_DICT || require("./i18n-dict");
   api.add("de", {
+  "Natiahnuť": "Laden",
   "Archivovať scenár s logmi (archív Rundown Companion)…": "Skript mit Logs archivieren (Rundown-Companion-Archiv)…",
   "Archivovať scenár s logmi – archív Rundown Companion…": "Skript mit Logs archivieren – Rundown-Companion-Archiv…",
 

@@ -605,7 +605,7 @@ ipcMain.handle('rundown-list', (_e, { dir }) => {
           const ep = j.season || j.episode ? `S${j.season ? pad(j.season) : 'xx'}E${j.episode ? pad(j.episode) : 'xx'}` : '';
           const logs = days.some((x) => (x.blocks || []).some((b) => b && Array.isArray(b.log) && b.log.length));
           const L = libs.get(lib) || { name: lib, color: seg[0] === '01 LIBRARY' ? libColor(lib) : '', count: 0 }; L.count++; libs.set(lib, L);
-          out.push({ path: p, rel, lib, archived: ARC.test(rel), ep, logs, id: j.id || '', show: j.show || '', title: j.title || it.name.replace(/\.rundown$/i, ''),
+          out.push({ path: p, rel, lib, archived: ARC.test(rel), ep, logs, kind: j.kind || '', id: j.id || '', show: j.show || '', title: j.title || it.name.replace(/\.rundown$/i, ''),
             days: days.map((x) => [x.label, x.date].filter(Boolean).join(' · ')), scenes: days.reduce((a, x) => a + (x.blocks || []).filter((b) => b && (b.type === 'scene' || b.type === 'tmz')).length, 0), mtime: st.mtimeMs });
         } catch (_) {}
       }

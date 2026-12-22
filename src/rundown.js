@@ -447,7 +447,8 @@
       const cur = curSeq();
       const empty = cur && cur.days.every((d) => !(d.entries || []).length) && !cur.rundown;
       let attach = false;
-      if (cur && !empty) {                     // a sequence is open: add the scenario to it, or a new sequence?
+      if (cur && !empty && given && given.attach) attach = true;       // offered automatically for this sequence
+      else if (cur && !empty) {                     // a sequence is open: add the scenario to it, or a new sequence?
         const a = await window.api.confirm({ message: `Natiahnuť scenár „${doc.title || name}“`,
           detail: `Otvorená je sekvencia „${cur.name}“. Pripojiť scenár k nej (dni sa spárujú podľa názvu, zápisy ostanú), alebo vytvoriť novú sekvenciu?`,
           buttons: ['Pripojiť k otvorenej', 'Nová sekvencia', 'Zrušiť'] });
@@ -798,6 +799,51 @@
     rd.blocks = rd.blocks.filter((x) => x.id !== b.id); touchRundown();
     const d = curDay(); d.scene = ''; renderBar(); render(); status(`Scéna „${b.title}“ odstránená.`);
   }
+
+  // ---------- automatic scenario suggestion ----------
+  // A sequence without a scenario: look in the Rundown Companion library for a scenario of the same name and offer it (one small
+  // toast, never a dialog). "✕" remembers the refusal for that sequence.
+  let sugSeq = '';
+  async function suggestScenario() {
+    if (!lib) return;
+    const q = curSeq();
+    if (!q || q.rundown || q.id === sugSeq) return;
+    sugSeq = q.id;
+    if (LS.get('rdSugNo:' + q.id, '') === '1') return;
+    const nm = fold(q.name);
+    if (nm.length < 3 || /^sekvencia \d*$/.test(nm)) return;
+    let res; try { res = await window.api.listRundowns({ dir: lib.rundownDir || '' }); } catch (_) { return; }
+    if (!res || !res.items) return;
+    const linked = new Set(); for (const x of lib.sequences) if (x.rundown) linked.add(x.rundown.id);
+    let best = [], top = 0;
+    for (const it of res.items) {
+      if (it.archived || (it.kind && it.kind !== 'scen') || linked.has(it.id)) continue;
+      const names = [fold(it.title), fold([it.show, it.title].filter(Boolean).join(' – ')), fold([it.show, it.title].filter(Boolean).join(' '))].filter(Boolean);
+      let sc = 0;
+      for (const n of names) { if (n === nm) sc = Math.max(sc, 3); else if (n.length >= 4 && (n.includes(nm) || nm.includes(n))) sc = Math.max(sc, 2); }
+      if (sc > top) { top = sc; best = [it]; } else if (sc && sc === top) best.push(it);
+    }
+    if (best.length !== 1 || curSeq() !== q) return;
+    const it = best[0];
+    let t = document.getElementById('rdSugToast');
+    if (!t) {
+      t = document.createElement('div'); t.id = 'rdSugToast'; t.className = 'undo-toast';
+      t.innerHTML = '<span class="ut-text sl-user"></span><button class="ut-btn">Natiahnuť</button><button class="ut-x">✕</button>';
+      document.body.appendChild(t);
+    }
+    t.querySelector('.ut-text').textContent = `Našiel som scenár „${it.title}“${it.lib ? ' (' + it.lib + ')' : ''}`;
+    t.querySelector('.ut-x').onclick = () => { t.classList.remove('on'); LS.set('rdSugNo:' + q.id, '1'); };
+    t.querySelector('.ut-btn').onclick = async () => {
+      t.classList.remove('on');
+      const r = await window.api.readRundown(it.path);
+      if (r && r.ok) { await openRundown({ ...r, attach: true }); if (lib.rundownAuto) watch(true); } else status('Scenár sa nedá otvoriť: ' + ((r && r.error) || ''));
+    };
+    t.classList.add('on');
+    setTimeout(() => t.classList.remove('on'), 20000);
+  }
+  // the open sequence changes (new, switched, library opened) → check once per sequence
+  setInterval(() => { try { const q = curSeq(); if (q && q.id !== sugSeq) suggestScenario(); } catch (_) {} }, 3000);
+  window.rdSuggest = (reset) => { if (reset) sugSeq = ''; return suggestScenario(); };
 
   window.api.onMenu((cmd) => { if (cmd === 'rundownBrowse') browse(); if (cmd === 'rundownOpen') openRundown(); if (cmd === 'rundownSave') saveRundown(); if (cmd === 'rundownPdf') exportPdf(); if (cmd === 'rundownArchive') archiveRundown(); if (cmd === 'rundownNewScene') newScene(); });
   window.rdOpen = openRundown; window.rdSave = saveRundown; window.rdPdf = exportPdf; window.rdArchive = archiveRundown; window.rdPdfPreview = pdfPreview; window.rdNewScene = newScene;
