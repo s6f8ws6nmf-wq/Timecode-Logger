@@ -274,10 +274,10 @@
     if (b.notes) R += `<div class="notes">${b.notes}</div>`;
     if (b.goal) R += `<div class="goal">CIEĽ: ${esc(b.goal)}</div>`;
     for (const l of links) R += `<div class="lnk"><a href="${esc(l.url)}">${esc(l.title || l.url)}</a></div>`;
-    // 3rd column (export with logs from Timecode Logger): NATOČENÉ, Z VÝROBY, timecodes with labels and notes
+    // 3rd column (export with logs from Timecode Logger): NAKRÚTENÉ, Z VÝROBY, timecodes with labels and notes
     let G = '';
     if (opts.logs) {
-      if (b.status === 'shot') G += '<div class="shot">✓ NATOČENÉ</div>';
+      if (b.status === 'shot') G += '<div class="shot">✓ NAKRÚTENÉ</div>';
       if (b.prod) G += `<div class="prod"><b>Z VÝROBY</b><div>${b.prod}</div></div>`;
       if (b.log && b.log.length) G += `<table class="lg">${b.log.map((e) => `<tr${e.flag ? ' class="flag"' : ''}><td class="tc">${esc(e.tc)}</td><td>${e.crew ? `<b>${esc(e.crew)}</b> · ` : ''}${e.label ? `<b>${esc(e.label)}</b> ` : ''}${esc(e.note)}</td></tr>`).join('')}</table>`;
       if (!G) G = '<div class="nolog">—</div>';

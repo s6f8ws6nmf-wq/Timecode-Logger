@@ -94,7 +94,7 @@ Cieľový Mac používateľa: 12" MacBook (Intel Core M, macOS 11.7 Big Sur) –
 - `src/rundown-model.js` = kópia `web/model.js` z repozitára Rundown-Companion (formát `.rundown`) – pri zmene formátu skopírovať.
 - `src/rundown.js`: Súbor › Natiahnuť scenár (⇧⌘O) → `q.rundown` + `q.rundownFile`, dni scenára = výrobné dni (`d.rd`).
   Panel scény vľavo od logu (`#scenePanel`): celá aktuálna scéna (text, produkčné poznámky, fotky, odkazy, technika,
-  delený štáb), NATOČENÉ, „Natočené a ďalej“, poznámka Z VÝROBY, náhľad ďalšej scény, filter štábu, ⌥↑/⌥↓, šírka ťahaním,
+  delený štáb), NAKRÚTENÉ, „Nakrútené a ďalej“, poznámka Z VÝROBY, náhľad ďalšej scény, filter štábu, ⌥↑/⌥↓, šírka ťahaním,
   zbalenie «. Nové zápisy dostanú `entry.scene`; v logu oddeľovače scén. Zmena súboru v iCloude (Rundown Companion)
   sa zlúči živo (`rundown-watch`). Súbor › Uložiť scenár s logmi → `block.log/prod/status`.
 - Nová prázdna scéna priamo na výrobe (+ Scéna, ⌥⌘N, funguje aj bez scenára – vytvorí `q.rundown`), dvojklik = premenovať,

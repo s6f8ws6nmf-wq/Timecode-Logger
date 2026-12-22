@@ -331,7 +331,7 @@
   // rekvizity with a readable "when" (day – scene)
   function propsList(p) {
     const where = (id) => { for (const d of p.days) { const b = d.blocks.find((x) => x.id === id); if (b) return `${d.label} – ${b.time ? b.time + ' ' : ''}${b.title || ''}`.trim(); } return ''; };
-    return (p.props || []).filter((r) => r.name || r.note).map((r) => ({ name: r.name, qty: r.qty, when: r.block ? where(r.block) : 'celé natáčanie', who: r.who, note: r.note, done: r.done }));
+    return (p.props || []).filter((r) => r.name || r.note).map((r) => ({ name: r.name, qty: r.qty, when: r.block ? where(r.block) : 'celé nakrúcanie', who: r.who, note: r.note, done: r.done }));
   }
   const serialize = (p) => JSON.stringify(p, null, 1);
 

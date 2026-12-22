@@ -1,7 +1,7 @@
 // Rundown Companion in Timecode Logger:
 //  • Súbor › Natiahnuť scenár… (.rundown) → the scenario is stored in the sequence (q.rundown), its days become shoot days
 //  • scene bar above the log: pick the scene you are shooting; every new entry gets entry.scene = scene id
-//  • NATOČENÉ + "Z výroby" note per scene (stored in the scenario)
+//  • NAKRÚTENÉ + "Z výroby" note per scene (stored in the scenario)
 //  • Súbor › Uložiť scenár s logmi… → .rundown with block.log / prod / status → open it in Rundown Companion (PDF/Word)
 'use strict';
 (function () {
@@ -133,7 +133,7 @@
     const cur = all.find((b) => b.id === d.scene) || null;
     const idx = cur ? scenes.indexOf(cur) : -1;
     const num = (b) => all.indexOf(b) + 1;
-    const sel = el('select', { class: 'sc-sel', title: 'Scéna, ktorú práve točíte – nové zápisy sa k nej priradia', onchange: (e) => setScene(e.target.value) },
+    const sel = el('select', { class: 'sc-sel', title: 'Scéna, ktorú práve nakrúcate – nové zápisy sa k nej priradia', onchange: (e) => setScene(e.target.value) },
       el('option', { value: '' }, '— bez scény —'),
       scenes.map((b) => { const inf = map.get(b.id), k = chgKinds(b); return el('option', { value: b.id, selected: cur && cur.id === b.id, style: b.status === 'cut' ? 'color:#888' : '' }, `${num(b)}. ${b.time ? b.time + ' ' : ''}${b.type === 'tmz' ? 'TMZ ' : ''}${b.title || '(bez názvu)'}${inf && inf.inside && b.crew ? ' · ' + b.crew : ''}${b.status === 'shot' ? '  ✓' : ''}${b.status === 'cut' ? '  (zrušená)' : k.includes('new') ? '  (nová)' : k.includes('moved') ? '  (presunutá)' : k.includes('edited') ? '  (zmenená)' : ''}`); }));
     const go = (i) => scenes[i] && setScene(scenes[i].id);
@@ -159,7 +159,7 @@
 
     const body = el('div', { class: 'sp-body' });
     if (!cur) {
-      body.append(el('div', { class: 'sp-empty' }, scenes.length ? 'Vyberte scénu, ktorú práve točíte.' : 'Tento deň zatiaľ nemá scény – pridajte ich tlačidlom + Scéna.', el('br'), el('br'), 'Nové zápisy TC sa k nej priradia a v exporte scenára budú pri nej ako LOG.'));
+      body.append(el('div', { class: 'sp-empty' }, scenes.length ? 'Vyberte scénu, ktorú práve nakrúcate.' : 'Tento deň zatiaľ nemá scény – pridajte ich tlačidlom + Scéna.', el('br'), el('br'), 'Nové zápisy TC sa k nej priradia a v exporte scenára budú pri nej ako LOG.'));
       if (scenes.length) body.append(el('button', { class: 'sp-first', onclick: () => go(0) }, `Začať: ${num(scenes[0])}. ${scenes[0].title || ''}`));
     } else {
       const info = map.get(cur.id) || {};
@@ -195,8 +195,8 @@
       body.append(card);
       const n = entries.filter((e) => e.scene === cur.id).length;
       body.append(el('div', { class: 'sp-actions' },
-        el('button', { class: 'sc-shot' + (cur.status === 'shot' ? ' on' : ''), title: 'Označiť scénu ako natočenú', onclick: () => { cur.status = cur.status === 'shot' ? '' : 'shot'; touchRundown(cur); renderBar(); } }, cur.status === 'shot' ? '✓ NATOČENÉ' : 'NATOČENÉ'),
-        idx < scenes.length - 1 ? el('button', { class: 'sp-next', title: 'Prejsť na ďalšiu scénu', onclick: () => { if (cur.status !== 'shot') { cur.status = 'shot'; touchRundown(cur); } go(idx + 1); } }, 'Natočené a ďalej ›') : null,
+        el('button', { class: 'sc-shot' + (cur.status === 'shot' ? ' on' : ''), title: 'Označiť scénu ako nakrútenú', onclick: () => { cur.status = cur.status === 'shot' ? '' : 'shot'; touchRundown(cur); renderBar(); } }, cur.status === 'shot' ? '✓ NAKRÚTENÉ' : 'NAKRÚTENÉ'),
+        idx < scenes.length - 1 ? el('button', { class: 'sp-next', title: 'Prejsť na ďalšiu scénu', onclick: () => { if (cur.status !== 'shot') { cur.status = 'shot'; touchRundown(cur); } go(idx + 1); } }, 'Nakrútené a ďalej ›') : null,
         cur.fromLogger && !n ? el('button', { class: 'sp-del', title: 'Odstrániť túto scénu pridanú na výrobe', onclick: () => deleteScene(cur) }, 'Zmazať') : null,
         el('span', { class: 'sp-count' }, countText(n))));
       // changes of the scenario on the shoot – marked, nothing of the original is lost
@@ -207,7 +207,7 @@
         el('button', { title: 'Zmeniť názov alebo čas (zaznačí sa ako ZMENENÁ, pôvodné ostane v poznámke)', onclick: () => editScene(cur, box) }, 'Zmeniť'),
         el('button', { title: 'Poznámka k zmene scenára', onclick: () => chgNote(cur, box) }, '+ Poznámka k zmene'),
         cur.status === 'cut'
-          ? el('button', { class: 'sp-back', title: 'Scéna sa znova točí', onclick: () => { cur.status = ''; addChg(cur, 'back'); renderBar(); render(); } }, 'Obnoviť')
+          ? el('button', { class: 'sp-back', title: 'Scéna sa znova nakrúca', onclick: () => { cur.status = ''; addChg(cur, 'back'); renderBar(); render(); } }, 'Obnoviť')
           : el('button', { class: 'sp-cut', title: 'Scéna sa netočí – ostane v scenári sivá', onclick: () => cutScene(cur, box) }, 'Zrušiť scénu')), box);
       body.append(el('div', { class: 'sp-cap' }, 'Z VÝROBY (pôjde do scenára)'));
       const prod = el('textarea', { class: 'sc-prod', rows: 3, placeholder: 'Čo sa reálne stalo, čo chýba, čo dotočiť…', oninput: (e) => { cur.prod = RDM.esc(e.target.value).replace(/\n/g, '<br>'); touchRundown(cur); } });
@@ -384,7 +384,7 @@
     ev.preventDefault();
     let sc;
     if (z.classList.contains('scene-sep')) sc = z.dataset.scene || '';
-    else { const d = curDay(); if (!d || !d.scene) { status('Najprv vyberte scénu, do ktorej točíte.'); return; } sc = d.scene; }
+    else { const d = curDay(); if (!d || !d.scene) { status('Najprv vyberte scénu, do ktorej nakrúcate.'); return; } sc = d.scene; }
     const e = entries.find((x) => x.id === Number(dragId) || String(x.id) === String(dragId));
     dragId = null;
     if (!e || (e.scene || '') === sc) return;
@@ -440,7 +440,7 @@
     stashDay();
     const name = [doc.show, doc.title].filter(Boolean).join(' – ') || 'Scenár';
     let q = lib.sequences.find((x) => x.rundown && x.rundown.id === doc.id);
-    if (q) {           // update: keep NATOČENÉ / Z VÝROBY from the logger where the scenario has none
+    if (q) {           // update: keep NAKRÚTENÉ / Z VÝROBY from the logger where the scenario has none
       const old = new Map(); for (const d of q.rundown.days) for (const b of d.blocks) old.set(b.id, b);
       for (const d of doc.days) for (const b of d.blocks) { const o = old.get(b.id); if (o) { if (!b.status && o.status) b.status = o.status; if (!b.prod && o.prod) b.prod = o.prod; } }
     } else {
@@ -539,7 +539,7 @@
     return Object.assign(b, { id: 'tcl-sl-' + (e.uid || e.id), title: 'KLAPKA', tc: e.tc || '', text: note ? '<p>' + escH(note) + '</p>' : '',
       fromLogger: true, src: (q.id + ':' + (e.uid || e.id)).slice(0, 64), m: 0 });
   }
-  // only what the logger adds or changes (the file keeps everything else): log, Z VÝROBY, NATOČENÉ / ZRUŠENÁ,
+  // only what the logger adds or changes (the file keeps everything else): log, Z VÝROBY, NAKRÚTENÉ / ZRUŠENÁ,
   // the „ZMENA NA VÝROBE“ field, title / time of a changed scene, the order of moved scenes and new scenes
   function makePatch(q) {
     const { doc, n, slates } = buildDoc(q, false);
@@ -623,7 +623,7 @@
         el('div', { class: 'rd-dir' }, el('span', {}, res.icloud ? 'iCloud: ' : 'Priečinok: '), el('b', {}, res.dir.replace(/^.*\/Library\/Mobile Documents\/com~apple~CloudDocs\//, '')),
           el('button', { class: 'small', title: 'Vybrať iný priečinok projektov', onclick: async () => { const d = await window.api.pickRundownDir({ dir: lib.rundownDir }); if (d) { lib.rundownDir = d; setDirty(true); draw(); } } }, 'Zmeniť…')),
         chips, el('div', { class: 'rd-bar' }, search, arcB), list,
-        el('label', { class: 'set-check rd-auto', title: 'Logy, NATOČENÉ, klapky a zmeny scén sa priebežne zapisujú do scenárov a úpravy z Rundown Companion sa hneď načítajú' }, auto, el('span', {}, 'Prepojiť knižnicu so scenármi automaticky')),
+        el('label', { class: 'set-check rd-auto', title: 'Logy, NAKRÚTENÉ, klapky a zmeny scén sa priebežne zapisujú do scenárov a úpravy z Rundown Companion sa hneď načítajú' }, auto, el('span', {}, 'Prepojiť knižnicu so scenármi automaticky')),
         el('div', { class: 'modal-btns' }, el('button', { onclick: async () => { close(); await openRundown(); } }, 'Importovať iný scenár…'), el('button', { class: 'primary', onclick: close }, 'Hotovo')));
       filter(); search.focus();
     };
