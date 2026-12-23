@@ -816,21 +816,22 @@
     const names = [...new Set(items.map((it) => it.lib))].sort((a, b) => a.localeCompare(b, 'sk'));
     let cl = LS.get('rdPickLib', '');
     if (!names.includes(cl)) cl = names.includes(lib.name) ? lib.name : (q && q.rundown && q.rundown.show && names.includes(q.rundown.show) ? q.rundown.show : (names[0] || ''));
-    const chip = (t, on, fn, n) => el('button', { class: 'rd-chip' + (on ? ' on' : ''), onclick: fn }, t, n != null ? el('small', {}, String(n)) : null);
+    const col = Object.fromEntries((res.libs || []).map((l) => [l.name, l.color || '']));
+    const chip = (t, on, fn, n, color) => el('button', { class: 'rd-chip' + (on ? ' on' : ''), onclick: fn }, color ? el('i', { style: 'background:' + color }) : null, t, n != null ? el('small', {}, String(n)) : null);
     const goDay = (d) => { pickClose(); switchDay(q.id, d.id); };
     const parts = [];
     if (q) parts.push(el('div', { class: 'rp-line' }, el('span', { class: 'rp-cap' }, 'Deň'),
       el('div', { class: 'rd-chips' }, q.days.map((d) => chip(d.label + (d.date ? ' · ' + fmtDate(d.date) : ''), d.id === curDayId, () => goDay(d))),
         q.rundown ? null : chip('＋', false, () => { pickClose(); newDay(); }))));
     if (names.length) parts.push(el('div', { class: 'rp-line' }, el('span', { class: 'rp-cap' }, 'Knižnica'),
-      el('div', { class: 'rd-chips' }, names.map((n) => chip(n, n === cl, () => { LS.set('rdPickLib', n); pickDraw(); }, items.filter((it) => it.lib === n).length)))));
+      el('div', { class: 'rd-chips' }, names.map((n) => chip(n, n === cl, () => { LS.set('rdPickLib', n); pickDraw(); }, items.filter((it) => it.lib === n).length, col[n])))));
     const list = el('div', { class: 'rd-list rp-list' });
     const t = pickQ.toLowerCase().trim();
     const shown = items.filter((it) => (!cl || it.lib === cl) && (!t || (it.show + ' ' + it.title + ' ' + it.ep).toLowerCase().includes(t)));
     for (const it of shown) {
       const ex = linked.get(it.id), cur = ex && q && ex.id === q.id;
       list.append(el('button', { class: 'rd-row' + (ex ? ' linked' : '') + (cur ? ' cur' : ''), onclick: () => pickScenario(it, ex) },
-        el('div', { class: 'rd-t' }, [it.ep, it.title].filter(Boolean).join('  ')),
+        el('div', { class: 'rd-t' }, it.ep ? el('span', { class: 'rp-ep', style: col[it.lib] ? 'background:' + col[it.lib] : '' }, it.ep) : null, it.title),
         el('div', { class: 'rd-s' }, [it.days.length ? `${it.days.length} ${it.days.length === 1 ? 'deň' : it.days.length < 5 ? 'dni' : 'dní'}` : '', `${it.scenes} scén`, it.logs ? '●' : ''].filter(Boolean).join(' · '))));
     }
     if (!shown.length) list.append(el('div', { class: 'rd-empty' }, items.length ? 'Nič nezodpovedá výberu.' : 'V priečinku zatiaľ nie sú žiadne scenáre. Priečinok zmeníte v Nastaveniach › Scenáre.'));

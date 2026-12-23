@@ -1042,3 +1042,4 @@ body.compact .tc-label{width:0;min-width:100%;overflow:hidden;white-space:nowrap
 .rdpick .rd-row .rd-s{font-size:11px;white-space:nowrap;flex:none}
 .rdpick .rp-foot{margin-top:0}
 .rdpick .rp-foot .small{padding:2px 9px;font-size:11.5px}
+.rdpick .rp-ep{display:inline-block;font-size:10px;font-weight:700;padding:1px 6px;border-radius:5px;margin-right:7px;background:#2cc4b9;color:#06322f;vertical-align:1px}
