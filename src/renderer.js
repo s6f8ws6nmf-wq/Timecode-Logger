@@ -749,8 +749,13 @@ $('titleBtn').addEventListener('click', (e) => {
   if (rc && window.rdPickerHide) window.rdPickerHide();
   projPop($('projPop').classList.contains('hidden'));
 });
-document.addEventListener('click', (e) => { if (!e.target.closest('#projPop, #titleBtn')) projPop(false); });
+document.addEventListener('click', (e) => { if (!e.target.closest('#projPop, #titleBtn, #btnNewLog')) projPop(false); });
 document.addEventListener('keydown', (e) => { if (e.key === 'Escape') projPop(false); });
+$('btnNewLog').addEventListener('click', (e) => {
+  e.stopPropagation();
+  if (window.rdLinkOn && window.rdLinkOn() && window.rdPickerToggle) { projPop(false); window.rdPickerToggle(); }
+  else { $('projPop').classList.remove('rc'); projPop($('projPop').classList.contains('hidden')); }
+});
 function commitNames() {
   const q = curSeq(), d = curDay(); if (!q || !d) return;
   const s = $('inShow').value.trim(), l = $('inDay').value.trim();

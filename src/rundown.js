@@ -858,7 +858,7 @@
     if (!pickEl) {
       pickEl = el('div', { id: 'rdPick', class: 'projpop rdpick hidden' });
       document.querySelector('.project').appendChild(pickEl);
-      document.addEventListener('click', (e) => { if (!e.target.closest('#rdPick, #titleBtn')) pickClose(); });
+      document.addEventListener('click', (e) => { if (!e.target.closest('#rdPick, #titleBtn, #btnNewLog')) pickClose(); });
       document.addEventListener('keydown', (e) => { if (e.key === 'Escape') pickClose(); });
     }
     const open = pickEl.classList.contains('hidden');
