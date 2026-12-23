@@ -1,4 +1,4 @@
-const { app, BrowserWindow, ipcMain, dialog, Menu, shell, net, systemPreferences, screen, nativeTheme } = require('electron');
+const { app, BrowserWindow, ipcMain, dialog, Menu, shell, net, systemPreferences, screen, nativeTheme, powerMonitor } = require('electron');
 const path = require('path');
 const fs = require('fs');
 const crypto = require('crypto');
@@ -37,6 +37,7 @@ for (const fn of ['showMessageBox', 'showSaveDialog', 'showOpenDialog']) {
   dialog[fn] = (a, b) => (b === undefined ? orig(trOpts(a)) : orig(a, trOpts(b)));
 }
 { const orig = dialog.showErrorBox.bind(dialog); dialog.showErrorBox = (t, c) => orig(tr(t), tr(c)); }
+const autoItem = () => ({ label: 'Automatické aktualizácie', type: 'checkbox', checked: autoUpdate(), click: (it) => { prefs.autoUpdate = it.checked; savePrefs(); if (readyVersion) { if (it.checked) updateReady(readyVersion); else { autoStop(); sendReady(); } } else if (pendingUpdate && !updating) offerUpdate(); } });
 function trMenu(items) {
   return items.map((it) => {
     const c = { ...it };
@@ -106,6 +107,7 @@ function buildMenu() {
       submenu: [
         { role: 'about', label: 'O aplikácii Timecode Logger' },
         { label: 'Skontrolovať aktualizácie…', click: () => checkForUpdates(true) },
+        autoItem(),
         { type: 'separator' },
         { label: 'Nastavenia…', accelerator: 'CmdOrCtrl+,', click: () => send('settings') },
         { type: 'separator' },
@@ -198,7 +200,7 @@ function buildMenu() {
         { label: 'Uložiť diagnostiku na plochu…', click: () => saveDiagnostics() },
         { label: 'Zobraziť logy vo Finderi', click: () => shell.openPath(log.dir) },
         { type: 'separator' },
-        ...(isMac ? [] : [{ label: 'Skontrolovať aktualizácie…', click: () => checkForUpdates(true) }]),
+        ...(isMac ? [] : [{ label: 'Skontrolovať aktualizácie…', click: () => checkForUpdates(true) }, autoItem()]),
         { label: 'Aktualizovať iPhone appku (Sideloadly)…', click: () => iosUpdateFromMenu() },
         { type: 'separator' },
         { label: 'Návod (INSTALACIA.txt)', click: () => shell.openExternal('https://github.com/s6f8ws6nmf-wq/Timecode-Logger/blob/main/download/INSTALACIA.txt') },
@@ -1398,17 +1400,49 @@ async function checkForUpdates(manual) {
   if (updateShown && !manual) return;
   updateShown = true;
   const zipUrl = info.zip && (process.platform === 'win32' ? info.zip.win : process.platform === 'darwin' ? info.zip[process.arch === 'arm64' ? 'arm64' : 'x64'] : null);
-  pendingUpdate = { info, zipUrl };
-  sendAvail();
+  pendingUpdate = { info, zipUrl, log: await changesOf(info) };
+  offerUpdate();
 }
 // the offer lives in the status bar (buttons „Aktualizovať teraz“ / „Neskôr“), no dialog
-let pendingUpdate = null, restartResolve = null;
+let pendingUpdate = null, restartResolve = null, readyVersion = '';
+// „Automatické aktualizácie“: po chvíli sa verzia stiahne sama; reštart až keď dlho nepracujete a nič nebeží (LTC, prepis, kamera, video)
+const UPD_WAIT = Number(process.env.TCL_UPD_WAIT) || 60;      // s do samočinného stiahnutia
+const UPD_IDLE = Number(process.env.TCL_UPD_IDLE) || 600;     // s nečinnosti pred samočinným reštartom
+let updTimer = null, updUntil = 0;
+const autoUpdate = () => prefs.autoUpdate !== false;
+const autoStop = () => { clearTimeout(updTimer); clearInterval(updTimer); updTimer = null; updUntil = 0; };
 function sendAvail(off) {
   const p = pendingUpdate;
-  toWin({ avail: off || !p ? null : { version: p.info.version, notes: String(p.info.notes || '').slice(0, 600), auto: !!p.zipUrl } });
+  toWin({ avail: off || !p ? null : { version: p.info.version, log: p.log || '', canInstall: !!p.zipUrl, until: updUntil } });
+}
+const sendReady = () => toWin({ ready: { version: readyVersion, log: (pendingUpdate && pendingUpdate.log) || '', auto: !!updTimer } });
+function offerUpdate() {
+  autoStop();
+  if (autoUpdate() && pendingUpdate && pendingUpdate.zipUrl) { updUntil = Date.now() + UPD_WAIT * 1000; updTimer = setTimeout(() => startUpdate(), UPD_WAIT * 1000); }
+  sendAvail();
+}
+function updateReady(version) {
+  autoStop(); readyVersion = version;
+  if (autoUpdate()) updTimer = setInterval(async () => {
+    if (!autoUpdate() || !restartResolve || powerMonitor.getSystemIdleTime() < UPD_IDLE) return;
+    const busy = await win.webContents.executeJavaScript('window.__busy && window.__busy()').catch(() => true);
+    if (!busy && restartResolve) restartResolve();
+  }, Math.min(15, UPD_IDLE) * 1000);
+  sendReady();
+}
+// čo je nové: poznámky všetkých vydaní medzi nainštalovanou a ponúkanou verziou
+async function changesOf(info) {
+  try {
+    const list = await ghApi('/repos/s6f8ws6nmf-wq/Timecode-Logger/releases?per_page=30');
+    const out = list.map((r) => ({ v: String(r.tag_name || ''), body: String(r.body || '').trim() }))
+      .filter((r) => /^v\d+\.\d+\.\d+$/.test(r.v) && newer(r.v.slice(1), app.getVersion()) && !newer(r.v.slice(1), info.version) && r.body)
+      .map((r) => `${r.v.slice(1)}\n${r.body}`);
+    return out.join('\n') || String(info.notes || '');
+  } catch (e) { log.warn('update', 'novinky: ' + e.message); return String(info.notes || ''); }
 }
 function startUpdate() {
   const p = pendingUpdate; if (!p || updating) return;
+  autoStop();
   if (!p.zipUrl) { openGh(DMG_URL(process.arch)); return; }
   sendAvail(true);
   log.info('update', `aktualizujem ${app.getVersion()} → ${p.info.version}`);
@@ -1422,7 +1456,8 @@ function startUpdate() {
 }
 ipcMain.handle('update-install', () => startUpdate());
 ipcMain.handle('update-restart', () => { if (restartResolve) restartResolve(); });
-ipcMain.handle('update-state', () => { sendAvail(); return true; });
+ipcMain.handle('update-state', () => { if (readyVersion) sendReady(); else if (!updating) sendAvail(); return true; });
+ipcMain.handle('update-later', () => { autoStop(); if (readyVersion) sendReady(); else sendAvail(true); return true; });
 
 function sendStatus(text, pct) { toWin({ prog: { key: 'upd', text, pct } }); }
 
@@ -1507,7 +1542,8 @@ async function installUpdate(info, zipUrl) {
     ].join('\n') + '\n', { mode: 0o755 });
   }
   // the new version is ready: the status bar shows „Reštartovať“; work goes on until the user presses it
-  toWin({ prog: { key: 'upd', pct: -1 }, ready: info.version, status: `Verzia ${info.version} je pripravená.` });
+  toWin({ prog: { key: 'upd', pct: -1 }, status: `Verzia ${info.version} je pripravená.` });
+  updateReady(info.version);
   for (;;) {
     await new Promise((res) => { restartResolve = res; });
     restartResolve = null;

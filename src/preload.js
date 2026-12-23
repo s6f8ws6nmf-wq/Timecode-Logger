@@ -17,6 +17,7 @@ contextBridge.exposeInMainWorld('api', {
   updateInstall: () => ipcRenderer.invoke('update-install'),
   updateRestart: () => ipcRenderer.invoke('update-restart'),
   updateState: () => ipcRenderer.invoke('update-state'),
+  updateLater: () => ipcRenderer.invoke('update-later'),
   onMenu: (cb) => ipcRenderer.on('menu', (_e, cmd) => cb(cmd)),
   log: (level, area, msg) => ipcRenderer.send('log', { level, area, msg }),
   saveDiagnostics: () => ipcRenderer.invoke('save-diagnostics'),

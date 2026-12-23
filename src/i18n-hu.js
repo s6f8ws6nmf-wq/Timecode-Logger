@@ -2,6 +2,9 @@
 (function (root) {
   const api = root.I18N_DICT || require("./i18n-dict");
   api.add("hu", {
+  "Čo je nové": "Újdonságok",
+  "Automatické aktualizácie": "Automatikus frissítés",
+  "reštartuje sa, keď nebudete pracovať": "újraindul, amikor nem dolgozik",
   "Reštartovať teraz": "Újraindítás most",
   "Stiahnuť novú verziu": "Új verzió letöltése",
   "Natiahnuť": "Betöltés",

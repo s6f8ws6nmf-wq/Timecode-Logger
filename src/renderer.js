@@ -236,6 +236,7 @@ function stActions(key, list, text) {
   const k = Object.keys(stBtns).pop(); if (!k) return;
   const { list: l, text: t } = stBtns[k];
   if (t) { const s = document.createElement('span'); s.className = 'st-note'; s.textContent = t.text; if (t.title) s.title = t.title; box.append(s); }
+  if (t && t.sub) { const s = document.createElement('span'); s.className = 'st-in'; s.textContent = t.sub; box.append(s); }
   for (const b of l) {
     const x = document.createElement('button'); x.className = 'st-btn' + (b.primary ? ' primary' : ''); x.textContent = b.label; x.onclick = b.fn; box.append(x);
   }
@@ -1539,20 +1540,46 @@ document.querySelectorAll('[data-nudge-f]').forEach((b) => b.addEventListener('c
   offsetMs += Number(b.dataset.nudgeF) * FRAME_MS; saveOffset();
 }));
 
+// aktualizácia v stavovom riadku: ponuka (s odpočtom pri automatických aktualizáciách), Čo je nové, reštart
+let updTick = null;
+const newsBtn = (u) => (u.log ? [{ label: 'Čo je nové', fn: () => showNews(u) }] : []);
+function showOffer(a) {
+  clearInterval(updTick);
+  if (!a) { stActions('avail', null); return; }
+  const draw = () => {
+    const left = a.until ? Math.max(0, Math.round((a.until - Date.now()) / 1000)) : 0;
+    const note = document.querySelector('#stAct .st-in'); if (note && a.until) note.textContent = `aktualizuje sa o ${left} s`;
+  };
+  stActions('avail', [...newsBtn(a),
+    { label: a.canInstall ? 'Aktualizovať teraz' : 'Stiahnuť novú verziu', primary: true, fn: () => window.api.updateInstall() },
+    { label: 'Neskôr', fn: () => window.api.updateLater() }
+  ], { text: 'Dostupná nová verzia ' + a.version, sub: a.until ? ' ' : '' });
+  if (a.until) { draw(); updTick = setInterval(draw, 1000); }
+}
+function showReady(r) {
+  clearInterval(updTick); stActions('avail', null);
+  stActions('ready', [...newsBtn(r), { label: 'Reštartovať teraz', primary: true, fn: () => window.api.updateRestart() }, ...(r.auto ? [{ label: 'Neskôr', fn: () => window.api.updateLater() }] : [])],
+    { text: 'Verzia ' + r.version + ' je pripravená', sub: r.auto ? 'reštartuje sa, keď nebudete pracovať' : '' });
+}
+function showNews(u) {
+  const box = $('newsBody'); box.textContent = '';
+  for (const line of String(u.log || '').split('\n')) {
+    const t = line.trim(); if (!t) continue;
+    const el = document.createElement(/^\d+\.\d+\.\d+$/.test(t) ? 'h4' : 'p'); el.textContent = t; box.append(el);
+  }
+  $('newsVer').textContent = u.version; $('newsModal').classList.remove('hidden');
+}
+$('newsClose').addEventListener('click', () => $('newsModal').classList.add('hidden'));
+// pri práci sa appka sama nereštartuje
+window.__busy = () => !!((typeof ltc !== 'undefined' && ltc.running) || aiS.running || (typeof cam !== 'undefined' && cam.stream) || (window.__pl && window.__pl.on));
+
 window.api.onMenu((cmd) => {
   if (cmd && typeof cmd === 'object') {
     if (cmd.status) status(cmd.status);
     if (cmd.libFromPhone) showLibFromPhone(cmd.libFromPhone);
     if (cmd.prog) window.stProgress(cmd.prog.key || 'x', cmd.prog.text, cmd.prog.pct);
-    if ('avail' in cmd) {
-      const a = cmd.avail;
-      if (!a) stActions('avail', null);
-      else stActions('avail', [
-        { label: a.auto ? 'Aktualizovať teraz' : 'Stiahnuť novú verziu', primary: true, fn: () => window.api.updateInstall() },
-        { label: 'Neskôr', fn: () => stActions('avail', null) }
-      ], { text: 'Dostupná nová verzia ' + a.version, title: a.notes || '' });
-    }
-    if (cmd.ready) stActions('ready', [{ label: 'Reštartovať teraz', primary: true, fn: () => window.api.updateRestart() }], { text: 'Verzia ' + cmd.ready + ' je pripravená' });
+    if ('avail' in cmd) showOffer(cmd.avail);
+    if (cmd.ready) showReady(cmd.ready);
     return;
   }
   if (typeof cmd === 'string' && /^(day|seq|lib):/.test(cmd)) { if (lib) runExport(cmd); else showWelcome(); return; }

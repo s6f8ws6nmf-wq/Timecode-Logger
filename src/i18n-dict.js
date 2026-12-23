@@ -4,6 +4,9 @@
 (function (root) {
   'use strict';
   const DICT = {
+    "Čo je nové": "What's new",
+    "Automatické aktualizácie": "Automatic updates",
+    "reštartuje sa, keď nebudete pracovať": "restarts when you are not working",
   "Hľadať v nastaveniach…": "Search settings…",
   "Výsledky hľadania": "Search results",
   "Archivovať scenár s logmi (archív Rundown Companion)…": "Archive script with logs (Rundown Companion archive)…",
@@ -727,6 +730,7 @@
 
   // [Slovak pattern, English replacement] – for texts with changing parts
   const RULES = [
+    [/^aktualizuje sa o (\d+) s$/, 'updates in $1 s'],
     [/^Zapísaný timecode (.+)$/, 'Logged timecode $1'],
     [/^Verzia (\S+)$/, 'Version $1'],
     [/^Nastavenia uložené\. Kľúče uložené\.$/, 'Settings saved. Keys saved.'],
