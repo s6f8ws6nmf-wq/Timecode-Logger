@@ -1106,3 +1106,5 @@ body.compact .tc-label{width:0;min-width:100%;overflow:hidden;white-space:nowrap
 .epnav:disabled{opacity:.35}
 #titleBtn.ttl{background:transparent!important;border-color:transparent!important;box-shadow:none!important}
 #titleBtn.ttl:hover{background:transparent!important;border-color:transparent!important}
+.epnav.newlog{width:30px}
+.rdpick .rp-chip.none{visibility:hidden}

@@ -848,9 +848,12 @@
         el('div', { class: 'rp-l1' }, ic, el('b', { class: 'rp-title' }, it.title), it.ep ? el('span', { class: 'rp-ep' }, it.ep) : null, el('span', { class: 'rp-sp' }),
           it.logs ? el('span', { class: 'rp-chip log' }, 'LOG') : null, it.work || it.final ? el('span', { class: 'rp-chip' + (it.work ? ' on' : '') }, it.final ? 'FINAL' : 'WORK') : null),
         el('div', { class: 'rp-l2' }, meta));
-      const logs = ex ? ex.days.map((d) => el('button', { class: 'rp-log' + (cur && d.id === curDayId ? ' on' : ''), onclick: () => { pickClose(); switchDay(ex.id, d.id); } },
-        el('span', { class: 'rp-chip log' }, 'LOG'), `${d.label}${d.date ? ' · ' + fmtDate(d.date) : ''}`, el('span', { class: 'rp-sp' }), `${(d.entries || []).length} zápisov`)) : [];
-      list.append(el('div', { class: 'rp-wrap' }, card, ...logs));
+      // dni sú pod každým scenárom; štítok LOG iba pri dni, ktorý má zápisy
+      const dayRow = (on, label, n, fn) => el('button', { class: 'rp-log' + (on ? ' on' : ''), onclick: fn },
+        el('span', { class: 'rp-chip log' + (n ? '' : ' none') }, 'LOG'), label, el('span', { class: 'rp-sp' }), n ? `${n} zápisov` : '');
+      const days = ex ? ex.days.map((d) => dayRow(cur && d.id === curDayId, `${d.label}${d.date ? ' · ' + fmtDate(d.date) : ''}`, (d.entries || []).length, () => { pickClose(); switchDay(ex.id, d.id); }))
+        : it.days.map((label, i) => dayRow(false, label || `DEŇ ${i + 1}`, (it.dayLogs || [])[i] || 0, () => pickScenario(it, null, (it.dayIds || [])[i])));
+      list.append(el('div', { class: 'rp-wrap' }, card, ...days));
     }
     if (!shown.length) list.append(el('div', { class: 'rd-empty' }, items.length ? 'Nič nezodpovedá výberu.' : 'V priečinku zatiaľ nie sú žiadne scenáre. Priečinok zmeníte v Nastaveniach › Scenáre.'));
     const search = el('input', { class: 'rd-search', placeholder: 'Hľadať scenár…', value: pickQ, oninput: (e) => { pickQ = e.target.value; const pos = e.target.selectionStart; pickDraw().then(() => { const i = pickEl.querySelector('.rd-search'); if (i) { i.focus(); i.setSelectionRange(pos, pos); } }); } });
@@ -858,12 +861,14 @@
       el('button', { class: 'small', title: 'Všetky scenáre vrátane archívu', onclick: () => { pickClose(); browse(); } }, 'Archív…')));
     pickEl.replaceChildren(...parts.filter(Boolean));
   }
-  async function pickScenario(it, ex) {
+  async function pickScenario(it, ex, dayId) {
     pickClose();
     if (ex) { const today = todayIso(); const d = ex.days.find((x) => x.date === today) || ex.days[ex.days.length - 1]; switchDay(ex.id, d.id); return; }
     const r = await window.api.readRundown(it.path);
-    if (r && r.ok) { await openRundown({ ...r, fresh: true }); if (lib.rundownAuto) watch(true); }
-    else status('Scenár sa nedá otvoriť: ' + ((r && r.error) || ''));
+    if (r && r.ok) {
+      await openRundown({ ...r, fresh: true }); if (lib.rundownAuto) watch(true);
+      const q = curSeq(), d = dayId && q && q.days.find((x) => x.rd === dayId); if (d && d.id !== curDayId) switchDay(q.id, d.id);      // klik na konkrétny deň
+    } else status('Scenár sa nedá otvoriť: ' + ((r && r.error) || ''));
   }
   window.rdPickerHide = pickClose;
   window.rdPickerToggle = () => {
@@ -871,13 +876,55 @@
     if (!pickEl) {
       pickEl = el('div', { id: 'rdPick', class: 'projpop rdpick hidden' });
       document.querySelector('.project').appendChild(pickEl);
-      document.addEventListener('click', (e) => { if (!e.target.closest('#rdPick, #titleBtn, #libMenu')) pickClose(); });
+      document.addEventListener('click', (e) => { if (!e.target.closest('#rdPick, #titleBtn, #btnNewLog, #libSw, #libMenu')) pickClose(); });
       document.addEventListener('keydown', (e) => { if (e.key === 'Escape') pickClose(); });
     }
     const open = pickEl.classList.contains('hidden');
     pickEl.classList.toggle('hidden', !open);
     if (open) { pickQ = ''; pickDraw(); }
   };
+
+  // ---------- header like in Rundown Companion: library switcher (logo + name ▾) and ‹ › between scenarios ----------
+  let hdrRes = null, hdrAt = 0;
+  async function hdrList() {
+    if (!lib) return null;
+    if (!hdrRes || Date.now() - hdrAt > 8000) {
+      try { if (!lib.rundownDir) lib.rundownDir = await window.api.rundownDefaultDir(); hdrRes = await window.api.listRundowns({ dir: lib.rundownDir }); hdrAt = Date.now(); } catch (_) { hdrRes = null; }
+    }
+    return hdrRes;
+  }
+  const epKey = (it) => (it.ep || '~') + ' ' + it.title;
+  const scenOf = (res, name) => res.items.filter((it) => !it.archived && (!it.kind || it.kind === 'scen') && it.lib === name).sort((a, b) => epKey(a).localeCompare(epKey(b), 'sk', { numeric: true }));
+  window.rdLinked = async () => { if (!window.rdLinkOn() || !lib) return false; const r = await hdrList(); return !!(r && (r.libs || []).length); };
+  window.rdHeader = async () => {
+    const sw = $('libSw');
+    if (!sw) return;
+    const res = window.rdLinkOn() && lib ? await hdrList() : null;
+    sw.classList.toggle('hidden', !(res && (res.libs || []).length));      // tlačidlo knižnice iba pri prepojení s Rundown Companion
+    if (!res || !(res.libs || []).length) return;
+    const q = curSeq(), meta = Object.fromEntries((res.libs || []).map((l) => [l.name, l]));
+    const me = q && q.rundown && res.items.find((it) => it.id === q.rundown.id);
+    const cur = me ? me.lib : (LS.get('rdPickLib', '') || (res.libs[0] && res.libs[0].name) || '');
+    const m = meta[cur] || {};
+    sw.replaceChildren(m.logo ? el('img', { src: m.logo, alt: '' }) : el('i', { style: 'background:' + (m.color || '#8b8cf8') }), el('span', {}, cur || 'Knižnica'), el('em', {}, '▾'));
+    sw.dataset.lib = cur;
+  };
+  document.addEventListener('DOMContentLoaded', () => {
+    $('libSw').addEventListener('click', async (e) => {
+      e.stopPropagation();
+      const res = await hdrList(); if (!res) return;
+      document.querySelectorAll('#libMenu').forEach((x) => x.remove());
+      const menu = el('div', { id: 'libMenu', class: 'libmenu' }, (res.libs || []).filter((l) => scenOf(res, l.name).length).map((l) =>
+        el('button', { class: l.name === $('libSw').dataset.lib ? 'on' : '', onclick: () => { menu.remove(); LS.set('rdPickLib', l.name); window.rdHeader(); if (window.rdPickerToggle) { const p = $('rdPick'); if (!p || p.classList.contains('hidden')) window.rdPickerToggle(); else pickDraw(); } } },
+          l.logo ? el('img', { src: l.logo, alt: '' }) : el('i', { style: 'background:' + (l.color || '#8b8cf8') }), l.name, el('small', {}, String(scenOf(res, l.name).length)))));
+      const r = $('libSw').getBoundingClientRect(); menu.style.left = r.left + 'px'; menu.style.top = (r.bottom + 4) + 'px';
+      document.body.append(menu);
+      setTimeout(() => document.addEventListener('click', () => menu.remove(), { once: true }), 0);
+    });
+  });
+
+  // po štarte sa knižnica mohla načítať skôr než tento súbor → lištu ešte raz prekresliť
+  window.addEventListener('load', () => setTimeout(() => window.rdHeader(), 400));
 
   // ---------- automatic scenario suggestion ----------
   // A sequence without a scenario: look in the Rundown Companion library for a scenario of the same name and offer it (one small

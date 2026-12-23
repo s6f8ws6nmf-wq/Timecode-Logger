@@ -592,7 +592,20 @@ ipcMain.handle('rundown-list', (_e, { dir }) => {
   const SKIP = /^(\.|00 SYSTEM$|04 SYSTEM$|EXPORT$|CASTING$|02 LOCATIONS$|03 CREW$|04 STARS$|02 ADDRESSBOOK$|Nextcloud-kos$|iCloud-kos$)/i;
   const ARC = /(^|[\\/])(ARCHIVE|Archív|Archiv|03 Archive)([\\/]|$)/i;
   const libColor = (n) => { try { return JSON.parse(fs.readFileSync(path.join(fs.existsSync(path.join(root, '01 LIBRARY')) ? path.join(root, '01 LIBRARY') : root, n, 'library.json'), 'utf8')).color || ''; } catch (_) { return ''; } };
-  const libLogo = (n) => { try { const l = JSON.parse(fs.readFileSync(path.join(fs.existsSync(path.join(root, '01 LIBRARY')) ? path.join(root, '01 LIBRARY') : root, n, 'library.json'), 'utf8')).logo; return typeof l === 'string' && l.startsWith('data:image/') ? l : ''; } catch (_) { return ''; } };
+  // logo knižnice ako v Rundown Companion: library.json {logo: 'logo.png'} = súbor v priečinku knižnice; inak zo spoločných nastavení 00 SYSTEM/kniznice.json
+  const inLib = fs.existsSync(path.join(root, '01 LIBRARY')) ? path.join(root, '01 LIBRARY') : root;
+  const dataImg = (x) => (typeof x === 'string' && x.startsWith('data:image/') ? x : '');
+  const libKey = (x) => String(x || '').normalize('NFC').toUpperCase().trim();
+  let shared = null;
+  const libLogo = (n) => {
+    try {
+      const d = path.join(inLib, n), l = JSON.parse(fs.readFileSync(path.join(d, 'library.json'), 'utf8')).logo;
+      if (dataImg(l)) return l;
+      if (l && path.basename(l) === l) return `data:image/${/\.png$/i.test(l) ? 'png' : 'jpeg'};base64,` + fs.readFileSync(path.join(d, l)).toString('base64');
+    } catch (_) {}
+    if (!shared) { shared = {}; for (const f of [path.join(inLib, '..', '00 SYSTEM', 'kniznice.json'), path.join(root, '00 SYSTEM', 'kniznice.json')]) { try { shared = JSON.parse(fs.readFileSync(f, 'utf8')).libs || {}; break; } catch (_) {} } }
+    return dataImg((shared[libKey(n)] || {}).logo);
+  };
   const walk = (d, depth) => {
     let items = []; try { items = fs.readdirSync(d, { withFileTypes: true }); } catch (_) { return; }
     for (const it of items) {
@@ -607,9 +620,9 @@ ipcMain.handle('rundown-list', (_e, { dir }) => {
           const pad = (v) => (String(v).length < 2 ? '0' + v : String(v));
           const ep = j.season || j.episode ? `S${j.season ? pad(j.season) : 'xx'}E${j.episode ? pad(j.episode) : 'xx'}` : '';
           const logs = days.some((x) => (x.blocks || []).some((b) => b && Array.isArray(b.log) && b.log.length));
-          const L = libs.get(lib) || { name: lib, color: seg[0] === '01 LIBRARY' ? libColor(lib) : '', logo: seg[0] === '01 LIBRARY' ? libLogo(lib) : '', count: 0 }; L.count++; libs.set(lib, L);
+          const L = libs.get(lib) || { name: lib, color: libColor(lib), logo: libLogo(lib), count: 0 }; L.count++; libs.set(lib, L);
           out.push({ path: p, rel, lib, archived: ARC.test(rel), ep, logs, kind: j.kind || '', work: !!j.work, final: !!j.final, id: j.id || '', show: j.show || '', title: j.title || it.name.replace(/\.rundown$/i, ''),
-            days: days.map((x) => [x.label, x.date].filter(Boolean).join(' · ')), scenes: days.reduce((a, x) => a + (x.blocks || []).filter((b) => b && (b.type === 'scene' || b.type === 'tmz')).length, 0), mtime: st.mtimeMs });
+            days: days.map((x) => [x.label, x.date].filter(Boolean).join(' · ')), dayIds: days.map((x) => x.id || ''), dayLogs: days.map((x) => (x.blocks || []).reduce((a, b) => a + (b && Array.isArray(b.log) ? b.log.length : 0), 0)), scenes: days.reduce((a, x) => a + (x.blocks || []).filter((b) => b && (b.type === 'scene' || b.type === 'tmz')).length, 0), mtime: st.mtimeMs });
         } catch (_) {}
       }
     }

@@ -726,6 +726,7 @@ $('btnSettings').addEventListener('click', () => openSettings());
 
 // ---------- header: library name, sequence and day pickers ----------
 function renderLibUi() {
+  setTimeout(() => window.rdHeader && window.rdHeader(), 0);
   { // title like in the iPhone app: sequence over the day
     const q0 = lib && curSeq(), d0 = q0 && q0.days.find((x) => x.id === curDayId);
     $('ttlSeq').textContent = q0 ? q0.name : '';
@@ -757,10 +758,15 @@ $('titleBtn').addEventListener('click', (e) => {
   if (rc && window.rdPickerHide) window.rdPickerHide();
   projPop($('projPop').classList.contains('hidden'));
 });
-document.addEventListener('click', (e) => { if (!e.target.closest('#projPop, #titleBtn')) projPop(false); });
+document.addEventListener('click', (e) => { if (!e.target.closest('#projPop, #titleBtn, #btnNewLog')) projPop(false); });
 document.addEventListener('keydown', (e) => { if (e.key === 'Escape') projPop(false); });
 $('epPrev').addEventListener('click', () => navGo(-1));
 $('epNext').addEventListener('click', () => navGo(1));
+// „+“ = nový log: s prepojením na Rundown Companion menu knižnica a scenár, bez neho rovno nový log
+$('btnNewLog').addEventListener('click', async (e) => {
+  e.stopPropagation(); projPop(false);
+  if (window.rdPickerToggle && window.rdLinked && await window.rdLinked()) window.rdPickerToggle(); else newSequence();
+});
 $('btnNewLog2').addEventListener('click', () => { projPop(false); newSequence(); });
 function commitNames() {
   const q = curSeq(), d = curDay(); if (!q || !d) return;
