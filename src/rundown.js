@@ -830,9 +830,13 @@
     const shown = items.filter((it) => (!cl || it.lib === cl) && (!t || (it.show + ' ' + it.title + ' ' + it.ep).toLowerCase().includes(t)));
     for (const it of shown) {
       const ex = linked.get(it.id), cur = ex && q && ex.id === q.id;
-      list.append(el('button', { class: 'rd-row' + (ex ? ' linked' : '') + (cur ? ' cur' : ''), onclick: () => pickScenario(it, ex) },
-        el('div', { class: 'rd-t' }, it.ep ? el('span', { class: 'rp-ep', style: col[it.lib] ? 'background:' + col[it.lib] : '' }, it.ep) : null, it.title),
-        el('div', { class: 'rd-s' }, [it.days.length ? `${it.days.length} ${it.days.length === 1 ? 'deň' : it.days.length < 5 ? 'dni' : 'dní'}` : '', `${it.scenes} scén`, it.logs ? '●' : ''].filter(Boolean).join(' · '))));
+      const ic = el('span', { class: 'rp-ic' }); ic.innerHTML = window.ico ? window.ico('film') : '';
+      const dt = it.mtime ? new Date(it.mtime).toLocaleDateString('sk-SK', { day: 'numeric', month: 'numeric', year: 'numeric' }).replace(/\s/g, ' ') : '';
+      const meta = [it.days.length ? `${it.days.length} ${it.days.length === 1 ? 'deň' : it.days.length < 5 ? 'dni' : 'dní'}` : '', `${it.scenes} scén`, dt].filter(Boolean).join(' · ');
+      list.append(el('button', { class: 'rd-row rp-card' + (ex ? ' linked' : '') + (cur ? ' cur' : '') + (it.work ? ' work' : ''), onclick: () => pickScenario(it, ex) },
+        el('div', { class: 'rp-l1' }, ic, el('b', { class: 'rp-title' }, it.title), it.ep ? el('span', { class: 'rp-ep' }, it.ep) : null, el('span', { class: 'rp-sp' }),
+          it.logs ? el('span', { class: 'rp-chip log' }, 'LOG') : null, it.work || it.final ? el('span', { class: 'rp-chip' + (it.work ? ' on' : '') }, it.final ? 'FINAL' : 'WORK') : null),
+        el('div', { class: 'rp-l2' }, meta)));
     }
     if (!shown.length) list.append(el('div', { class: 'rd-empty' }, items.length ? 'Nič nezodpovedá výberu.' : 'V priečinku zatiaľ nie sú žiadne scenáre. Priečinok zmeníte v Nastaveniach › Scenáre.'));
     const search = el('input', { class: 'rd-search', placeholder: 'Hľadať scenár…', value: pickQ, oninput: (e) => { pickQ = e.target.value; const pos = e.target.selectionStart; pickDraw().then(() => { const i = pickEl.querySelector('.rd-search'); if (i) { i.focus(); i.setSelectionRange(pos, pos); } }); } });

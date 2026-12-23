@@ -1043,3 +1043,24 @@ body.compact .tc-label{width:0;min-width:100%;overflow:hidden;white-space:nowrap
 .rdpick .rp-foot{margin-top:0}
 .rdpick .rp-foot .small{padding:2px 9px;font-size:11.5px}
 .rdpick .rp-ep{display:inline-block;font-size:10px;font-weight:700;padding:1px 6px;border-radius:5px;margin-right:7px;background:#2cc4b9;color:#06322f;vertical-align:1px}
+
+/* výber scenára – vzhľad ako v Rundown Companion (indigo, karty, štítky LOG / WORK) */
+.rdpick{--rdacc:#8b8cf8;--rdlog:#12a9a0}
+@media (prefers-color-scheme: light){:root:not([data-theme="dark"]) .rdpick{--rdacc:#5b5bd6}}
+:root[data-theme="light"] .rdpick{--rdacc:#5b5bd6}
+.rdpick .rp-card{display:flex;flex-direction:column;align-items:stretch;gap:2px;padding:6px 11px;border-radius:11px;background:var(--panel2);border:1px solid var(--line);text-align:left}
+.rdpick .rp-card:hover{border-color:var(--rdacc)}
+.rdpick .rp-card.cur{border-color:var(--rdacc);box-shadow:inset 0 0 0 1px var(--rdacc);background:color-mix(in srgb,var(--rdacc) 12%,var(--panel2))}
+.rdpick .rp-card.linked{border-left:1px solid var(--line)}
+.rdpick .rp-l1{display:flex;align-items:center;gap:7px;min-width:0}
+.rdpick .rp-ic{color:var(--rdacc);display:inline-flex;flex:none}
+.rdpick .rp-ic svg{width:15px;height:15px}
+.rdpick .rp-title{font-size:13px;color:var(--text);white-space:nowrap;overflow:hidden;text-overflow:ellipsis;min-width:0}
+.rdpick .rp-card.cur .rp-title{color:var(--rdacc)}
+.rdpick .rp-ep{font-size:10px;font-weight:700;color:var(--muted);flex:none}
+.rdpick .rp-sp{flex:1}
+.rdpick .rp-chip{flex:none;font-size:9.5px;font-weight:800;letter-spacing:.06em;padding:1px 7px;border-radius:6px;border:1px solid var(--muted);color:var(--muted)}
+.rdpick .rp-chip.log{border-color:var(--rdlog);color:var(--rdlog);background:color-mix(in srgb,var(--rdlog) 8%,transparent)}
+.rdpick .rp-chip.on{background:var(--rdacc);border-color:var(--rdacc);color:#fff}
+.rdpick .rp-l2{font-size:11px;color:var(--muted);padding-left:22px}
+.rdpick .rp-list{gap:5px;max-height:34vh}
