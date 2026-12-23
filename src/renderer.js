@@ -743,7 +743,10 @@ function renderLibUi() {
 function projPop(open) { $('projPop').classList.toggle('hidden', !open); }
 $('titleBtn').addEventListener('click', (e) => {
   e.stopPropagation();
-  if (window.rdLinkOn && window.rdLinkOn() && window.rdPickerToggle) { projPop(false); window.rdPickerToggle(); return; }     // linked with Rundown Companion: pick a scenario
+  const rc = window.rdLinkOn && window.rdLinkOn() && window.rdPickerToggle;
+  $('projPop').classList.toggle('rc', !!rc);
+  if (rc && !e.target.closest('#ttlDay, .ttl-chev')) { projPop(false); window.rdPickerToggle(); return; }     // linked with Rundown Companion: click on the name = pick a scenario, click on the day = switch day
+  if (rc && window.rdPickerHide) window.rdPickerHide();
   projPop($('projPop').classList.contains('hidden'));
 });
 document.addEventListener('click', (e) => { if (!e.target.closest('#projPop, #titleBtn')) projPop(false); });

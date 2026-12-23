@@ -820,12 +820,6 @@
     const chip = (t, on, fn, n, color) => el('button', { class: 'rd-chip' + (on ? ' on' : ''), onclick: fn }, color ? el('i', { style: 'background:' + color }) : null, t, n != null ? el('small', {}, String(n)) : null);
     const goDay = (d) => { pickClose(); switchDay(q.id, d.id); };
     const parts = [];
-    if (q) {
-      const sel = el('select', { class: 'rp-day', onchange: (e) => { const v = e.target.value; if (v === '__new') { pickClose(); newDay(); } else if (v) { pickClose(); switchDay(q.id, v); } } },
-        ...q.days.map((d) => { const o = el('option', { value: d.id }, d.label + (d.date ? ' · ' + fmtDate(d.date) : '')); if (d.id === curDayId) o.selected = true; return o; }),
-        el('option', { value: '__new' }, '＋ Nový deň / blok…'));
-      parts.push(el('div', { class: 'rp-line' }, el('span', { class: 'rp-cap' }, 'Deň'), sel));
-    }
     if (names.length) parts.push(el('div', { class: 'rp-line' }, el('span', { class: 'rp-cap' }, 'Knižnica'),
       el('div', { class: 'rd-chips' }, names.map((n) => chip(n, n === cl, () => { LS.set('rdPickLib', n); pickDraw(); }, items.filter((it) => it.lib === n).length, col[n])))));
     const list = el('div', { class: 'rd-list rp-list' });
@@ -855,6 +849,7 @@
     if (r && r.ok) { await openRundown({ ...r, fresh: true }); if (lib.rundownAuto) watch(true); }
     else status('Scenár sa nedá otvoriť: ' + ((r && r.error) || ''));
   }
+  window.rdPickerHide = pickClose;
   window.rdPickerToggle = () => {
     if (!lib) { showWelcome(); return; }
     if (!pickEl) {
