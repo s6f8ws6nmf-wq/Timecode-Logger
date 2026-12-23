@@ -1,8 +1,8 @@
 {
-  "version": "2.0.65",
-  "notes": "• Tlačidlá ‹ › (späť / dopredu) ako v Rundown Companion; prepínač knižnice s logom vo výbere; „＋ Nový log“ je vo výbere, bez prepojenia s RC sa zadáva názov a počet dní / blokov",
+  "version": "2.0.66",
+  "notes": "• Horná lišta: ‹ › ako v Rundown Companion (bez rámčeka), názov relácie a dňa bez outline, prepínač knižnice je len vo výbere",
   "zip": {
-    "x64": "https://github.com/s6f8ws6nmf-wq/Timecode-Logger/releases/download/v2.0.65/Timecode-Logger-Intel.zip",
-    "arm64": "https://github.com/s6f8ws6nmf-wq/Timecode-Logger/releases/download/v2.0.65/Timecode-Logger-AppleSilicon.zip"
+    "x64": "https://github.com/s6f8ws6nmf-wq/Timecode-Logger/releases/download/v2.0.66/Timecode-Logger-Intel.zip",
+    "arm64": "https://github.com/s6f8ws6nmf-wq/Timecode-Logger/releases/download/v2.0.66/Timecode-Logger-AppleSilicon.zip"
   }
 }
