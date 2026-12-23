@@ -65,6 +65,7 @@
     for (const c of kids.flat()) if (c != null && c !== false) e.append(c.nodeType ? c : document.createTextNode(String(c)));
     return e;
   }
+  const $ = (id) => document.getElementById(id);
   const touchRundown = (b) => { const q = curSeq(); if (b) b.m = Date.now(); if (q && q.rundown) q.rundown.m = Date.now(); setDirty(true); };
 
   // ---------- changes made during the shoot (kept in the scenario, Rundown Companion shows them too) ----------
@@ -858,13 +859,64 @@
     if (!pickEl) {
       pickEl = el('div', { id: 'rdPick', class: 'projpop rdpick hidden' });
       document.querySelector('.project').appendChild(pickEl);
-      document.addEventListener('click', (e) => { if (!e.target.closest('#rdPick, #titleBtn, #btnNewLog')) pickClose(); });
+      document.addEventListener('click', (e) => { if (!e.target.closest('#rdPick, #titleBtn, #libSw, #libMenu')) pickClose(); });
       document.addEventListener('keydown', (e) => { if (e.key === 'Escape') pickClose(); });
     }
     const open = pickEl.classList.contains('hidden');
     pickEl.classList.toggle('hidden', !open);
     if (open) { pickQ = ''; pickDraw(); }
   };
+
+  // ---------- header like in Rundown Companion: library switcher (logo + name ▾) and ‹ › between scenarios ----------
+  let hdrRes = null, hdrAt = 0;
+  async function hdrList() {
+    if (!lib) return null;
+    if (!hdrRes || Date.now() - hdrAt > 8000) {
+      try { if (!lib.rundownDir) lib.rundownDir = await window.api.rundownDefaultDir(); hdrRes = await window.api.listRundowns({ dir: lib.rundownDir }); hdrAt = Date.now(); } catch (_) { hdrRes = null; }
+    }
+    return hdrRes;
+  }
+  const epKey = (it) => (it.ep || '~') + ' ' + it.title;
+  const scenOf = (res, name) => res.items.filter((it) => !it.archived && (!it.kind || it.kind === 'scen') && it.lib === name).sort((a, b) => epKey(a).localeCompare(epKey(b), 'sk', { numeric: true }));
+  window.rdHeader = async () => {
+    const sw = $('libSw'), pv = $('epPrev'), nx = $('epNext');
+    if (!sw) return;
+    const on = window.rdLinkOn() && lib;
+    for (const x of [sw, pv, nx]) x.classList.toggle('hidden', !on);
+    if (!on) return;
+    const res = await hdrList(); if (!res) return;
+    const q = curSeq(), meta = Object.fromEntries((res.libs || []).map((l) => [l.name, l]));
+    const me = q && q.rundown && res.items.find((it) => it.id === q.rundown.id);
+    const cur = me ? me.lib : (LS.get('rdPickLib', '') || (res.libs[0] && res.libs[0].name) || '');
+    const m = meta[cur] || {};
+    sw.replaceChildren(m.logo ? el('img', { src: m.logo, alt: '' }) : el('i', { style: 'background:' + (m.color || '#8b8cf8') }), el('span', {}, cur || 'Knižnica'), el('em', {}, '▾'));
+    sw.dataset.lib = cur;
+    const list = scenOf(res, cur), i = me ? list.findIndex((it) => it.id === me.id) : -1;
+    pv.disabled = !(list.length && i !== 0); nx.disabled = !(list.length && i !== list.length - 1);
+    pv.dataset.id = i > 0 ? list[i - 1].id : (i < 0 && list.length ? list[0].id : '');
+    nx.dataset.id = i >= 0 && i < list.length - 1 ? list[i + 1].id : '';
+    pv.dataset.lib = nx.dataset.lib = cur;
+  };
+  async function epGo(btn) {
+    const res = await hdrList(), it = res && res.items.find((x) => x.id === btn.dataset.id); if (!it) return;
+    const ex = lib.sequences.find((s) => s.rundown && s.rundown.id === it.id);
+    pickScenario(it, ex);
+  }
+  document.addEventListener('DOMContentLoaded', () => {
+    $('epPrev').addEventListener('click', () => epGo($('epPrev')));
+    $('epNext').addEventListener('click', () => epGo($('epNext')));
+    $('libSw').addEventListener('click', async (e) => {
+      e.stopPropagation();
+      const res = await hdrList(); if (!res) return;
+      document.querySelectorAll('#libMenu').forEach((x) => x.remove());
+      const menu = el('div', { id: 'libMenu', class: 'libmenu' }, (res.libs || []).filter((l) => scenOf(res, l.name).length).map((l) =>
+        el('button', { class: l.name === $('libSw').dataset.lib ? 'on' : '', onclick: () => { menu.remove(); LS.set('rdPickLib', l.name); window.rdHeader(); if (window.rdPickerToggle) { const p = $('rdPick'); if (!p || p.classList.contains('hidden')) window.rdPickerToggle(); else pickDraw(); } } },
+          l.logo ? el('img', { src: l.logo, alt: '' }) : el('i', { style: 'background:' + (l.color || '#8b8cf8') }), l.name, el('small', {}, String(scenOf(res, l.name).length)))));
+      const r = $('libSw').getBoundingClientRect(); menu.style.left = r.left + 'px'; menu.style.top = (r.bottom + 4) + 'px';
+      document.body.append(menu);
+      setTimeout(() => document.addEventListener('click', () => menu.remove(), { once: true }), 0);
+    });
+  });
 
   // ---------- automatic scenario suggestion ----------
   // A sequence without a scenario: look in the Rundown Companion library for a scenario of the same name and offer it (one small
