@@ -11,6 +11,7 @@ struct RScene: Identifiable, Equatable {
     var time: String
     var title: String
     var cut: Bool
+    var day: String = ""       // label of the scenario day (headers when several days are listed together)
 }
 
 struct RLink: Codable, Equatable {
@@ -33,6 +34,7 @@ private struct RState: Codable {
     var links: [String: RLink] = [:]            // sequence id → scenario file
     var scene: [String: String] = [:]           // day id → chosen scene id
     var entryScene: [String: String] = [:]      // entry uid → scene id
+    var dayRd: [String: String]?                // iPhone day id → scenario day id (optional: older files lack it)
 }
 
 final class RundownStore: ObservableObject {
@@ -127,20 +129,56 @@ final class RundownStore: ObservableObject {
     }
 
     // MARK: scenes
-    func scenes(seqId: String, date: String) -> [RScene] {
+    private func fold(_ s: String) -> String { s.folding(options: [.diacriticInsensitive, .caseInsensitive], locale: nil).trimmingCharacters(in: .whitespaces) }
+
+    /// scenes of the scenario day that belongs to this iPhone day (paired by the stored link, then by date, then by name);
+    /// when no scenario day fits, all days are listed one after another with the day name
+    func scenes(seqId: String, day: LDay) -> [RScene] {
         guard let l = st.links[seqId], let u = resolve(l), let d = try? readFile(u),
               let j = try? JSONSerialization.jsonObject(with: d) as? [String: Any], let days = j["days"] as? [[String: Any]] else { return [] }
-        let pick = days.filter { ($0["date"] as? String) == date }
-        let use = pick.isEmpty ? days : pick
+        let mapped = st.dayRd?[day.id]
+        let pick = days.filter { ($0["id"] as? String) == mapped && mapped != nil }
+        let byDate = days.filter { !day.date.isEmpty && ($0["date"] as? String) == day.date }
+        let byName = days.filter { fold(($0["label"] as? String) ?? "") == fold(day.label) && !day.label.isEmpty }
+        let use = !pick.isEmpty ? pick : (byDate.count == 1 ? byDate : (byName.count == 1 ? byName : days))
         var out: [RScene] = []
-        for day in use {
-            for b in (day["blocks"] as? [[String: Any]]) ?? [] {
+        for dd in use {
+            let dl = (dd["label"] as? String) ?? ""
+            for b in (dd["blocks"] as? [[String: Any]]) ?? [] {
                 let t = b["type"] as? String ?? ""
                 guard t == "scene" || t == "tmz", let id = b["id"] as? String else { continue }
-                out.append(RScene(id: id, time: b["time"] as? String ?? "", title: b["title"] as? String ?? "", cut: (b["status"] as? String) == "cut"))
+                out.append(RScene(id: id, time: b["time"] as? String ?? "", title: b["title"] as? String ?? "", cut: (b["status"] as? String) == "cut", day: dl))
             }
         }
         return out
+    }
+
+    /// every production day of the scenario becomes a day of the iPhone sequence (an empty day is reused, existing ones are paired by date or name)
+    func syncDays(store: Store, libId: String, seqId: String) {
+        guard let l = st.links[seqId], let u = resolve(l), let d = try? readFile(u),
+              let j = try? JSONSerialization.jsonObject(with: d) as? [String: Any], let days = j["days"] as? [[String: Any]] else { return }
+        var map = st.dayRd ?? [:]
+        for rd in days {
+            guard let rid = (rd["id"] as? String), let q = store.libs.first(where: { $0.id == libId })?.sequences.first(where: { $0.id == seqId }) else { continue }
+            if q.days.contains(where: { map[$0.id] == rid }) { continue }
+            let label = (rd["label"] as? String) ?? "", date = (rd["date"] as? String) ?? ""
+            let free = q.days.filter { map[$0.id] == nil }
+            let cand = free.first(where: { !date.isEmpty && $0.date == date }) ?? free.first(where: { !label.isEmpty && fold($0.label) == fold(label) }) ?? free.first(where: { $0.entries.isEmpty })
+            let dt = Fmt.date(date) ?? Fmt.date(cand?.date) ?? Date()
+            if let c = cand {
+                if c.entries.isEmpty { store.editLocalDay(libId: libId, seqId: seqId, dayId: c.id, label: label, date: dt) }
+                map[c.id] = rid
+            } else if let nid = store.addLocalDay(libId: libId, seqId: seqId, label: label.isEmpty ? L("Deň") : label, date: dt) {
+                map[nid] = rid
+            }
+        }
+        st.dayRd = map; persist()
+    }
+    /// the iPhone day to open: today's, else the first one paired with the scenario
+    func startDay(seqId: String, seq: LSeq) -> String? {
+        let m = st.dayRd ?? [:]
+        let today = Fmt.iso(Date())
+        return (seq.days.first { m[$0.id] != nil && $0.date == today } ?? seq.days.first { m[$0.id] != nil })?.id
     }
 
     // MARK: logging
@@ -310,16 +348,26 @@ struct LocalSceneBar: View {
 
     private func reload() {
         guard let c = ctx else { return }
-        scenes = rd.scenes(seqId: c.seq.id, date: c.day.date)
-        Task { await rd.refreshCloud(seqId: c.seq.id); scenes = rd.scenes(seqId: c.seq.id, date: c.day.date) }
+        scenes = rd.scenes(seqId: c.seq.id, day: c.day)
+        Task {
+            await rd.refreshCloud(seqId: c.seq.id)
+            await MainActor.run {
+                if let ci = store.curIdx() { rd.syncDays(store: store, libId: store.libs[ci.0].id, seqId: c.seq.id) }
+                if let n = ctx { scenes = rd.scenes(seqId: n.seq.id, day: n.day) }
+            }
+        }
     }
 
     private func picker(_ seq: LSeq, _ day: LDay, _ cur: String) -> some View {
         NavigationView {
             GlassList {
                 Button { choose(day.id, "") } label: { row(L("Zápisy bez scény"), "", cur.isEmpty, false) }
-                ForEach(scenes) { s in
-                    Button { choose(day.id, s.id) } label: { row(s.title, s.time, s.id == cur, s.cut) }
+                ForEach(Array(Set(scenes.map { $0.day })).count > 1 ? dayGroups() : [("", scenes)], id: \.0) { g in
+                    Section(header: Text(g.0)) {
+                        ForEach(g.1) { s in
+                            Button { choose(day.id, s.id) } label: { row(s.title, s.time, s.id == cur, s.cut) }
+                        }
+                    }
                 }
                 Section {
                     Button { rd.saveNow(seq: seq) } label: { Label(LK("Uložiť logy do scenára"), systemImage: "square.and.arrow.down") }
@@ -340,6 +388,12 @@ struct LocalSceneBar: View {
             Spacer()
             if on { Image(systemName: "checkmark").foregroundColor(Color.tclAccent) }
         }
+    }
+
+    private func dayGroups() -> [(String, [RScene])] {
+        var order: [String] = [], map: [String: [RScene]] = [:]
+        for s in scenes { if map[s.day] == nil { order.append(s.day) }; map[s.day, default: []].append(s) }
+        return order.map { ($0, map[$0] ?? []) }
     }
 
     private func choose(_ day: String, _ id: String) {

@@ -1,2 +1,3 @@
+• Scenár z Rundown Companion sa rozdelí na výrobné dni: každý deň scenára je deň v sekvencii a scény sa ukazujú po dňoch (nie všetky dokopy)
 • Cloud ako v Rundown Companion: Nastavenia › Prepojenie › „Scenár z cloudu“ – naskenuj ten istý QR (Rundown Companion › Spárovať iPhone), vyber knižnicu a scenár a loguj priamo k nemu; logy sa zapisujú späť do scenára v cloude
 • Logovanie bez knižnice a pripojenie k Macu fungujú ďalej

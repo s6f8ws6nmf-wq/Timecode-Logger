@@ -259,7 +259,7 @@ struct MainView: View {
         .confirmationDialog(rdStore.incoming.map { L("Scenár z Rundown Companion") + ": " + $0.title } ?? "", isPresented: Binding(get: { rdStore.incoming != nil }, set: { if !$0 { rdStore.incoming = nil } }), titleVisibility: .visible, presenting: rdStore.incoming) { i in
             if let c = store.curIdx() {
                 let q = store.libs[c.0].sequences[c.1]
-                Button(L("Pripojiť k sekvencii") + " " + q.name) { rdStore.accept(i, seq: q) }
+                Button(L("Pripojiť k sekvencii") + " " + q.name) { attachIncoming(i, libId: store.libs[c.0].id, seq: q) }
             }
             Button(LK("Nová sekvencia s názvom scenára")) { acceptAsNew(i) }
             Button(LK("Zrušiť"), role: .cancel) { rdStore.incoming = nil }
@@ -304,7 +304,16 @@ struct MainView: View {
             seqId = q.id; dayId = d.id
         }
         store.openLocal(libId: libId, seq: seqId, day: dayId)
-        if let q = store.libs.first(where: { $0.id == libId })?.sequences.first(where: { $0.id == seqId }) { rdStore.accept(i, seq: q) }
+        if let q = store.libs.first(where: { $0.id == libId })?.sequences.first(where: { $0.id == seqId }) { attachIncoming(i, libId: libId, seq: q) }
+    }
+
+    /// stores the scenario, creates the iPhone days from its production days and opens the right one
+    private func attachIncoming(_ i: RIncoming, libId: String, seq q: LSeq) {
+        rdStore.accept(i, seq: q)
+        rdStore.syncDays(store: store, libId: libId, seqId: q.id)
+        if let nq = store.libs.first(where: { $0.id == libId })?.sequences.first(where: { $0.id == q.id }), let d = rdStore.startDay(seqId: q.id, seq: nq) {
+            store.openLocal(libId: libId, seq: q.id, day: d)
+        }
     }
 
     // after a delete: "Vrátiť" brings the entry back (10 s; also in the … menu)
