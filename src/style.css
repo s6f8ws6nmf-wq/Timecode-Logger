@@ -1064,3 +1064,4 @@ body.compact .tc-label{width:0;min-width:100%;overflow:hidden;white-space:nowrap
 .rdpick .rp-chip.on{background:var(--rdacc);border-color:var(--rdacc);color:#fff}
 .rdpick .rp-l2{font-size:11px;color:var(--muted);padding-left:22px}
 .rdpick .rp-list{gap:5px;max-height:34vh}
+.rdpick .rp-day{flex:1;min-width:0;font-size:12px;padding:3px 6px}
