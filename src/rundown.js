@@ -819,7 +819,7 @@
     const col = Object.fromEntries((res.libs || []).map((l) => [l.name, l.color || '']));
     const chip = (t, on, fn, n, color) => el('button', { class: 'rd-chip' + (on ? ' on' : ''), onclick: fn }, color ? el('i', { style: 'background:' + color }) : null, t, n != null ? el('small', {}, String(n)) : null);
     const goDay = (d) => { pickClose(); switchDay(q.id, d.id); };
-    const parts = [];
+    const parts = [el('div', { class: 'rp-h' }, 'Nový log – knižnica a scenár')];
     if (names.length) parts.push(el('div', { class: 'rp-line' }, el('span', { class: 'rp-cap' }, 'Knižnica'),
       el('div', { class: 'rd-chips' }, names.map((n) => chip(n, n === cl, () => { LS.set('rdPickLib', n); pickDraw(); }, items.filter((it) => it.lib === n).length, col[n])))));
     const list = el('div', { class: 'rd-list rp-list' });
@@ -830,10 +830,13 @@
       const ic = el('span', { class: 'rp-ic' }); ic.innerHTML = window.ico ? window.ico('film') : '';
       const dt = it.mtime ? new Date(it.mtime).toLocaleDateString('sk-SK', { day: 'numeric', month: 'numeric', year: 'numeric' }).replace(/\s/g, ' ') : '';
       const meta = [it.days.length ? `${it.days.length} ${it.days.length === 1 ? 'deň' : it.days.length < 5 ? 'dni' : 'dní'}` : '', `${it.scenes} scén`, dt].filter(Boolean).join(' · ');
-      list.append(el('button', { class: 'rd-row rp-card' + (ex ? ' linked' : '') + (cur ? ' cur' : '') + (it.work ? ' work' : ''), onclick: () => pickScenario(it, ex) },
+      const card = el('button', { class: 'rd-row rp-card' + (ex ? ' linked' : '') + (cur ? ' cur' : '') + (it.work ? ' work' : ''), onclick: () => pickScenario(it, ex) },
         el('div', { class: 'rp-l1' }, ic, el('b', { class: 'rp-title' }, it.title), it.ep ? el('span', { class: 'rp-ep' }, it.ep) : null, el('span', { class: 'rp-sp' }),
           it.logs ? el('span', { class: 'rp-chip log' }, 'LOG') : null, it.work || it.final ? el('span', { class: 'rp-chip' + (it.work ? ' on' : '') }, it.final ? 'FINAL' : 'WORK') : null),
-        el('div', { class: 'rp-l2' }, meta)));
+        el('div', { class: 'rp-l2' }, meta));
+      const logs = ex ? ex.days.map((d) => el('button', { class: 'rp-log' + (cur && d.id === curDayId ? ' on' : ''), onclick: () => { pickClose(); switchDay(ex.id, d.id); } },
+        el('span', { class: 'rp-chip log' }, 'LOG'), `${d.label}${d.date ? ' · ' + fmtDate(d.date) : ''}`, el('span', { class: 'rp-sp' }), `${(d.entries || []).length} zápisov`)) : [];
+      list.append(el('div', { class: 'rp-wrap' }, card, ...logs));
     }
     if (!shown.length) list.append(el('div', { class: 'rd-empty' }, items.length ? 'Nič nezodpovedá výberu.' : 'V priečinku zatiaľ nie sú žiadne scenáre. Priečinok zmeníte v Nastaveniach › Scenáre.'));
     const search = el('input', { class: 'rd-search', placeholder: 'Hľadať scenár…', value: pickQ, oninput: (e) => { pickQ = e.target.value; const pos = e.target.selectionStart; pickDraw().then(() => { const i = pickEl.querySelector('.rd-search'); if (i) { i.focus(); i.setSelectionRange(pos, pos); } }); } });
