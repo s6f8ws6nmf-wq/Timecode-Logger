@@ -1,8 +1,8 @@
 {
-  "version": "2.0.58",
-  "notes": "• Výber scenára hore vyzerá ako prehliadač v Rundown Companion (karty, štítky LOG / WORK / FINAL, farby knižníc); prepojenie sa dá vypnúť v Nastaveniach › Scenáre",
+  "version": "2.0.59",
+  "notes": "• Výber scenára hore: zoznam scenárov z Rundown Companion, dni sa prepínajú rozbaľovacím menu ako predtým",
   "zip": {
-    "x64": "https://github.com/s6f8ws6nmf-wq/Timecode-Logger/releases/download/v2.0.58/Timecode-Logger-Intel.zip",
-    "arm64": "https://github.com/s6f8ws6nmf-wq/Timecode-Logger/releases/download/v2.0.58/Timecode-Logger-AppleSilicon.zip"
+    "x64": "https://github.com/s6f8ws6nmf-wq/Timecode-Logger/releases/download/v2.0.59/Timecode-Logger-Intel.zip",
+    "arm64": "https://github.com/s6f8ws6nmf-wq/Timecode-Logger/releases/download/v2.0.59/Timecode-Logger-AppleSilicon.zip"
   }
 }
