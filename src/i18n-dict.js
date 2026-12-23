@@ -403,6 +403,8 @@
     'Aktualizácie sa nepodarilo skontrolovať.': 'Could not check for updates.',
     'Skontrolujte pripojenie na internet a skúste to znova.': 'Check your internet connection and try again.',
     'Aktualizovať teraz': 'Update Now',
+    'Reštartovať teraz': 'Restart now',
+    'Stiahnuť novú verziu': 'Download the new version',
     'Neskôr': 'Later',
     'Stiahnuť novú verziu': 'Download new version',
     'Aplikácia sa teraz zavrie a o chvíľu sa spustí nová verzia.': 'The app will close now and the new version will start in a moment.',

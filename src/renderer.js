@@ -213,6 +213,33 @@ function setDirty(v) {
   twPush();
 }
 function status(msg) { $('status').textContent = msg; }
+// ---------- progress + update actions live in the status line ----------
+const stProgs = new Map();            // key → { text, pct } (pct null = running without a known percentage)
+function stDraw() {
+  const last = [...stProgs.values()].pop();
+  $('stProg').classList.toggle('hidden', !last);
+  if (!last) return;
+  const bar = $('stBar');
+  bar.parentElement.classList.toggle('ind', last.pct == null);
+  bar.style.width = last.pct == null ? '' : Math.max(3, last.pct) + '%';
+  $('stTxt').textContent = last.text || '';
+}
+window.stProgress = (key, text, pct) => {
+  if (pct != null && pct < 0) stProgs.delete(key);
+  else { const o = stProgs.get(key) || {}; stProgs.delete(key); stProgs.set(key, { text: text != null ? text : o.text, pct: pct === undefined ? null : pct }); }
+  stDraw();
+};
+const stBtns = {};                    // key → [{ label, fn, primary }]
+function stActions(key, list, text) {
+  if (list) stBtns[key] = { list, text }; else delete stBtns[key];
+  const box = $('stAct'); box.textContent = '';
+  const k = Object.keys(stBtns).pop(); if (!k) return;
+  const { list: l, text: t } = stBtns[k];
+  if (t) { const s = document.createElement('span'); s.className = 'st-note'; s.textContent = t.text; if (t.title) s.title = t.title; box.append(s); }
+  for (const b of l) {
+    const x = document.createElement('button'); x.className = 'st-btn' + (b.primary ? ' primary' : ''); x.textContent = b.label; x.onclick = b.fn; box.append(x);
+  }
+}
 function safeFileName(s) { return s.replace(/[\/\\:*?"<>|]/g, '-').trim() || 'Timecode Logger'; }
 // File name for exports: SEKVENCIA_DEŇ_KNIŽNICA (empty parts are skipped)
 function exportBase() {
@@ -1450,9 +1477,11 @@ async function renderPreview() {
   if (isPdf) {
     const my = ++prevSeq;
     $('prevCount').textContent = 'Pripravujem náhľad PDF…'; $('prevExport').disabled = true;
+    window.stProgress('pdf', 'Pripravujem náhľad PDF…', null);
     $('prevPdf').removeAttribute('src');
     let r = null;
     try { r = window.rdPdfPreview ? await window.rdPdfPreview() : null; } catch (e) { r = { error: e && e.message }; }
+    window.stProgress('pdf', null, -1);
     if (my !== prevSeq) return;
     if (prevUrl) { URL.revokeObjectURL(prevUrl); prevUrl = null; }
     if (!r || r.error) { $('prevCount').textContent = (r && r.error) || 'Náhľad PDF sa nepodarilo vytvoriť.'; return; }
@@ -1514,13 +1543,16 @@ window.api.onMenu((cmd) => {
   if (cmd && typeof cmd === 'object') {
     if (cmd.status) status(cmd.status);
     if (cmd.libFromPhone) showLibFromPhone(cmd.libFromPhone);
-    if (cmd.update) {
-      const m = $('updModal');
-      if (cmd.update.pct < 0) { m.classList.add('hidden'); return; }
-      m.classList.remove('hidden');
-      $('updText').textContent = cmd.update.text;
-      $('updBar').style.width = Math.max(2, cmd.update.pct) + '%';
+    if (cmd.prog) window.stProgress(cmd.prog.key || 'x', cmd.prog.text, cmd.prog.pct);
+    if ('avail' in cmd) {
+      const a = cmd.avail;
+      if (!a) stActions('avail', null);
+      else stActions('avail', [
+        { label: a.auto ? 'Aktualizovať teraz' : 'Stiahnuť novú verziu', primary: true, fn: () => window.api.updateInstall() },
+        { label: 'Neskôr', fn: () => stActions('avail', null) }
+      ], { text: 'Dostupná nová verzia ' + a.version, title: a.notes || '' });
     }
+    if (cmd.ready) stActions('ready', [{ label: 'Reštartovať teraz', primary: true, fn: () => window.api.updateRestart() }], { text: 'Verzia ' + cmd.ready + ' je pripravená' });
     return;
   }
   if (typeof cmd === 'string' && /^(day|seq|lib):/.test(cmd)) { if (lib) runExport(cmd); else showWelcome(); return; }
@@ -1889,6 +1921,7 @@ async function aiListInputs() {
 let aiKeyState = { openai: false, anthropic: false, usage: '' };
 let aiLocal = null;
 if (window.api && window.api.onLocalProgress) window.api.onLocalProgress((p) => {
+  window.stProgress('model', p.starting ? 'Spúšťam offline prepis…' : `Sťahujem model prepisu… ${p.pct} %`, p.starting || p.pct >= 100 ? -1 : p.pct);
   setAiState(p.starting ? 'Spúšťam offline prepis (načítavam model)…' : `Sťahujem model prepisu (jednorazovo, ${p.model === 'small' ? '190' : '60'} MB)… ${p.pct} %`, 'wait');
 });
 async function aiRefreshStatus() {

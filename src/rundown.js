@@ -675,11 +675,11 @@
     const q = real.rundown ? real : logOnlySeq(real);
     const { doc, n } = makePatch(q);
     const name = RDM.fileBase(doc).replace(/_\d{8}_\d{4}$/, '');
-    status('Ukladám do archívu Rundown Companion…');
+    status('Ukladám do archívu Rundown Companion…'); window.stProgress('pdf', 'Archivujem…', null);
     let html = '';
     let parts = [];
     try { if (window.RDPrint) { const pd = buildDoc(q, true).doc; html = window.RDPrint.html(pd, { logs: true }); parts = pdfParts(pd); } } catch (_) {}
-    const r = await window.api.rundownArchive({ text: JSON.stringify(doc, null, 1), html, name, parts, show: doc.show || '', watermark: doc.watermark || '' });
+    const r = await window.api.rundownArchive({ text: JSON.stringify(doc, null, 1), html, name, parts, show: doc.show || '', watermark: doc.watermark || '' }).finally(() => window.stProgress('pdf', null, -1));
     if (r && r.ok) status(`Archivované (${n} zápisov): ${r.path}`);
     else status('Archivácia zlyhala: ' + ((r && r.error) || 'neznáma chyba'));
   }
@@ -688,9 +688,9 @@
     const q = real.rundown ? real : logOnlySeq(real);
     if (!window.RDPrint) { status('Tlač scenára sa nenačítala.'); return; }
     const { doc, n } = buildDoc(q, true);
-    status('Pripravujem PDF scenára s logmi…');
+    status('Pripravujem PDF scenára s logmi…'); window.stProgress('pdf', 'Pripravujem PDF…', null);
     const dir = q.rundownFile ? q.rundownFile.replace(/[\/\\][^\/\\]*$/, '') : '';
-    const r = await window.api.rundownPdf({ html: window.RDPrint.html(doc, { logs: true }), parts: pdfParts(doc), name: RDM.fileBase(doc) + '.pdf', watermark: doc.watermark || '', dir });
+    const r = await window.api.rundownPdf({ html: window.RDPrint.html(doc, { logs: true }), parts: pdfParts(doc), name: RDM.fileBase(doc) + '.pdf', watermark: doc.watermark || '', dir }).finally(() => window.stProgress('pdf', null, -1));
     if (r && r.ok) status(`PDF scenára s logmi uložené (${n} zápisov).`);
     else if (r && r.error) status('PDF zlyhalo: ' + r.error);
     else status('Export zrušený.');

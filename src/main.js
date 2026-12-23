@@ -689,15 +689,22 @@ async function pdfOfHtml(html, watermark, footer) {
   } finally { pw.destroy(); fs.unlink(tmp, () => {}); }
 }
 // parts = [{ html, footer }] – every part (title block, each day, props) is printed with its own footer (scenario · day) and merged
+function toWin(o) { try { if (win && !win.isDestroyed()) win.webContents.send('menu', o); } catch (_) {} }
 async function makeRundownPdf(html, watermark, parts) {
   if (!Array.isArray(parts) || !parts.length) return pdfOfHtml(html, watermark, '');
   const { PDFDocument } = require('pdf-lib');
   const out = await PDFDocument.create();
-  for (const pt of parts) {
-    const src = await PDFDocument.load(await pdfOfHtml(pt.html, watermark, pt.footer));
-    for (const pg of await out.copyPages(src, src.getPageIndices())) out.addPage(pg);
-  }
-  return Buffer.from(await out.save());
+  try {
+    let i = 0;
+    for (const pt of parts) {
+      toWin({ prog: { key: 'pdf', text: `Pripravujem PDF… ${i + 1} / ${parts.length}`, pct: Math.round(i / parts.length * 100) } });
+      const src = await PDFDocument.load(await pdfOfHtml(pt.html, watermark, pt.footer));
+      for (const pg of await out.copyPages(src, src.getPageIndices())) out.addPage(pg);
+      i++;
+    }
+    toWin({ prog: { key: 'pdf', text: 'Skladám PDF…', pct: 100 } });
+    return Buffer.from(await out.save());
+  } finally { toWin({ prog: { key: 'pdf', pct: -1 } }); }
 }
 // preview: the same PDF as the export, returned as bytes (shown in the "Náhľad exportu" window)
 ipcMain.handle('rundown-pdf-bytes', async (_e, { html, watermark, parts }) => {
@@ -1391,27 +1398,33 @@ async function checkForUpdates(manual) {
   if (updateShown && !manual) return;
   updateShown = true;
   const zipUrl = info.zip && (process.platform === 'win32' ? info.zip.win : process.platform === 'darwin' ? info.zip[process.arch === 'arm64' ? 'arm64' : 'x64'] : null);
-  const r = await dialog.showMessageBox(win, {
-    type: 'info',
-    buttons: zipUrl ? ['Aktualizovať teraz', 'Neskôr'] : ['Stiahnuť novú verziu', 'Neskôr'],
-    defaultId: 0, cancelId: 1,
-    message: `Je dostupná nová verzia ${info.version}`,
-    detail: `Máte verziu ${current}.` + (info.notes ? `\n\nNovinky:\n${info.notes}` : '') +
-      (zipUrl ? '\n\nAplikácia sa sama stiahne, nainštaluje a znova spustí (asi 100 MB).' : '')
-  });
-  if (r.response !== 0) return;
-  if (!zipUrl) { openGh(DMG_URL(process.arch)); return; }
-  log.info('update', `aktualizujem ${app.getVersion()} → ${info.version}`);
-  installUpdate(info, zipUrl).catch((err) => {
+  pendingUpdate = { info, zipUrl };
+  sendAvail();
+}
+// the offer lives in the status bar (buttons „Aktualizovať teraz“ / „Neskôr“), no dialog
+let pendingUpdate = null, restartResolve = null;
+function sendAvail(off) {
+  const p = pendingUpdate;
+  toWin({ avail: off || !p ? null : { version: p.info.version, notes: String(p.info.notes || '').slice(0, 600), auto: !!p.zipUrl } });
+}
+function startUpdate() {
+  const p = pendingUpdate; if (!p || updating) return;
+  if (!p.zipUrl) { openGh(DMG_URL(process.arch)); return; }
+  sendAvail(true);
+  log.info('update', `aktualizujem ${app.getVersion()} → ${p.info.version}`);
+  installUpdate(p.info, p.zipUrl).catch((err) => {
     log.error('update', 'zlyhala: ' + (err.message || err));
-    updating = false; if (win) win.setProgressBar(-1); sendStatus('', -1);
+    updating = false; if (win) win.setProgressBar(-1); sendStatus('', -1); sendAvail();
     dialog.showMessageBox(win, { type: 'warning', buttons: [process.platform === 'win32' ? 'Stiahnuť inštalátor' : 'Stiahnuť DMG', 'Zrušiť'], defaultId: 0, cancelId: 1,
       message: 'Automatická aktualizácia sa nepodarila.', detail: String(err.message || err) + (process.platform === 'win32' ? '\n\nMôžete si stiahnuť inštalátor a nainštalovať ho ručne.' : '\n\nMôžete si stiahnuť DMG a nainštalovať ho ručne.') })
       .then((x) => { if (x.response === 0) openGh(DMG_URL(process.arch)); });
   });
 }
+ipcMain.handle('update-install', () => startUpdate());
+ipcMain.handle('update-restart', () => { if (restartResolve) restartResolve(); });
+ipcMain.handle('update-state', () => { sendAvail(); return true; });
 
-function sendStatus(text, pct) { if (win) win.webContents.send('menu', { status: text, update: { text, pct } }); }
+function sendStatus(text, pct) { toWin({ prog: { key: 'upd', text, pct } }); }
 
 async function installUpdate(info, zipUrl) {
   const { execFile, spawn } = require('child_process');
@@ -1493,17 +1506,19 @@ async function installUpdate(info, zipUrl) {
       `rm -rf ${q(work)}`
     ].join('\n') + '\n', { mode: 0o755 });
   }
-  win.webContents.send('menu', { status: `Verzia ${info.version} je pripravená.`, update: { text: '', pct: -1 } });
-  const rs = await dialog.showMessageBox(win, { type: 'info', buttons: ['Reštartovať teraz', 'Neskôr'], defaultId: 0, cancelId: 1, message: `Verzia ${info.version} je pripravená.`, detail: 'Môžete dopisovať logy a reštartovať, keď sa vám to hodí. Projekt sa pred reštartom uloží.' });
-  if (rs.response !== 0) { updating = false; try { fs.rmSync(work, { recursive: true, force: true }); } catch (_) {} return; }
-  // work is not blocked during the download; unsaved changes are saved only just before the restart
-  const dirty = await win.webContents.executeJavaScript('window.__isDirty && window.__isDirty()').catch(() => false);
-  if (dirty) {
+  // the new version is ready: the status bar shows „Reštartovať“; work goes on until the user presses it
+  toWin({ prog: { key: 'upd', pct: -1 }, ready: info.version, status: `Verzia ${info.version} je pripravená.` });
+  for (;;) {
+    await new Promise((res) => { restartResolve = res; });
+    restartResolve = null;
+    // unsaved changes are saved only just before the restart
+    const dirty = await win.webContents.executeJavaScript('window.__isDirty && window.__isDirty()').catch(() => false);
+    if (!dirty) break;
     const a = await dialog.showMessageBox(win, { type: 'warning', buttons: ['Uložiť a aktualizovať', 'Zrušiť'], defaultId: 0, cancelId: 1,
       message: 'Projekt má neuložené zmeny.', detail: 'Pred aktualizáciou ho uložte.' });
-    if (a.response !== 0) { updating = false; return; }
+    if (a.response !== 0) continue;
     const ok = await win.webContents.executeJavaScript('window.__saveForClose()').catch(() => false);
-    if (!ok) { updating = false; return; }
+    if (ok) break;
   }
 
   if (WIN) spawn('powershell.exe', ['-NoProfile', '-ExecutionPolicy', 'Bypass', '-WindowStyle', 'Hidden', '-File', script], { detached: true, stdio: 'ignore', windowsHide: true }).unref();
