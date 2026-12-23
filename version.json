@@ -1,8 +1,8 @@
 {
-  "version": "2.0.56",
-  "notes": "• Automatické aktualizácie: nová verzia sa po chvíli sama stiahne a appka sa reštartuje, keď dlho nepracujete (dá sa vypnúť v menu)\n• V stavovom riadku „Čo je nové“ a menšie tlačidlá",
+  "version": "2.0.57",
+  "notes": "• Hore sa kliknutím vyberie knižnica a scenár z Rundown Companion (farby knižníc, dni zo scenára); v Nastaveniach sa prepojenie dá vypnúť a logovať iba s názvom relácie a výrobným dňom / blokom",
   "zip": {
-    "x64": "https://github.com/s6f8ws6nmf-wq/Timecode-Logger/releases/download/v2.0.56/Timecode-Logger-Intel.zip",
-    "arm64": "https://github.com/s6f8ws6nmf-wq/Timecode-Logger/releases/download/v2.0.56/Timecode-Logger-AppleSilicon.zip"
+    "x64": "https://github.com/s6f8ws6nmf-wq/Timecode-Logger/releases/download/v2.0.57/Timecode-Logger-Intel.zip",
+    "arm64": "https://github.com/s6f8ws6nmf-wq/Timecode-Logger/releases/download/v2.0.57/Timecode-Logger-AppleSilicon.zip"
   }
 }
