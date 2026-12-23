@@ -1,8 +1,8 @@
 {
-  "version": "2.0.63",
-  "notes": "• Pri názve je tlačidlo „Nový log“ (knižnica › scenáre alebo bez scenára)",
+  "version": "2.0.64",
+  "notes": "• Hore vľavo je prepínač knižnice s logom (ako v Rundown Companion) a tlačidlá ‹ › na prechod medzi scenármi; po výbere knižnice sa otvorí výber scenára / bez scenára",
   "zip": {
-    "x64": "https://github.com/s6f8ws6nmf-wq/Timecode-Logger/releases/download/v2.0.63/Timecode-Logger-Intel.zip",
-    "arm64": "https://github.com/s6f8ws6nmf-wq/Timecode-Logger/releases/download/v2.0.63/Timecode-Logger-AppleSilicon.zip"
+    "x64": "https://github.com/s6f8ws6nmf-wq/Timecode-Logger/releases/download/v2.0.64/Timecode-Logger-Intel.zip",
+    "arm64": "https://github.com/s6f8ws6nmf-wq/Timecode-Logger/releases/download/v2.0.64/Timecode-Logger-AppleSilicon.zip"
   }
 }
