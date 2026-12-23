@@ -823,6 +823,7 @@
     if (names.length) parts.push(el('div', { class: 'rp-line' }, el('span', { class: 'rp-cap' }, 'Knižnica'),
       el('div', { class: 'rd-chips' }, names.map((n) => chip(n, n === cl, () => { LS.set('rdPickLib', n); pickDraw(); }, items.filter((it) => it.lib === n).length, col[n])))));
     const list = el('div', { class: 'rd-list rp-list' });
+    list.append(el('button', { class: 'rd-row rp-card rp-none', onclick: () => { pickClose(); newSequence(); } }, el('div', { class: 'rp-l1' }, el('b', { class: 'rp-title' }, 'Bez scenára – iba log')), el('div', { class: 'rp-l2', style: 'padding-left:0' }, 'Zadáte len názov relácie a výrobný deň / blok')));
     const t = pickQ.toLowerCase().trim();
     const shown = items.filter((it) => (!cl || it.lib === cl) && (!t || (it.show + ' ' + it.title + ' ' + it.ep).toLowerCase().includes(t)));
     for (const it of shown) {
@@ -841,7 +842,6 @@
     if (!shown.length) list.append(el('div', { class: 'rd-empty' }, items.length ? 'Nič nezodpovedá výberu.' : 'V priečinku zatiaľ nie sú žiadne scenáre. Priečinok zmeníte v Nastaveniach › Scenáre.'));
     const search = el('input', { class: 'rd-search', placeholder: 'Hľadať scenár…', value: pickQ, oninput: (e) => { pickQ = e.target.value; const pos = e.target.selectionStart; pickDraw().then(() => { const i = pickEl.querySelector('.rd-search'); if (i) { i.focus(); i.setSelectionRange(pos, pos); } }); } });
     parts.push(search, list, el('div', { class: 'rp-foot' },
-      el('button', { class: 'small', title: 'Nový log bez scenára (klasická relácia)', onclick: () => { pickClose(); newSequence(); } }, 'Bez scenára…'),
       el('button', { class: 'small', title: 'Všetky scenáre vrátane archívu', onclick: () => { pickClose(); browse(); } }, 'Archív…')));
     pickEl.replaceChildren(...parts.filter(Boolean));
   }
