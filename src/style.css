@@ -1100,3 +1100,9 @@ body.compact .tc-label{width:0;min-width:100%;overflow:hidden;white-space:nowrap
 .rdpick .rp-pill b{font-size:16px;font-weight:750;letter-spacing:.02em;flex:1;text-align:left;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 .rdpick .rp-pill em{font-style:normal;font-size:18px;color:var(--text)}
 .libmenu{z-index:200}
+
+.epnav{background:transparent!important;border:0!important;box-shadow:none!important;color:var(--muted);width:26px;height:34px;padding:0;display:inline-flex;align-items:center;justify-content:center;font-size:inherit}
+.epnav:hover:not(:disabled){color:var(--text)}
+.epnav:disabled{opacity:.35}
+#titleBtn.ttl{background:transparent!important;border-color:transparent!important;box-shadow:none!important}
+#titleBtn.ttl:hover{background:transparent!important;border-color:transparent!important}

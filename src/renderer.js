@@ -726,7 +726,6 @@ $('btnSettings').addEventListener('click', () => openSettings());
 
 // ---------- header: library name, sequence and day pickers ----------
 function renderLibUi() {
-  setTimeout(() => window.rdHeader && window.rdHeader(), 0);
   { // title like in the iPhone app: sequence over the day
     const q0 = lib && curSeq(), d0 = q0 && q0.days.find((x) => x.id === curDayId);
     $('ttlSeq').textContent = q0 ? q0.name : '';
