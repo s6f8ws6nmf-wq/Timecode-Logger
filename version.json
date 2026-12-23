@@ -1,8 +1,8 @@
 {
-  "version": "2.0.62",
-  "notes": "• Nový log: hneď v zozname je možnosť „Bez scenára – iba log“",
+  "version": "2.0.63",
+  "notes": "• Pri názve je tlačidlo „Nový log“ (knižnica › scenáre alebo bez scenára)",
   "zip": {
-    "x64": "https://github.com/s6f8ws6nmf-wq/Timecode-Logger/releases/download/v2.0.62/Timecode-Logger-Intel.zip",
-    "arm64": "https://github.com/s6f8ws6nmf-wq/Timecode-Logger/releases/download/v2.0.62/Timecode-Logger-AppleSilicon.zip"
+    "x64": "https://github.com/s6f8ws6nmf-wq/Timecode-Logger/releases/download/v2.0.63/Timecode-Logger-Intel.zip",
+    "arm64": "https://github.com/s6f8ws6nmf-wq/Timecode-Logger/releases/download/v2.0.63/Timecode-Logger-AppleSilicon.zip"
   }
 }
