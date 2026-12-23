@@ -448,7 +448,7 @@
       const empty = cur && cur.days.every((d) => !(d.entries || []).length) && !cur.rundown;
       let attach = false;
       if (cur && !empty && given && given.attach) attach = true;       // offered automatically for this sequence
-      else if (cur && !empty) {                     // a sequence is open: add the scenario to it, or a new sequence?
+      else if (cur && !empty && !(given && given.fresh)) {                     // a sequence is open: add the scenario to it, or a new sequence?
         const a = await window.api.confirm({ message: `Natiahnuť scenár „${doc.title || name}“`,
           detail: `Otvorená je sekvencia „${cur.name}“. Pripojiť scenár k nej (dni sa spárujú podľa názvu, zápisy ostanú), alebo vytvoriť novú sekvenciu?`,
           buttons: ['Pripojiť k otvorenej', 'Nová sekvencia', 'Zrušiť'] });
@@ -800,12 +800,72 @@
     const d = curDay(); d.scene = ''; renderBar(); render(); status(`Scéna „${b.title}“ odstránená.`);
   }
 
+  // ---------- picker in the title: Rundown Companion libraries → scenarios (replaces library / sequence / day) ----------
+  // Switch it off in Settings › Scenáre to log without a scenario (the classic library / sequence / day menu is used then).
+  window.rdLinkOn = () => LS.get('rdLinkOff', '') !== '1';
+  let pickEl = null, pickQ = '';
+  const pickClose = () => { if (pickEl) pickEl.classList.add('hidden'); };
+  async function pickDraw() {
+    if (!pickEl || !lib) return;
+    if (!lib.rundownDir) lib.rundownDir = await window.api.rundownDefaultDir();
+    let res = { items: [], libs: [] };
+    try { res = await window.api.listRundowns({ dir: lib.rundownDir }); } catch (_) {}
+    const q = curSeq();
+    const linked = new Map(); for (const x of lib.sequences) if (x.rundown) linked.set(x.rundown.id, x);
+    const items = res.items.filter((it) => !it.archived && (!it.kind || it.kind === 'scen'));
+    const names = [...new Set(items.map((it) => it.lib))].sort((a, b) => a.localeCompare(b, 'sk'));
+    let cl = LS.get('rdPickLib', '');
+    if (!names.includes(cl)) cl = names.includes(lib.name) ? lib.name : (q && q.rundown && q.rundown.show && names.includes(q.rundown.show) ? q.rundown.show : (names[0] || ''));
+    const chip = (t, on, fn, n) => el('button', { class: 'rd-chip' + (on ? ' on' : ''), onclick: fn }, t, n != null ? el('small', {}, String(n)) : null);
+    const goDay = (d) => { pickClose(); switchDay(q.id, d.id); };
+    const parts = [];
+    if (q) parts.push(el('div', { class: 'rp-line' }, el('span', { class: 'rp-cap' }, 'Deň'),
+      el('div', { class: 'rd-chips' }, q.days.map((d) => chip(d.label + (d.date ? ' · ' + fmtDate(d.date) : ''), d.id === curDayId, () => goDay(d))),
+        q.rundown ? null : chip('＋', false, () => { pickClose(); newDay(); }))));
+    if (names.length) parts.push(el('div', { class: 'rp-line' }, el('span', { class: 'rp-cap' }, 'Knižnica'),
+      el('div', { class: 'rd-chips' }, names.map((n) => chip(n, n === cl, () => { LS.set('rdPickLib', n); pickDraw(); }, items.filter((it) => it.lib === n).length)))));
+    const list = el('div', { class: 'rd-list rp-list' });
+    const t = pickQ.toLowerCase().trim();
+    const shown = items.filter((it) => (!cl || it.lib === cl) && (!t || (it.show + ' ' + it.title + ' ' + it.ep).toLowerCase().includes(t)));
+    for (const it of shown) {
+      const ex = linked.get(it.id), cur = ex && q && ex.id === q.id;
+      list.append(el('button', { class: 'rd-row' + (ex ? ' linked' : '') + (cur ? ' cur' : ''), onclick: () => pickScenario(it, ex) },
+        el('div', { class: 'rd-t' }, [it.ep, it.title].filter(Boolean).join('  ')),
+        el('div', { class: 'rd-s' }, [it.days.length ? `${it.days.length} ${it.days.length === 1 ? 'deň' : it.days.length < 5 ? 'dni' : 'dní'}` : '', `${it.scenes} scén`, it.logs ? '●' : ''].filter(Boolean).join(' · '))));
+    }
+    if (!shown.length) list.append(el('div', { class: 'rd-empty' }, items.length ? 'Nič nezodpovedá výberu.' : 'V priečinku zatiaľ nie sú žiadne scenáre. Priečinok zmeníte v Nastaveniach › Scenáre.'));
+    const search = el('input', { class: 'rd-search', placeholder: 'Hľadať scenár…', value: pickQ, oninput: (e) => { pickQ = e.target.value; const pos = e.target.selectionStart; pickDraw().then(() => { const i = pickEl.querySelector('.rd-search'); if (i) { i.focus(); i.setSelectionRange(pos, pos); } }); } });
+    parts.push(search, list, el('div', { class: 'rp-foot' },
+      el('button', { class: 'small', title: 'Nový log bez scenára (klasická relácia)', onclick: () => { pickClose(); newSequence(); } }, 'Bez scenára…'),
+      el('button', { class: 'small', title: 'Všetky scenáre vrátane archívu', onclick: () => { pickClose(); browse(); } }, 'Archív…')));
+    pickEl.replaceChildren(...parts.filter(Boolean));
+  }
+  async function pickScenario(it, ex) {
+    pickClose();
+    if (ex) { const today = todayIso(); const d = ex.days.find((x) => x.date === today) || ex.days[ex.days.length - 1]; switchDay(ex.id, d.id); return; }
+    const r = await window.api.readRundown(it.path);
+    if (r && r.ok) { await openRundown({ ...r, fresh: true }); if (lib.rundownAuto) watch(true); }
+    else status('Scenár sa nedá otvoriť: ' + ((r && r.error) || ''));
+  }
+  window.rdPickerToggle = () => {
+    if (!lib) { showWelcome(); return; }
+    if (!pickEl) {
+      pickEl = el('div', { id: 'rdPick', class: 'projpop rdpick hidden' });
+      document.querySelector('.project').appendChild(pickEl);
+      document.addEventListener('click', (e) => { if (!e.target.closest('#rdPick, #titleBtn')) pickClose(); });
+      document.addEventListener('keydown', (e) => { if (e.key === 'Escape') pickClose(); });
+    }
+    const open = pickEl.classList.contains('hidden');
+    pickEl.classList.toggle('hidden', !open);
+    if (open) { pickQ = ''; pickDraw(); }
+  };
+
   // ---------- automatic scenario suggestion ----------
   // A sequence without a scenario: look in the Rundown Companion library for a scenario of the same name and offer it (one small
   // toast, never a dialog). "✕" remembers the refusal for that sequence.
   let sugSeq = '';
   async function suggestScenario() {
-    if (!lib) return;
+    if (!lib || !window.rdLinkOn()) return;
     const q = curSeq();
     if (!q || q.rundown || q.id === sugSeq) return;
     sugSeq = q.id;

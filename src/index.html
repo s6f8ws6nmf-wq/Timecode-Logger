@@ -10,13 +10,13 @@
 <body>
 <header class="top">
   <div class="project">
-    <button id="titleBtn" class="ttl" title="Knižnica, sekvencia a výrobný deň"><span class="ttl-t"><small id="ttlSeq"></small><b id="ttlDay">—</b></span><span class="ttl-chev" data-i="chevron"></span></button>
+    <button id="titleBtn" class="ttl" title="Relácia a výrobný deň / blok"><span class="ttl-t"><small id="ttlSeq"></small><b id="ttlDay">—</b></span><span class="ttl-chev" data-i="chevron"></span></button>
     <span id="dirtyMark" class="dirty" title="Ukladá sa…">●</span>
     <div id="projPop" class="projpop hidden">
-      <button id="libBtn" class="libbtn" title="Knižnica – kliknutím premenujete"><span class="libicon" data-i="library"></span><span id="libName">—</span></button>
-      <label class="fld fld-seq"><span>Sekvencia</span><select id="seqSel"></select></label>
-      <label class="fld fld-day"><span>Výrobný deň</span><select id="daySel"></select></label>
-      <button id="btnRename" class="small" title="Premenovať knižnicu, sekvenciu, deň · zmeniť dátum · vymazať" data-i="pencil"></button>
+      <label class="fld fld-show"><span>Názov relácie</span><input id="inShow" type="text" placeholder="napr. NA NOŽE – Penzión Carlos" autocomplete="off"></label>
+      <label class="fld fld-dayname"><span>Výrobný deň / blok</span><input id="inDay" type="text" placeholder="napr. DEŇ 3 alebo BLOK A" autocomplete="off"></label>
+      <label class="fld fld-seq" title="Prepnúť na inú reláciu"><select id="seqSel"></select></label>
+      <label class="fld fld-day" title="Prepnúť na iný deň / blok"><select id="daySel"></select></label>
     </div>
   </div>
   <div class="toolbar">
@@ -325,6 +325,8 @@
         <p class="hint">Scenár sa dá <b>importovať</b> do sekvencie (Súbor › Natiahnuť scenár, dvojklik na súbor .rundown, Otvoriť… alebo pretiahnutím do okna),
         alebo môžete <b>prepojiť celú knižnicu</b> s priečinkom scenárov – logy, NAKRÚTENÉ a zmeny scén sa potom zapisujú do scenárov priebežne
         a úpravy z Rundown Companion sa hneď načítajú. Scenáre v priečinku nájdete v prehliadači.</p>
+        <label class="set-check"><input id="setRdLink" type="checkbox" checked><span>Prepojenie s Rundown Companion</span></label>
+        <p class="hint">Zapnuté: kliknutím na názov hore vyberiete knižnicu a scenár z Rundown Companion, dni sa berú zo scenára. Vypnuté: logujete bez scenára a použije sa klasická ponuka knižnica / sekvencia / deň.</p>
         <div class="set-row"><button id="setRdBrowse" class="small" data-i="folder">Prehliadač projektov… (⇧⌘B)</button></div>
       </section>
       <section class="set-page" data-page="cloud">

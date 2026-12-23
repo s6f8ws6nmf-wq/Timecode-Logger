@@ -718,27 +718,47 @@ $('btnSettings').addEventListener('click', () => openSettings());
 
 // ---------- header: library name, sequence and day pickers ----------
 function renderLibUi() {
-  $('libName').textContent = lib ? lib.name : '—';
   { // title like in the iPhone app: sequence over the day
     const q0 = lib && curSeq(), d0 = q0 && q0.days.find((x) => x.id === curDayId);
     $('ttlSeq').textContent = q0 ? q0.name : '';
     $('ttlDay').textContent = d0 ? d0.label + (d0.date ? ' · ' + fmtDate(d0.date) : '') : (lib ? lib.name : '—');
   }
+  { // without Rundown Companion only the show name and the production day / block are typed
+    const q1 = lib && curSeq(), d1 = q1 && q1.days.find((x) => x.id === curDayId);
+    const a = $('inShow'), b = $('inDay');
+    if (document.activeElement !== a) a.value = q1 ? q1.name : '';
+    if (document.activeElement !== b) b.value = d1 ? d1.label : '';
+  }
   const ss = $('seqSel'), ds = $('daySel');
   ss.innerHTML = ''; ds.innerHTML = '';
   if (!lib) return;
   for (const q of lib.sequences) ss.add(new Option(q.name, q.id, false, q.id === curSeqId));
-  ss.add(new Option('＋ Nová sekvencia…', '__new'));
+  ss.add(new Option('＋ Nová relácia…', '__new'));
   const q = curSeq();
   for (const d of (q ? q.days : [])) ds.add(new Option(`${d.label}${d.date ? ' · ' + fmtDate(d.date) : ''}`, d.id, false, d.id === curDayId));
-  ds.add(new Option('＋ Nový výrobný deň…', '__new'));
+  ds.add(new Option('＋ Nový deň / blok…', '__new'));
   ds.add(new Option('⤓ Importovať TXT do tohto dňa…', '__import'));
 }
 // popover with library / sequence / day (opened by the title)
 function projPop(open) { $('projPop').classList.toggle('hidden', !open); }
-$('titleBtn').addEventListener('click', (e) => { e.stopPropagation(); projPop($('projPop').classList.contains('hidden')); });
+$('titleBtn').addEventListener('click', (e) => {
+  e.stopPropagation();
+  if (window.rdLinkOn && window.rdLinkOn() && window.rdPickerToggle) { projPop(false); window.rdPickerToggle(); return; }     // linked with Rundown Companion: pick a scenario
+  projPop($('projPop').classList.contains('hidden'));
+});
 document.addEventListener('click', (e) => { if (!e.target.closest('#projPop, #titleBtn')) projPop(false); });
 document.addEventListener('keydown', (e) => { if (e.key === 'Escape') projPop(false); });
+function commitNames() {
+  const q = curSeq(), d = curDay(); if (!q || !d) return;
+  const s = $('inShow').value.trim(), l = $('inDay').value.trim();
+  if (s && s !== q.name) q.name = s;
+  if (l && l !== d.label) d.label = l;
+  renderLibUi(); setDirty(true);
+}
+for (const id of ['inShow', 'inDay']) {
+  $(id).addEventListener('change', commitNames);
+  $(id).addEventListener('keydown', (e) => { if (e.key === 'Enter') { commitNames(); projPop(false); } });
+}
 $('seqSel').addEventListener('change', (e) => {
   const v = e.target.value;
   if (v === '__new') { renderLibUi(); newSequence(); return; }
@@ -783,15 +803,17 @@ function askForm(title, fields, okText, extra) {
 function formOpen() { return !$('formModal').classList.contains('hidden'); }
 
 async function newSequence(name, by, date) {
+  let firstDay = '';
   if (!lib) { showWelcome(); return null; }
   if (name === undefined) {
-    const r = await askForm('Nová sekvencia (výroba)', [{ key: 'name', label: 'Názov sekvencie', placeholder: 'napr. HOTEL SK – Epizóda 3' }, { key: 'date', label: 'Dátum prvého dňa', type: 'date', value: todayIso() }], 'Vytvoriť');
+    const r = await askForm('Nová relácia', [{ key: 'name', label: 'Názov relácie', placeholder: 'napr. HOTEL SK – Epizóda 3' }, { key: 'day', label: 'Výrobný deň / blok', value: 'DEŇ 0' }], 'Vytvoriť');
     if (!r || !r.name) return null;
-    name = r.name; date = r.date;
+    name = r.name; date = todayIso(); firstDay = r.day;
   }
   stashDay();
   const q = newSeqObj(name);
   if (date) q.days[0].date = date;
+  if (firstDay) q.days[0].label = firstDay;
   lib.sequences.push(q);
   loadDayIntoView(q.id, q.days[0].id); setDirty(true);
   status(`${by ? '📱 ' + by + ': ' : ''}Nová sekvencia: ${q.name} › ${q.days[0].label}`);
@@ -802,9 +824,9 @@ async function newDay(seqId, label, date, by) {
   const q = lib.sequences.find((x) => x.id === (seqId || curSeqId));
   if (!q) return null;
   if (seqId === undefined) {
-    const r = await askForm(`Nový výrobný deň – ${q.name}`, [{ key: 'label', label: 'Názov dňa', value: nextDayLabel(q) }, { key: 'date', label: 'Dátum', type: 'date', value: todayIso() }], 'Vytvoriť');
+    const r = await askForm(`Nový výrobný deň – ${q.name}`, [{ key: 'label', label: 'Výrobný deň / blok', value: nextDayLabel(q) }], 'Vytvoriť');
     if (!r) return null;
-    label = r.label; date = r.date;
+    label = r.label; date = todayIso();
   }
   stashDay();
   const d = newDayObj(q, label, date);
@@ -817,10 +839,8 @@ async function editNames() {
   if (!lib) { showWelcome(); return; }
   const q = curSeq(), d = curDay();
   const r = await askForm('Premenovať', [
-    { key: 'lib', label: 'Knižnica', value: lib.name },
-    { key: 'seq', label: 'Sekvencia', value: q ? q.name : '' },
-    { key: 'day', label: 'Výrobný deň', value: d ? d.label : '' },
-    { key: 'date', label: 'Dátum dňa', type: 'date', value: d ? d.date : '' }
+    { key: 'seq', label: 'Názov relácie', value: q ? q.name : '' },
+    { key: 'day', label: 'Výrobný deň / blok', value: d ? d.label : '' }
   ], 'Uložiť', q && q.days.length > 1 ? { text: 'Vymazať tento deň' } : (lib.sequences.length > 1 ? { text: 'Vymazať túto sekvenciu' } : null));
   if (r === 'extra') {
     const delDay = q.days.length > 1;
@@ -832,14 +852,10 @@ async function editNames() {
     return;
   }
   if (!r) return;
-  if (r.lib) lib.name = r.lib;
   if (q && r.seq) q.name = r.seq;
   if (d && r.day) d.label = r.day;
-  if (d && r.date) d.date = r.date;
-  renderLibUi(); setDirty(true); status('Premenované: ' + libPath());
+  renderLibUi(); setDirty(true); status('Premenované.');
 }
-$('libBtn').addEventListener('click', editNames);
-$('btnRename').addEventListener('click', editNames);
 
 async function createLibrary() {
   const r = await askForm('Nová knižnica', [
@@ -1015,6 +1031,7 @@ document.querySelectorAll('.slate-mode').forEach((b) => b.addEventListener('clic
 let curTheme = (window.api && window.api.theme) || 'auto';   // auto / light / dark (nativeTheme in main.js, CSS follows prefers-color-scheme)
 async function openSettings(tab, only) {
   setDraft = labels.slice(); setRenderLabels();
+  $('setRdLink').checked = !(window.rdLinkOn && !window.rdLinkOn());
   $('setLang').value = (window.I18N && I18N.lang) || 'sk';
   $('setTheme').value = curTheme;
   $('setCompact').checked = document.body.classList.contains('compact');
@@ -1063,6 +1080,7 @@ const setGo = (fn) => () => { closeSettings(); setTimeout(fn, 50); };
 $('setLtcOpen').addEventListener('click', setGo(() => $('btnLtc').click()));
 $('setTcSet').addEventListener('click', setGo(() => $('btnSetTc').click()));
 $('setRdBrowse').addEventListener('click', setGo(() => window.rdBrowse && window.rdBrowse()));
+$('setRdLink').addEventListener('change', (e) => { try { localStorage.setItem('rdLinkOff', e.target.checked ? '' : '1'); } catch (_) {} renderLibUi(); status(e.target.checked ? 'Prepojenie s Rundown Companion zapnuté.' : 'Prepojenie s Rundown Companion vypnuté – logujete bez scenára.'); });
 
 $('setGhSave').addEventListener('click', async () => { const r = await window.api.ghTokenSet($('setGhTok').value); $('setGhTok').value = ''; $('setGhTok').placeholder = r.custom ? '•••••••• (vlastný token uložený)' : 'github_pat_… (nepovinné)'; status(r.custom ? 'Token aktualizácií uložený.' : 'Použije sa zabudovaný token.'); });
 // ---- Nextcloud: prihlásenie a synchronizácia (Nastavenia › Nextcloud) ----

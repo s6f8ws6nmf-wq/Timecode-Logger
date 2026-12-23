@@ -1011,3 +1011,34 @@ body.compact .tc-label{width:0;min-width:100%;overflow:hidden;white-space:nowrap
 .st-in{color:var(--muted,#8a8a8e);white-space:nowrap;overflow:hidden;text-overflow:ellipsis;min-width:0}
 .news-box{width:min(520px,92vw);max-height:76vh;display:flex;flex-direction:column;gap:8px}#newsBody{overflow:auto}#newsBody h4{margin:10px 0 2px}#newsBody p{margin:3px 0}.news-foot{display:flex;justify-content:flex-end}
 .st-btn.primary{background:#2cc4b9;border-color:#2cc4b9;color:#06322f;font-weight:700}
+
+/* Výber scenára v názve (prepojenie s Rundown Companion) */
+.projpop.rdpick{display:flex;flex-direction:column;align-items:stretch;flex-wrap:nowrap;gap:6px;width:min(560px,calc(100vw - 24px));max-height:72vh;overflow:auto}
+.projpop.rdpick.hidden{display:none}
+.rdpick .rp-cap{font-size:11px;color:var(--muted);text-transform:uppercase;letter-spacing:.05em;margin-top:2px}
+.rdpick .rd-chips{margin:0}
+.rdpick .rp-list{max-height:38vh;min-height:60px}
+.rdpick .rd-row.cur{border-color:#2cc4b9;box-shadow:inset 0 0 0 1px #2cc4b9}
+.rdpick .rp-foot{display:flex;gap:8px;justify-content:space-between;margin-top:2px}
+
+.projpop .fld input{min-width:210px}
+
+/* kompaktnejšie: výber scenára a ručné zadanie relácie / dňa */
+.projpop{gap:6px 8px;padding:8px 10px;width:min(460px,calc(100vw - 24px));align-items:stretch}
+.projpop .fld-show,.projpop .fld-dayname{flex:1 1 200px}
+.projpop .fld-show input,.projpop .fld-dayname input{min-width:0;width:100%;padding:5px 8px;font-size:14px}
+.projpop .fld-seq,.projpop .fld-day{flex:1 1 200px}
+.projpop .fld select{min-width:0;width:100%;max-width:none;font-size:12px;padding:3px 6px}
+.projpop .fld span{font-size:9px}
+.projpop.rdpick{width:min(440px,calc(100vw - 24px));gap:5px;padding:8px 10px;max-height:66vh}
+.rdpick .rp-line{display:flex;align-items:flex-start;gap:8px}
+.rdpick .rp-cap{flex:none;width:52px;padding-top:4px;margin:0;font-size:10px}
+.rdpick .rd-chips{gap:4px;flex:1}
+.rdpick .rd-chip{padding:2px 8px;font-size:11.5px}
+.rdpick .rd-search{padding:4px 9px;font-size:13px}
+.rdpick .rp-list{gap:3px;max-height:30vh;min-height:0}
+.rdpick .rd-row{flex-direction:row;align-items:baseline;justify-content:space-between;gap:10px;padding:4px 10px;border-radius:7px}
+.rdpick .rd-row .rd-t{font-size:13px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;min-width:0}
+.rdpick .rd-row .rd-s{font-size:11px;white-space:nowrap;flex:none}
+.rdpick .rp-foot{margin-top:0}
+.rdpick .rp-foot .small{padding:2px 9px;font-size:11.5px}
