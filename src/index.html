@@ -10,12 +10,13 @@
 <body>
 <header class="top">
   <div class="project">
+    <button id="epPrev" class="epnav" title="Späť" disabled>‹</button>
+    <button id="epNext" class="epnav" title="Dopredu" disabled>›</button>
     <button id="libSw" class="libsw hidden" title="Knižnica Rundown Companion"></button>
-    <button id="epPrev" class="epnav hidden" title="Predchádzajúci scenár">‹</button>
     <button id="titleBtn" class="ttl" title="Relácia a výrobný deň / blok"><span class="ttl-t"><small id="ttlSeq"></small><b id="ttlDay">—</b></span><span class="ttl-chev" data-i="chevron"></span></button>
-    <button id="epNext" class="epnav hidden" title="Nasledujúci scenár">›</button>
     <span id="dirtyMark" class="dirty" title="Ukladá sa…">●</span>
     <div id="projPop" class="projpop hidden">
+      <button id="btnNewLog2" class="small fld-new" type="button">＋ Nový log</button>
       <label class="fld fld-show"><span>Názov relácie</span><input id="inShow" type="text" placeholder="napr. NA NOŽE – Penzión Carlos" autocomplete="off"></label>
       <label class="fld fld-dayname"><span>Výrobný deň / blok</span><input id="inDay" type="text" placeholder="napr. DEŇ 3 alebo BLOK A" autocomplete="off"></label>
       <label class="fld fld-seq" title="Prepnúť na inú reláciu"><select id="seqSel"></select></label>

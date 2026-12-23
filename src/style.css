@@ -1089,3 +1089,14 @@ body.compact .tc-label{width:0;min-width:100%;overflow:hidden;white-space:nowrap
 .libmenu button:hover,.libmenu button.on{background:var(--panel2)}
 .libmenu img{width:18px;height:18px;object-fit:contain}
 .libmenu small{margin-left:auto;color:var(--muted)}
+.projpop.rc .fld-new{display:none}
+.projpop .fld-new{flex:1 1 100%}
+
+.rdpick .rp-libbar{display:flex;align-items:center;gap:12px}
+.rdpick .rp-libic{color:var(--muted);display:inline-flex}.rdpick .rp-libic svg{width:22px;height:22px}
+.rdpick .rp-pill{display:inline-flex;align-items:center;gap:10px;height:42px;padding:0 16px 0 6px;border-radius:14px;border:1px solid var(--line);background:var(--panel2);color:var(--text);flex:1;max-width:100%}
+.rdpick .rp-pill img{height:30px;max-width:64px;object-fit:cover;border-radius:5px}
+.rdpick .rp-pill i{width:12px;height:12px;border-radius:50%;margin-left:8px;flex:none}
+.rdpick .rp-pill b{font-size:16px;font-weight:750;letter-spacing:.02em;flex:1;text-align:left;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.rdpick .rp-pill em{font-style:normal;font-size:18px;color:var(--text)}
+.libmenu{z-index:200}

@@ -821,10 +821,22 @@
     const chip = (t, on, fn, n, color) => el('button', { class: 'rd-chip' + (on ? ' on' : ''), onclick: fn }, color ? el('i', { style: 'background:' + color }) : null, t, n != null ? el('small', {}, String(n)) : null);
     const goDay = (d) => { pickClose(); switchDay(q.id, d.id); };
     const parts = [el('div', { class: 'rp-h' }, 'Nový log – knižnica a scenár')];
-    if (names.length) parts.push(el('div', { class: 'rp-line' }, el('span', { class: 'rp-cap' }, 'Knižnica'),
-      el('div', { class: 'rd-chips' }, names.map((n) => chip(n, n === cl, () => { LS.set('rdPickLib', n); pickDraw(); }, items.filter((it) => it.lib === n).length, col[n])))));
+    const meta = Object.fromEntries((res.libs || []).map((l) => [l.name, l]));
+    if (names.length) {
+      const m = meta[cl] || {};
+      const lic = el('span', { class: 'rp-libic' }); lic.innerHTML = window.ico ? window.ico('library') : '';
+      const pill = el('button', { class: 'rp-pill', onclick: (e) => {
+        e.stopPropagation();
+        document.querySelectorAll('#libMenu').forEach((x) => x.remove());
+        const menu = el('div', { id: 'libMenu', class: 'libmenu' }, names.map((n) => el('button', { class: n === cl ? 'on' : '', onclick: () => { menu.remove(); LS.set('rdPickLib', n); pickDraw(); } },
+          meta[n] && meta[n].logo ? el('img', { src: meta[n].logo, alt: '' }) : el('i', { style: 'background:' + ((meta[n] && meta[n].color) || '#8b8cf8') }), n, el('small', {}, String(items.filter((it) => it.lib === n).length)))));
+        const r = pill.getBoundingClientRect(); menu.style.left = r.left + 'px'; menu.style.top = (r.bottom + 4) + 'px'; document.body.append(menu);
+        setTimeout(() => document.addEventListener('click', () => menu.remove(), { once: true }), 0);
+      } }, m.logo ? el('img', { src: m.logo, alt: '' }) : el('i', { style: 'background:' + (m.color || '#8b8cf8') }), el('b', {}, cl), el('em', {}, '↓'));
+      parts.push(el('div', { class: 'rp-libbar' }, lic, pill));
+    }
     const list = el('div', { class: 'rd-list rp-list' });
-    list.append(el('button', { class: 'rd-row rp-card rp-none', onclick: () => { pickClose(); newSequence(); } }, el('div', { class: 'rp-l1' }, el('b', { class: 'rp-title' }, 'Bez scenára – iba log')), el('div', { class: 'rp-l2', style: 'padding-left:0' }, 'Zadáte len názov relácie a výrobný deň / blok')));
+    list.append(el('button', { class: 'rd-row rp-card rp-none', onclick: () => { pickClose(); newSequence(); } }, el('div', { class: 'rp-l1' }, el('b', { class: 'rp-title' }, '＋ Nový log – bez scenára')), el('div', { class: 'rp-l2', style: 'padding-left:0' }, 'Zadáte názov relácie a počet dní / blokov')));
     const t = pickQ.toLowerCase().trim();
     const shown = items.filter((it) => (!cl || it.lib === cl) && (!t || (it.show + ' ' + it.title + ' ' + it.ep).toLowerCase().includes(t)));
     for (const it of shown) {
@@ -879,10 +891,10 @@
   const epKey = (it) => (it.ep || '~') + ' ' + it.title;
   const scenOf = (res, name) => res.items.filter((it) => !it.archived && (!it.kind || it.kind === 'scen') && it.lib === name).sort((a, b) => epKey(a).localeCompare(epKey(b), 'sk', { numeric: true }));
   window.rdHeader = async () => {
-    const sw = $('libSw'), pv = $('epPrev'), nx = $('epNext');
+    const sw = $('libSw');
     if (!sw) return;
     const on = window.rdLinkOn() && lib;
-    for (const x of [sw, pv, nx]) x.classList.toggle('hidden', !on);
+    sw.classList.toggle('hidden', !on);
     if (!on) return;
     const res = await hdrList(); if (!res) return;
     const q = curSeq(), meta = Object.fromEntries((res.libs || []).map((l) => [l.name, l]));
@@ -891,20 +903,8 @@
     const m = meta[cur] || {};
     sw.replaceChildren(m.logo ? el('img', { src: m.logo, alt: '' }) : el('i', { style: 'background:' + (m.color || '#8b8cf8') }), el('span', {}, cur || 'Knižnica'), el('em', {}, '▾'));
     sw.dataset.lib = cur;
-    const list = scenOf(res, cur), i = me ? list.findIndex((it) => it.id === me.id) : -1;
-    pv.disabled = !(list.length && i !== 0); nx.disabled = !(list.length && i !== list.length - 1);
-    pv.dataset.id = i > 0 ? list[i - 1].id : (i < 0 && list.length ? list[0].id : '');
-    nx.dataset.id = i >= 0 && i < list.length - 1 ? list[i + 1].id : '';
-    pv.dataset.lib = nx.dataset.lib = cur;
   };
-  async function epGo(btn) {
-    const res = await hdrList(), it = res && res.items.find((x) => x.id === btn.dataset.id); if (!it) return;
-    const ex = lib.sequences.find((s) => s.rundown && s.rundown.id === it.id);
-    pickScenario(it, ex);
-  }
   document.addEventListener('DOMContentLoaded', () => {
-    $('epPrev').addEventListener('click', () => epGo($('epPrev')));
-    $('epNext').addEventListener('click', () => epGo($('epNext')));
     $('libSw').addEventListener('click', async (e) => {
       e.stopPropagation();
       const res = await hdrList(); if (!res) return;

@@ -604,8 +604,16 @@ function importOldProject(d) {
   q.days.push(day);
   return { q, day };
 }
+const navHist = []; let navIdx = -1, navBusy = false;
+function navUpdate() { const b = $('epPrev'), f = $('epNext'); if (b) b.disabled = navIdx <= 0; if (f) f.disabled = navIdx >= navHist.length - 1; }
+function navGo(step) {
+  const t = navHist[navIdx + step]; if (!t) return;
+  const q = lib && lib.sequences.find((x) => x.id === t.s); if (!q || !q.days.find((d) => d.id === t.d)) { navHist.splice(navIdx + step, 1); if (step < 0) navIdx--; navUpdate(); return; }
+  navIdx += step; navBusy = true; try { switchDay(t.s, t.d); } finally { navBusy = false; } navUpdate();
+}
 function loadDayIntoView(seqId, dayId) {
-  curSeqId = seqId; curDayId = dayId;
+  if (!navBusy && (!navHist[navIdx] || navHist[navIdx].s !== seqId || navHist[navIdx].d !== dayId)) { navHist.length = navIdx + 1; navHist.push({ s: seqId, d: dayId }); if (navHist.length > 60) navHist.shift(); navIdx = navHist.length - 1; }
+  curSeqId = seqId; curDayId = dayId; setTimeout(navUpdate, 0);
   const d = curDay() || {};
   entries = mapEntries(d.entries);
   transcript = mapTranscript(d.transcript);
@@ -752,6 +760,9 @@ $('titleBtn').addEventListener('click', (e) => {
 });
 document.addEventListener('click', (e) => { if (!e.target.closest('#projPop, #titleBtn')) projPop(false); });
 document.addEventListener('keydown', (e) => { if (e.key === 'Escape') projPop(false); });
+$('epPrev').addEventListener('click', () => navGo(-1));
+$('epNext').addEventListener('click', () => navGo(1));
+$('btnNewLog2').addEventListener('click', () => { projPop(false); newSequence(); });
 function commitNames() {
   const q = curSeq(), d = curDay(); if (!q || !d) return;
   const s = $('inShow').value.trim(), l = $('inDay').value.trim();
@@ -807,17 +818,19 @@ function askForm(title, fields, okText, extra) {
 function formOpen() { return !$('formModal').classList.contains('hidden'); }
 
 async function newSequence(name, by, date) {
-  let firstDay = '';
+  let dayCnt = 1;
   if (!lib) { showWelcome(); return null; }
   if (name === undefined) {
-    const r = await askForm('Nová relácia', [{ key: 'name', label: 'Názov relácie', placeholder: 'napr. HOTEL SK – Epizóda 3' }, { key: 'day', label: 'Výrobný deň / blok', value: 'DEŇ 0' }], 'Vytvoriť');
+    const r = await askForm('Nová relácia', [{ key: 'name', label: 'Názov relácie', placeholder: 'napr. HOTEL SK – Epizóda 3' }, { key: 'cnt', label: 'Počet dní / blokov', value: '1' }], 'Vytvoriť');
     if (!r || !r.name) return null;
-    name = r.name; date = todayIso(); firstDay = r.day;
+    name = r.name; date = todayIso(); dayCnt = Math.max(1, Math.min(60, parseInt(r.cnt, 10) || 1));
   }
   stashDay();
   const q = newSeqObj(name);
   if (date) q.days[0].date = date;
-  if (firstDay) q.days[0].label = firstDay;
+  const dl = (({ en: 'DAY', hu: 'NAP', pl: 'DZIEŃ', de: 'TAG', cs: 'DEN' })[window.I18N && I18N.lang] || 'DEŇ');
+  q.days[0].label = dl + ' 1';
+  for (let i = 2; i <= dayCnt; i++) q.days.push(newDayObj(q, dl + ' ' + i, date));
   lib.sequences.push(q);
   loadDayIntoView(q.id, q.days[0].id); setDirty(true);
   status(`${by ? '📱 ' + by + ': ' : ''}Nová sekvencia: ${q.name} › ${q.days[0].label}`);
