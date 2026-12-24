@@ -885,11 +885,11 @@
   };
 
   // ---------- header like in Rundown Companion: library switcher (logo + name ▾) and ‹ › between scenarios ----------
-  let hdrRes = null, hdrAt = 0;
+  let hdrRes = null, hdrAt = 0, hdrDir = '';
   async function hdrList() {
     if (!lib) return null;
-    if (!hdrRes || Date.now() - hdrAt > 8000) {
-      try { if (!lib.rundownDir) lib.rundownDir = await window.api.rundownDefaultDir(); hdrRes = await window.api.listRundowns({ dir: lib.rundownDir }); hdrAt = Date.now(); } catch (_) { hdrRes = null; }
+    if (!hdrRes || hdrDir !== lib.rundownDir || Date.now() - hdrAt > 8000) {
+      try { if (!lib.rundownDir) lib.rundownDir = await window.api.rundownDefaultDir(); hdrRes = await window.api.listRundowns({ dir: lib.rundownDir }); hdrAt = Date.now(); hdrDir = lib.rundownDir; } catch (_) { hdrRes = null; }
     }
     return hdrRes;
   }
@@ -900,8 +900,10 @@
     const sw = $('libSw');
     if (!sw) return;
     const res = window.rdLinkOn() && lib ? await hdrList() : null;
-    sw.classList.toggle('hidden', !(res && (res.libs || []).length));      // tlačidlo knižnice iba pri prepojení s Rundown Companion
-    if (!res || !(res.libs || []).length) return;
+    const linked = !!(res && (res.libs || []).length);
+    sw.classList.toggle('hidden', !linked);                                   // prepojené s Rundown Companion: výber knižnice
+    const nl = $('btnNewLog'); if (nl) nl.classList.toggle('hidden', linked); // nie je prepojené: „+“ = nový log
+    if (!linked) return;
     const q = curSeq(), meta = Object.fromEntries((res.libs || []).map((l) => [l.name, l]));
     const me = q && q.rundown && res.items.find((it) => it.id === q.rundown.id);
     const cur = me ? me.lib : (LS.get('rdPickLib', '') || (res.libs[0] && res.libs[0].name) || '');
