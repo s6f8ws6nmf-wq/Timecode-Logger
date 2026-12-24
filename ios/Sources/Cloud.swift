@@ -177,7 +177,9 @@ struct CloudBrowserView: View {
     @State private var busy = false
     @State private var err = ""
     @State private var manual = false
-    @State private var server = "", user = "", pass = ""
+    @State private var server = ""
+    @State private var user = ""
+    @State private var pass = ""
     @State private var libs: [DavItem] = []
     @State private var lib = UserDefaults.standard.string(forKey: "tcl.cloudLib") ?? ""
     @State private var docs: [CloudScenario] = []

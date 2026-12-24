@@ -201,7 +201,7 @@ struct MainView: View {
 
     private let cols = Array(repeating: GridItem(.flexible(), spacing: 6), count: 4)
 
-    var body: some View {
+    private var mainStack: some View {
         VStack(spacing: 10) {
             header
             UpdateBanner()
@@ -239,6 +239,10 @@ struct MainView: View {
         .padding(.horizontal, 12)
         .background(GlassBackdrop())
         .overlay(alignment: .bottom) { undoBanner }
+    }
+
+    private var withSheets: some View {
+        mainStack
         .sheet(item: $editing) { t in EditSheet(target: t).environmentObject(store) }
         .sheet(isPresented: $showConnections) { ConnectionsView().environmentObject(store) }
         .sheet(isPresented: $showProjects) { ProjectsView().environmentObject(store) }
@@ -272,6 +276,10 @@ struct MainView: View {
         .sheet(item: $slateLogged) { l in SlateSetupView(logged: l).environmentObject(store) }
         .fullScreenCover(isPresented: $showSlateRun) { SlateRunView().environmentObject(store).preferredColorScheme(.dark) }
         .sheet(item: $shareURL) { item in ShareSheet(items: [item.url]) }
+    }
+
+    var body: some View {
+        withSheets
         .alert(LK("Nastaviť TC"), isPresented: $askSetTc) {
             TextField("HH:MM:SS:FF", text: $setTcText).keyboardType(.numbersAndPunctuation)
             Button(LK("Nastaviť")) {

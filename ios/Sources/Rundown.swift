@@ -154,6 +154,7 @@ final class RundownStore: ObservableObject {
     }
 
     /// every production day of the scenario becomes a day of the iPhone sequence (an empty day is reused, existing ones are paired by date or name)
+    @MainActor
     func syncDays(store: Store, libId: String, seqId: String) {
         guard let l = st.links[seqId], let u = resolve(l), let d = try? readFile(u),
               let j = try? JSONSerialization.jsonObject(with: d) as? [String: Any], let days = j["days"] as? [[String: Any]] else { return }
