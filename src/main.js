@@ -1378,12 +1378,11 @@ function newer(a, b) {   // is version a newer than b
   for (let i = 0; i < 3; i++) { if ((pa[i] || 0) !== (pb[i] || 0)) return (pa[i] || 0) > (pb[i] || 0); }
   return false;
 }
-let updateShown = false;
+let updateShown = '';     // ktorá verzia už bola ponúknutá
 let updating = false;
-async function checkForUpdates(manual) {
-  if (updating) return;
+// najnovšie vydané vydanie (vyhodí chybu, keď sa nedá zistiť)
+async function latestInfo() {
   let info;
-  try {
     // the published release (its DMG/ZIP exist), not version.json – that changes minutes before the build is done
     try {
       const rel = await ghApi('/repos/s6f8ws6nmf-wq/Timecode-Logger/releases/latest');
@@ -1396,6 +1395,14 @@ async function checkForUpdates(manual) {
       if (!r.ok) throw new Error('HTTP ' + r.status);
       info = await r.json();
     }
+  return info;
+}
+const zipFor = (info) => (info.zip && (process.platform === 'win32' ? info.zip.win : process.platform === 'darwin' ? info.zip[process.arch === 'arm64' ? 'arm64' : 'x64'] : null)) || null;
+async function checkForUpdates(manual) {
+  if (updating && !readyVersion) return;
+  let info;
+  try {
+    info = await latestInfo();
   } catch (err) {
     log.warn('update', 'kontrola zlyhala: ' + err.message);
     if (manual) {
@@ -1407,14 +1414,18 @@ async function checkForUpdates(manual) {
   }
   const current = app.getVersion();
   log.info('update', `kontrola: ${current} → dostupná ${info.version}`);
+  // stiahnutá verzia čaká na reštart: novšia ju nahradí, inak sa ukáže tá stiahnutá
+  if (readyVersion) {
+    if (!newer(info.version, readyVersion)) { if (manual) sendReady(); return; }
+    dropReady();
+  }
   if (!newer(info.version, current)) {
     if (manual) dialog.showMessageBox(win, { type: 'info', message: 'Máte najnovšiu verziu.', detail: `Timecode Logger ${current}` });
     return;
   }
-  if (updateShown && !manual) return;
-  updateShown = true;
-  const zipUrl = info.zip && (process.platform === 'win32' ? info.zip.win : process.platform === 'darwin' ? info.zip[process.arch === 'arm64' ? 'arm64' : 'x64'] : null);
-  pendingUpdate = { info, zipUrl, log: await changesOf(info) };
+  if (updateShown === info.version && !manual) return;
+  updateShown = info.version;
+  pendingUpdate = { info, zipUrl: zipFor(info), log: await changesOf(info) };
   offerUpdate();
 }
 // the offer lives in the status bar (buttons „Aktualizovať teraz“ / „Neskôr“), no dialog
@@ -1440,7 +1451,7 @@ function updateReady(version) {
   if (autoUpdate()) updTimer = setInterval(async () => {
     if (!autoUpdate() || !restartResolve || powerMonitor.getSystemIdleTime() < UPD_IDLE) return;
     const busy = await win.webContents.executeJavaScript('window.__busy && window.__busy()').catch(() => true);
-    if (!busy && restartResolve) restartResolve();
+    if (!busy && restartResolve) restartNewest();
   }, Math.min(15, UPD_IDLE) * 1000);
   sendReady();
 }
@@ -1454,13 +1465,41 @@ async function changesOf(info) {
     return out.join('\n') || String(info.notes || '');
   } catch (e) { log.warn('update', 'novinky: ' + e.message); return String(info.notes || ''); }
 }
-function startUpdate() {
-  const p = pendingUpdate; if (!p || updating) return;
+// stiahnutá, ale nenainštalovaná verzia sa zahodí (vyšla novšia)
+function dropReady() {
+  autoStop(); readyVersion = ''; updating = false;
+  const r = restartResolve; restartResolve = null; if (r) r(false);
+  toWin({ ready: null });
+}
+// pred reštartom: ak medzitým vyšla novšia než stiahnutá, stiahne sa rovno tá
+let restarting = false, restartWhenReady = false;
+async function restartNewest() {
+  if (restarting || !restartResolve) return;
+  restarting = true;
+  try {
+    const info = await latestInfo().catch(() => null);
+    if (info && zipFor(info) && newer(info.version, readyVersion)) {
+      dropReady();
+      pendingUpdate = { info, zipUrl: zipFor(info), log: await changesOf(info) };
+      updateShown = info.version; restartWhenReady = true; startUpdate(); return;
+    }
+    const r = restartResolve; restartResolve = null; if (r) r(true);
+  } finally { restarting = false; }
+}
+let starting = false;
+async function startUpdate() {
+  let p = pendingUpdate; if (!p || updating || starting) return;
   autoStop();
+  // sťahuje sa vždy najnovšia, aj keď medzi ponukou a stiahnutím vyšla ďalšia – medziverzie sa preskočia
+  starting = true;
+  const latest = await latestInfo().catch(() => null);
+  starting = false;
+  if (latest && zipFor(latest) && newer(latest.version, p.info.version)) { p = pendingUpdate = { info: latest, zipUrl: zipFor(latest), log: await changesOf(latest) }; updateShown = latest.version; }
   if (!p.zipUrl) { openGh(DMG_URL(process.arch)); return; }
   sendAvail(true);
   log.info('update', `aktualizujem ${app.getVersion()} → ${p.info.version}`);
   installUpdate(p.info, p.zipUrl).catch((err) => {
+    restartWhenReady = false;
     log.error('update', 'zlyhala: ' + (err.message || err));
     updating = false; if (win) win.setProgressBar(-1); sendStatus('', -1); sendAvail();
     dialog.showMessageBox(win, { type: 'warning', buttons: [process.platform === 'win32' ? 'Stiahnuť inštalátor' : 'Stiahnuť DMG', 'Zrušiť'], defaultId: 0, cancelId: 1,
@@ -1469,7 +1508,7 @@ function startUpdate() {
   });
 }
 ipcMain.handle('update-install', () => startUpdate());
-ipcMain.handle('update-restart', () => { if (restartResolve) restartResolve(); });
+ipcMain.handle('update-restart', () => { restartNewest(); });
 ipcMain.handle('update-state', () => { if (readyVersion) sendReady(); else if (!updating) sendAvail(); return true; });
 ipcMain.handle('update-later', () => { autoStop(); if (readyVersion) sendReady(); else sendAvail(true); return true; });
 
@@ -1559,7 +1598,8 @@ async function installUpdate(info, zipUrl) {
   toWin({ prog: { key: 'upd', pct: -1 }, status: `Verzia ${info.version} je pripravená.` });
   updateReady(info.version);
   for (;;) {
-    await new Promise((res) => { restartResolve = res; });
+    const go = await new Promise((res) => { restartResolve = res; if (restartWhenReady) { restartWhenReady = false; res(true); } });
+    if (go === false) { fs.rm(work, { recursive: true, force: true }, () => {}); return; }          // nahradila ju novšia verzia
     restartResolve = null;
     // unsaved changes are saved only just before the restart
     const dirty = await win.webContents.executeJavaScript('window.__isDirty && window.__isDirty()').catch(() => false);

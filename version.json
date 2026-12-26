@@ -1,8 +1,8 @@
 {
-  "version": "2.0.68",
-  "notes": "• Vedľa ‹ › je pri prepojení s Rundown Companion výber knižnice, bez prepojenia tlačidlo „+“ (nový log)",
+  "version": "2.0.69",
+  "notes": "• Aktualizácia ide vždy rovno na najnovšiu verziu, medziverzie sa preskočia",
   "zip": {
-    "x64": "https://github.com/s6f8ws6nmf-wq/Timecode-Logger/releases/download/v2.0.68/Timecode-Logger-Intel.zip",
-    "arm64": "https://github.com/s6f8ws6nmf-wq/Timecode-Logger/releases/download/v2.0.68/Timecode-Logger-AppleSilicon.zip"
+    "x64": "https://github.com/s6f8ws6nmf-wq/Timecode-Logger/releases/download/v2.0.69/Timecode-Logger-Intel.zip",
+    "arm64": "https://github.com/s6f8ws6nmf-wq/Timecode-Logger/releases/download/v2.0.69/Timecode-Logger-AppleSilicon.zip"
   }
 }
