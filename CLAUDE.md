@@ -1,5 +1,7 @@
 # Timecode Logger – poznámky pre vývoj
 
+**Inštalácia iOS a tvOS (od 26. 12. 2026):** používateľ aktualizuje .ipa cez vlastnú aplikáciu **ipaLoader** (nie Sideloadly/SideStore) – platí pre iPhone aj Apple TV. Staršie zmienky o Sideloadly neplatia.
+
 Používateľ píše po slovensky; odpovedaj po slovensky. Aplikácia je pre TV skriptku (logovanie timecodu).
 Cieľový Mac používateľa: 12" MacBook (Intel Core M, macOS 11.7 Big Sur) – všetko musí ísť na Big Sur.
 
